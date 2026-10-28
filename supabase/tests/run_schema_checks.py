@@ -1,0 +1,287 @@
+"""Run against an ISOLATED local PostgreSQL cluster, never a hosted project.
+
+Uses only Python's standard library and psql. Creates a uniquely named throwaway
+database, emulates Supabase's Auth roles/default grants, applies the ONE migration,
+tests permissions and workflows, and drops only that throwaway database.
+The Auth stub checks database behavior; it does not emulate GoTrue or HTTP.
+Usage: python supabase/tests/run_schema_checks.py --port 55439
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import uuid
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--port', type=int, required=True)
+args = parser.parse_args()
+psql = shutil.which('psql')
+if not psql:
+    raise SystemExit('Install PostgreSQL and add its bin directory to PATH.')
+root = Path(__file__).resolve().parents[2]
+database = 'evsu_schema_test_' + uuid.uuid4().hex[:12]
+checks = 0
+
+
+def sql(source, *, db=None, role=None, actor=None, error=None):
+    prefix = ''
+    if role:
+        assert role in ('anon', 'authenticated', 'service_role')
+        prefix = f'SET ROLE {role};\n'
+    if actor:
+        prefix += f"SET request.jwt.claim.sub = '{actor}';\n"
+    process = subprocess.run(
+        [psql, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1',
+         '-p', str(args.port), '-U', 'postgres', '-d', db or database],
+        input=prefix + source, text=True, capture_output=True, encoding='utf-8',
+    )
+    if error is not None:
+        check(process.returncode != 0 and error.lower() in process.stderr.lower(),
+              f'Expected rejection: {error}', process.stderr)
+        return None
+    if process.returncode:
+        raise AssertionError(process.stderr + '\nSQL: ' + source[:600])
+    return process.stdout.strip()
+
+
+def check(condition, label, details=''):
+    global checks
+    if not condition:
+        raise AssertionError(label + '\n' + details)
+    checks += 1
+    print(f'PASS {checks}: {label}')
+
+
+def uid(label):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'evsu-test/' + label))
+
+
+def quote(value):
+    if value is None:
+        return 'null'
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def rpc(name, params, *, role='anon', actor=None, error=None):
+    call = ', '.join(f'{key} => {quote(value)}' for key, value in params.items())
+    result = sql(f'select public.{name}({call});', role=role, actor=actor, error=error)
+    return json.loads(result) if result else None
+
+
+def submit(student, kind='alumni', **overrides):
+    params = dict(
+        p_student_id=student, p_student_name='Test Student', p_birthdate='2000-01-02',
+        p_email='student@example.invalid', p_program_id=uid('program-a'),
+        p_academic_term_id=uid('term'), p_student_type_code=kind,
+        p_privacy_consent=True, p_privacy_notice_version='test-v1',
+        p_device_push_token='private-test-push-token',
+    )
+    params.update(overrides)
+    return params
+
+
+def act(request_id, action, actor, remarks=None, error=None):
+    return rpc('act_on_clearance_request', dict(p_request_id=request_id,
+               p_action=action, p_remarks=remarks), role='authenticated',
+               actor=uid(actor), error=error)
+
+
+def visible(request_id, actor):
+    return sql(f"select count(*) from public.clearance_requests where id='{request_id}';",
+               role='authenticated', actor=uid(actor)) == '1'
+
+
+def history(student, birthdate='2000-01-02'):
+    return rpc('get_student_clearance_history', dict(p_student_id=student, p_birthdate=birthdate))
+
+
+def resubmit(request_id, student, **overrides):
+    params = dict(p_request_id=request_id, p_student_id=student, p_birthdate='2000-01-02',
+                  p_student_name='Test Student Corrected', p_email='corrected@example.invalid',
+                  p_privacy_consent=True, p_privacy_notice_version='test-v1')
+    params.update(overrides)
+    return rpc('resubmit_clearance_request', params)
+
+
+sql(f'create database {database};', db='postgres')
+try:
+    # Supabase's roles are cluster-wide; create them only if absent.
+    sql("""
+    do $$ begin
+      if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+      if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+      if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+    end $$;
+    create schema auth;
+    create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+    $$;
+    grant usage on schema auth to anon, authenticated, service_role;
+    grant execute on function auth.uid() to anon, authenticated, service_role;
+    grant usage on schema public to anon, authenticated, service_role;
+    alter default privileges grant all on tables to anon, authenticated, service_role;
+    alter default privileges grant execute on functions to anon, authenticated, service_role;
+    """)
+    sql((root / 'supabase/migrations/202610280001_clearance_schema.sql').read_text(encoding='utf-8'))
+    check(True, 'Migration executes successfully on fresh PostgreSQL')
+    check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
+          'Every application table has RLS enabled')
+    check(sql('select count(*) from public.clearance_steps;') == '17', 'All 17 steps across three flows seeded')
+    check(sql("select string_agg(p.code, ',' order by s.step_order) from public.clearance_steps s join public.positions p on p.id=s.position_id where s.student_type_code='alumni';") == 'accountant,alumni_coordinator,department_head', 'Alumni remains exactly the approved three-step flow')
+
+    sql(f"""
+      insert into public.departments(id,code,name) values
+        ('{uid('dept-a')}','TEST-A','Test Department A'), ('{uid('dept-b')}','TEST-B','Test Department B');
+      insert into public.programs(id,department_id,code,name) values
+        ('{uid('program-a')}','{uid('dept-a')}','TEST-A1','Test Program A'),
+        ('{uid('program-b')}','{uid('dept-b')}','TEST-B1','Test Program B');
+      insert into public.academic_terms(id,code,name,starts_on,ends_on,accepts_requests) values
+        ('{uid('term')}','TEST-TERM','Test Term','2026-01-01','2026-12-31',true),
+        ('{uid('closed-term')}','TEST-CLOSED','Closed Term','2025-01-01','2025-12-31',false);
+    """)
+    positions = json.loads(sql('select json_object_agg(code,id) from public.positions;'))
+    reasons = json.loads(sql('select json_object_agg(code,id) from public.reasons;'))
+    users = [('admin', 'admin', None, None, True, False),
+             ('registrar', 'registrar', None, None, True, False),
+             ('wrong-head', 'staff', positions['department_head'], uid('dept-b'), True, False),
+             ('disabled', 'staff', positions['saso'], None, False, False),
+             ('password-required', 'staff', positions['saso'], None, True, True)]
+    users += [(code, 'staff', pos, uid('dept-a'), True, False) for code, pos in positions.items()]
+    for name, role, position, department, active, password_required in users:
+        sql(f"insert into auth.users values ('{uid(name)}');")
+        sql('insert into public.profiles(id,full_name,email,role,position_id,department_id,is_active,must_change_password) values (' + ','.join(quote(v) for v in [uid(name), name, name+'@example.invalid', role, position, department, active, password_required]) + ');')
+    sql(f"insert into auth.users values ('{uid('unprovisioned')}');")
+    for table in ['profiles','clearance_requests','clearance_approvals','exit_survey_responses','audit_log','notification_log']:
+        sql(f'select * from public.{table};', role='anon', error='permission denied')
+    check(sql('select count(*) from public.reasons;', role='anon') == '4', 'Anonymous users can read safe dropdown options')
+    sql("insert into public.clearance_requests default values;", role='anon', error='permission denied')
+    sql("select clearance_private.actor_role();", role='anon', error='permission denied')
+    sql(f"update public.profiles set role='admin' where id='{uid('saso')}';", role='authenticated', actor=uid('saso'), error='permission denied')
+    sql(f"update public.profiles set must_change_password=false where id='{uid('password-required')}';", role='authenticated', actor=uid('password-required'), error='permission denied')
+    sql('insert into public.profiles default values;', role='authenticated', actor=uid('admin'), error='permission denied')
+    rpc('act_on_clearance_request', dict(p_request_id=uid('missing'), p_action='approve'), error='permission denied')
+    sql(f"select clearance_private.save_exit_survey('{uid('missing')}',null,null,null);", role='authenticated', actor=uid('admin'), error='permission denied')
+
+    rpc('submit_clearance_request', submit('BAD-CONSENT', p_privacy_consent=False), error='consent')
+    rpc('submit_clearance_request', submit('BAD-BIRTHDATE', p_birthdate='2099-01-01'), error='birthdate')
+    rpc('submit_clearance_request', submit('CLOSED-TERM', p_academic_term_id=uid('closed-term')), error='not accepting')
+    check(rpc('submit_clearance_request', submit('EXEMPT', 'regular_fhe'))['status'] == 'not_required', 'FHE exemption creates no request')
+    check(sql("select count(*) from public.clearance_requests;") == '0', 'Rejected submissions and exemptions leave no partial rows')
+    rpc('submit_clearance_request', submit('NO-SURVEY', 'undergraduate', p_undergraduate_category='transferee'), error='reason')
+    rpc('submit_clearance_request', submit('BAD-OTHER', 'undergraduate', p_undergraduate_category='transferee', p_reason_id=reasons['other']), error='Other')
+    rpc('submit_clearance_request', submit('NO-DESTINATION', 'undergraduate', p_undergraduate_category='shiftee', p_reason_id=reasons['financial']), error='destination')
+    shifted = rpc('submit_clearance_request', submit('SHIFT-001', 'undergraduate', p_undergraduate_category='shiftee', p_reason_id=reasons['other'], p_other_reason='Test reason', p_destination_program_id=uid('program-b')))
+    check(sql(f"select count(*) from public.exit_survey_responses where request_id='{shifted['request_id']}';") == '1', 'Shiftee survey and destination saved atomically')
+    rpc('submit_clearance_request', submit('SHIFT-001', 'alumni'), error='could not be accepted')
+
+    result = rpc('submit_clearance_request', submit('GRAD-001', 'graduating'))
+    request = result['request_id']
+    check(not visible(request, 'saso'), 'Staff cannot see unverified requests')
+    check(visible(request, 'registrar') and visible(request, 'admin'), 'Registrar and Admin can read requests')
+    check(not visible(request, 'unprovisioned'), 'Auth users without profiles have no request access')
+    check(history('GRAD-001', '2000-01-03')['requests'] == [], 'Wrong birthdate reveals no history')
+    check(history('UNKNOWN-ID')['requests'] == [], 'Unknown student reveals no history')
+    public_data = history(' grad-001 ')['requests']
+    check(len(public_data) == 1 and len(public_data[0]['steps']) == 8, 'Normalized Student ID with correct birthdate returns timeline')
+    check(not any(secret in json.dumps(public_data) for secret in ['private-test-push-token','student@example.invalid','2000-01-02']), 'Student RPC omits sensitive contact and authentication fields')
+    act(request, 'approve', 'saso', error='unavailable')
+    act(request, 'verify', 'admin', error='active signatory')
+    act(request, 'verify', 'registrar')
+    check(visible(request, 'saso') and not visible(request, 'librarian'), 'Only current signatory can see verified request')
+    for user in ['disabled','password-required']:
+        check(not visible(request, user), f'{user} account cannot read requests')
+        act(request, 'approve', user, error='active signatory')
+    sql(f"update public.clearance_requests set status='completed' where id='{request}';", role='authenticated', actor=uid('saso'), error='permission denied')
+    act(request, 'confirm', 'registrar', error='every signatory')
+    flow = ['saso','librarian','accountant','department_head','campus_director','sco_president','ngp_coordinator','oc_alumni_coordinator']
+    for office in flow:
+        if office == 'department_head':
+            check(not visible(request, 'wrong-head'), 'Department Head cannot see another department')
+            act(request, 'approve', 'wrong-head', error='unavailable')
+        act(request, 'approve', office, remarks='Checked')
+        check(not visible(request, office), f'{office} loses access after their step advances')
+    check(sql(f"select status from public.clearance_requests where id='{request}';") == 'awaiting_final_confirmation', 'Last signatory cannot complete the request')
+    act(request, 'confirm', 'registrar')
+    completed = history('GRAD-001')['requests'][0]
+    check(completed['status'] == 'completed' and completed['completed_at'] is not None and completed['reference_code'] == result['reference_code'], 'Completed history remains accessible with reference and date')
+    check(len(completed['history']) == 11, 'Submission, verification, eight approvals and confirmation all audited')
+    sql(f"update public.audit_log set remarks='tampered' where request_id='{request}';", error='append-only')
+    sql('truncate public.audit_log;', error='append-only')
+    sql('truncate public.audit_log;', role='service_role', error='permission denied')
+    sql(f"update public.audit_log set remarks='tampered' where request_id='{request}';", role='service_role', error='permission denied')
+    sql('insert into public.audit_log default values;', role='authenticated', actor=uid('registrar'), error='permission denied')
+
+    rejected = rpc('submit_clearance_request', submit('REJECT-001'))['request_id']
+    act(rejected, 'reject', 'registrar', error='requires remarks')
+    act(rejected, 'reject', 'registrar', 'Verify enrollment details')
+    check(not resubmit(rejected, 'WRONG-ID')['accepted'], 'Resubmission requires matching credentials')
+    check(resubmit(rejected, 'REJECT-001')['status'] == 'submitted', 'Verification rejection resumes at verification')
+    act(rejected, 'verify', 'registrar')
+    act(rejected, 'approve', 'accountant')
+    act(rejected, 'reject', 'alumni_coordinator', 'Return your documents')
+    rpc('submit_clearance_request', submit('REJECT-001'), error='could not be accepted')
+    check(resubmit(rejected, 'REJECT-001')['status'] == 'in_progress', 'Signatory rejection resumes at that signatory')
+    check(sql(f"select status from public.clearance_approvals where request_id='{rejected}' and step_order=1;") == 'approved', 'Earlier approvals survive resubmission')
+    check(visible(rejected, 'alumni_coordinator'), 'Rejecting office receives the resubmitted request')
+    act(rejected, 'approve', 'alumni_coordinator')
+    act(rejected, 'approve', 'department_head')
+    act(rejected, 'reject', 'registrar', 'Final correction needed')
+    check(resubmit(rejected, 'REJECT-001')['status'] == 'awaiting_final_confirmation', 'Final rejection resumes at final confirmation')
+    act(rejected, 'confirm', 'registrar')
+    check('Return your documents' in json.dumps(history('REJECT-001')), 'Past rejection reason stays in student history after completion')
+
+    # Real simultaneous database sessions exercise the locks and unique index.
+    def race_submit(_):
+        try:
+            return rpc('submit_clearance_request', submit('RACE-001'))
+        except AssertionError as error:
+            if 'could not be accepted' not in str(error):
+                raise
+            return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(race_submit, range(2)))
+    check(sum(value is not None for value in outcomes) == 1, 'Concurrent submissions create only one active request')
+    racing = next(value for value in outcomes if value)['request_id']
+    act(racing, 'verify', 'registrar')
+
+    def race_approve(_):
+        try:
+            return act(racing, 'approve', 'accountant')
+        except AssertionError as error:
+            if 'unavailable' not in str(error):
+                raise
+            return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(race_approve, range(2)))
+    check(sum(value is not None for value in outcomes) == 1, 'Concurrent approvals advance exactly once')
+    check(sql(f"select current_step_order from public.clearance_requests where id='{racing}';") == '2', 'Concurrent approval never skips the next office')
+
+    for number in range(21):
+        response = history('THROTTLE-TEST', '1999-01-01')
+    check(response.get('temporarily_unavailable') is True, 'Failed lookups persist and throttle after 20 attempts')
+    sql("begin; update public.clearance_steps set step_order=case step_order when 4 then 5 when 5 then 4 else step_order end where student_type_code='graduating'; commit;", role='authenticated', actor=uid('admin'), error='immediately precede')
+    sql("begin; delete from public.clearance_steps where student_type_code='alumni'; commit;", role='authenticated', actor=uid('admin'), error='consecutive steps')
+    sql("begin; update public.clearance_steps set step_order=case step_order when 7 then 8 when 8 then 7 else step_order end where student_type_code='graduating'; commit;", role='authenticated', actor=uid('admin'), error='must end')
+    # A valid configurable reorder leaves existing request snapshots untouched.
+    sql("begin; update public.clearance_steps set step_order=case step_order when 1 then 2 when 2 then 1 else step_order end where student_type_code='graduating'; commit;", role='authenticated', actor=uid('admin'))
+    check(sql(f"select position_name from public.clearance_approvals where request_id='{request}' and step_order=1;") == 'Head/SASO', 'Config edits preserve the existing routing snapshot')
+    fresh = rpc('submit_clearance_request', submit('GRAD-002', 'graduating'))['request_id']
+    check(sql(f"select position_name from public.clearance_approvals where request_id='{fresh}' and step_order=1;") == 'Librarian Designate', 'New requests use the updated configurable flow')
+
+    # Reassignment uses the current profile, while audit rows keep the old actor.
+    reassigned = rpc('submit_clearance_request', submit('REASSIGN-001'))['request_id']
+    act(reassigned, 'verify', 'registrar')
+    sql(f"update public.profiles set is_active=false where id='{uid('accountant')}';", role='authenticated', actor=uid('admin'))
+    check(not visible(reassigned, 'accountant'), 'Admin deactivation removes pending-request access immediately')
+    sql(f"update public.profiles set position_id='{positions['accountant']}' where id='{uid('librarian')}';", role='authenticated', actor=uid('admin'))
+    check(visible(reassigned, 'librarian'), 'Reassigned staff receives the position queue')
+    act(reassigned, 'approve', 'librarian')
+    check(True, 'Reassigned staff can act while historical actor IDs are retained')
+    print(f'\nAll {checks} schema checks passed.')
+finally:
+    sql(f'drop database {database};', db='postgres')

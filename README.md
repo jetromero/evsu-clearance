@@ -1,8 +1,14 @@
 # EVSU Ormoc Student Clearance
 
-Phase 1: Android-first Flutter foundation, compatible with iOS. Only the home
+Flutter foundation: Android-first, compatible with iOS. Only the home
 screen is implemented. Both buttons display a message about a later phase.
 Registrar and Admin will share Staff Login.
+
+Phase 2 adds a single database migration at
+`supabase/migrations/202610280001_clearance_schema.sql`. See
+[the database guide](docs/database_schema.md) for applying it in Supabase,
+table explanations, security rules, and SQL Editor tests. Flutter screens are
+unchanged; the migration has not been applied to a hosted project automatically.
 
 ## Project layout
 
@@ -57,8 +63,9 @@ Server-only secrets belong in Supabase Edge Function secrets in later phases.
 With blank values the home screen still opens and displays a preview notice.
 After changing `.env`, stop the running app and run it again. Initialization
 configures the client; it does not verify the credentials with a database query.
-No tables, database access, authentication, or clearance workflows are created
-in this phase. All future tables must have Row Level Security before use.
+Flutter does not yet submit or read clearance requests. The Phase 2 migration
+creates database tables and guarded workflow functions when you apply it to
+Supabase. All its tables have Row Level Security enabled.
 
 ## Run on an Android phone
 

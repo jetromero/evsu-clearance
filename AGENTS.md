@@ -28,7 +28,8 @@ Confirmation -> Completed. Any signatory or the Registrar can Reject with remark
 
 ## Student types and required signatory order
 Steps must be configurable in database tables, NOT hardcoded.
-Department Head always comes immediately before Campus Director in every flow.
+In flows that include both, Department Head comes immediately before Campus Director.
+The Alumni flow has no Campus Director step (to be confirmed with the school).
 A. Graduating (the last three always come last):
    1. Head/SASO  2. Librarian Designate  3. Accountant Designate
    4. Department Head  5. Campus Director
