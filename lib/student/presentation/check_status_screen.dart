@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/utils/app_error.dart';
+import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/inline_message.dart';
+import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/section_card.dart';
+import '../data/student_repository.dart';
+import '../domain/student_clearance.dart';
+import 'request_timeline.dart';
+import 'student_fields.dart';
+
+class CheckStatusScreen extends ConsumerStatefulWidget {
+  const CheckStatusScreen({super.key});
+  @override
+  ConsumerState<CheckStatusScreen> createState() => _CheckStatusScreenState();
+}
+
+class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
+  final _form = GlobalKey<FormState>();
+  final _studentId = TextEditingController();
+  DateTime? _birthdate;
+  List<StudentRequest>? _requests;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _studentId.dispose();
+    super.dispose();
+  }
+
+  void _clearResults() => setState(() {
+    _requests = null;
+    _error = null;
+  });
+
+  Future<void> _lookup() async {
+    if (_busy) return;
+    // Clear earlier private results even when the next credentials are invalid.
+    _clearResults();
+    if (!_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      final requests = await ref
+          .read(studentRepositoryProvider)
+          .checkStatus(_studentId.text, _birthdate!);
+      if (mounted) setState(() => _requests = requests);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error is AppException
+              ? error.message
+              : 'Could not load your status. Check your connection and try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AccountScaffold(
+    title: 'Check Status',
+    showSignOut: false,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionCard(
+                title: 'Find your clearance',
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Enter your Student ID and birthdate to see your requests, including completed clearances.',
+                      ),
+                      const SizedBox(height: 24),
+                      TextFormField(
+                        controller: _studentId,
+                        enabled: !_busy,
+                        maxLength: 40,
+                        autocorrect: false,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: 'Student ID',
+                        ),
+                        validator: validateStudentId,
+                        onChanged: (_) => _clearResults(),
+                      ),
+                      const SizedBox(height: 16),
+                      BirthdateField(
+                        value: _birthdate,
+                        enabled: !_busy,
+                        onChanged: (date) {
+                          _clearResults();
+                          setState(() => _birthdate = date);
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                      PrimaryButton(
+                        label: _busy ? 'Checking...' : 'Check Status',
+                        icon: Icons.fact_check_outlined,
+                        onPressed: _busy ? null : _lookup,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_error != null) InlineMessage(_error!, isError: true),
+              if (_requests?.isEmpty ?? false)
+                const InlineMessage(
+                  'No matching requests found. Check your Student ID and birthdate.',
+                ),
+              if (_requests?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 16),
+                const InlineMessage(
+                  'Status is shown as of your last check. Tap Check Status again to refresh. Close this screen when finished on a shared phone.',
+                ),
+                for (final request in _requests!) ...[
+                  RequestTimeline(request: request),
+                  const SizedBox(height: 24),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

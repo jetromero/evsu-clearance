@@ -4,6 +4,7 @@ import 'package:evsu_clearance/core/widgets/status_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 void main() {
   testWidgets(
@@ -35,9 +36,14 @@ void main() {
         expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
         await tester.tap(button);
         await tester.pumpAndSettle();
-        expect(find.byType(SnackBar), findsOneWidget);
-        // Finish the message before checking the next button.
-        await tester.pump(const Duration(seconds: 5));
+        expect(find.text('Request clearance'), findsOneWidget);
+        expect(
+          find.text(
+            'Student services are unavailable until Supabase is configured.',
+          ),
+          findsOneWidget,
+        );
+        GoRouter.of(tester.element(find.byType(Scaffold))).pop();
         await tester.pumpAndSettle();
       }
       final staffLogin = find.widgetWithText(FilledButton, 'Staff Login');
@@ -76,7 +82,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final label in ['Approved', 'Pending', 'Rejected', 'Not reached']) {
+    for (final label in [
+      'Approved',
+      'Pending',
+      'Rejected',
+      'Not yet reached',
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
     for (final icon in [

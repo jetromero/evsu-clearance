@@ -174,7 +174,9 @@ String? accessRedirect(AccessState state, String path) {
     case AccessStatus.signedOut:
       return path == '/' ||
               path == '/auth/login' ||
-              path == '/auth/forgot-password'
+              path == '/auth/forgot-password' ||
+              path == '/student/request' ||
+              path == '/student/status'
           ? null
           : '/auth/login';
     case AccessStatus.recoveryFailed:

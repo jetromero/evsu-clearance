@@ -18,6 +18,8 @@ import 'core/presentation/home_screen.dart';
 import 'core/theme/app_theme.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
 import 'staff/presentation/staff_home_screen.dart';
+import 'student/presentation/request_clearance_screen.dart';
+import 'student/presentation/check_status_screen.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
   const ClearanceApp({super.key, this.setupMessage});
@@ -39,6 +41,14 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/student/request',
+        builder: (context, state) => const RequestClearanceScreen(),
+      ),
+      GoRoute(
+        path: '/student/status',
+        builder: (context, state) => const CheckStatusScreen(),
+      ),
       GoRoute(
         path: '/',
         builder: (context, state) =>

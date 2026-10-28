@@ -3,7 +3,7 @@
 Android-first Flutter app, compatible with iOS. Staff, Registrar, and Admin share
 Staff Login, complete required first-login password setup, and reach their own
 home screens. Admin can create, list, deactivate, and reactivate staff accounts.
-The Student button remains a placeholder for its later phase.
+Students can request clearance and check status without an account.
 
 Phase 2 adds a single database migration at
 `supabase/migrations/202610280001_clearance_schema.sql`. See
@@ -21,6 +21,9 @@ and **Reset password / resend invite** on Admin staff rows. Follow the
 to apply the third migration, configure email/redirect settings, deploy the
 functions, and rebuild the Android app.
 
+The [student flow guide](docs/student_flow.md) explains program/term setup,
+request submission, required exit surveys, reference codes, and status timelines.
+
 ## Project layout
 
 ```text
@@ -28,7 +31,7 @@ lib/
   main.dart              # Startup, Supabase, Riverpod
   app.dart               # App, role routing, and session checks
   auth/                  # Login, password gate, profile, and route access
-  student/               # Reserved for a later phase
+  student/               # Anonymous request form and private status timeline
   staff/                 # Staff home
   registrar/             # Registrar home
   admin/                 # Account list, creation, activation/deactivation
@@ -74,8 +77,8 @@ Server-only secrets belong in Supabase Edge Function secrets in later phases.
 With blank values the home screen still opens and displays a preview notice.
 After changing `.env`, stop the running app and run it again. Initialization
 configures the client; it does not verify the credentials with a database query.
-Flutter does not yet submit or read clearance requests. The Phase 2 migration
-creates database tables and guarded workflow functions when you apply it to
+Flutter submits clearance requests and checks history through guarded database
+functions. The Phase 2 migration creates these functions and tables when applied to
 Supabase. All its tables have Row Level Security enabled. Staff login uses Supabase
 Auth now; account management also requires the deployed Phase 3 Edge Functions.
 
@@ -121,7 +124,8 @@ flutter test
 
 On your device, confirm the placeholder logo appears in the app bar and home
 screen and the heading reads "EVSU Ormoc Student Clearance". The Student button
-shows its later-phase message, while Staff Login opens the email/password form.
+opens the request form, Check Status opens the Student ID/birthdate lookup,
+and Staff Login opens the email/password form.
 Scroll if needed on a small phone. Blank `.env` values should show the preview
 notice and disable sign-in rather than prevent startup. Follow the Phase 3 guide
 for account creation and password-change tests against your deployed project.

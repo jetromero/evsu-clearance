@@ -25,7 +25,7 @@ class StatusChip extends StatelessWidget {
         colors.rejected,
       ),
       ClearanceStatus.notReached => (
-        'Not reached',
+        'Not yet reached',
         Icons.remove_circle_outline,
         colors.notReached,
       ),

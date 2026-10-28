@@ -10,12 +10,6 @@ class HomeScreen extends StatelessWidget {
 
   final String? setupMessage;
 
-  void _showNextPhase(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature will be available in a later phase.')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -67,8 +61,13 @@ class HomeScreen extends StatelessWidget {
                         PrimaryButton(
                           label: "I'm a Student",
                           icon: Icons.school_outlined,
-                          onPressed: () =>
-                              _showNextPhase(context, 'Student services'),
+                          onPressed: () => context.push('/student/request'),
+                        ),
+                        const SizedBox(height: 16),
+                        PrimaryButton(
+                          label: 'Check Status',
+                          icon: Icons.fact_check_outlined,
+                          onPressed: () => context.push('/student/status'),
                         ),
                         const SizedBox(height: 16),
                         PrimaryButton(
