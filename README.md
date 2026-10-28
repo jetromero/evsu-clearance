@@ -15,6 +15,12 @@ Phase 3 adds staff authentication and Admin screens. Start with the
 Apply the second migration, deploy the three functions, and create your first
 Admin as described there. Hosted migrations and deployment are not automatic.
 
+Password recovery adds **Forgot password?**, a mobile **Set new password** screen,
+and **Reset password / resend invite** on Admin staff rows. Follow the
+[password reset and Android deep link guide](docs/password_recovery_setup.md)
+to apply the third migration, configure email/redirect settings, deploy the
+functions, and rebuild the Android app.
+
 ## Project layout
 
 ```text

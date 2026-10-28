@@ -2,6 +2,11 @@
 // outbound network access, live accounts, or deployed project are used.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { completePasswordChange, createStaff, setStaffActive } from "../_shared/handlers.ts";
+import {
+  completePasswordRecovery,
+  passwordResetRedirect,
+  resetStaffPassword,
+} from "../_shared/recovery.ts";
 import { type Clients, endpoint } from "../_shared/platform.ts";
 
 const ids = {
@@ -12,6 +17,13 @@ const ids = {
   position: "00000000-0000-4000-8000-000000000010",
   department: "00000000-0000-4000-8000-000000000020",
 };
+
+// Tokens only accepted by this fake Auth server; signature verification is tested
+// by rejecting everything except its explicit allowlist (including forged AMR).
+function recoveryToken(role: "admin" | "staff" | "registrar", method = "recovery") {
+  return btoa("{}") + "." + btoa(JSON.stringify({ sub: ids[role], amr: [{ method }] })) +
+    ".test-signature";
+}
 
 function assert(condition: unknown, message = "Assertion failed"): asserts condition {
   if (!condition) throw new Error(message);
@@ -52,6 +64,9 @@ class FakePlatform {
   failPassword = false;
   failBan = false;
   failDelete = false;
+  failEmail = false;
+  sentEmail = "";
+  sentRedirect = "";
   clientCounter = 0;
 
   clients(): Clients {
@@ -90,7 +105,11 @@ class FakePlatform {
       );
     }
     if (path === "/auth/v1/user" && method === "GET") {
-      const actor = req.headers.get("authorization")?.replace("Bearer ", "") as keyof typeof ids;
+      const token = req.headers.get("authorization")?.replace("Bearer ", "");
+      const recoveredRole = (["admin", "staff", "registrar"] as const).find(
+        (role) => token === recoveryToken(role) || token === recoveryToken(role, "invite"),
+      );
+      const actor = recoveredRole ?? token as keyof typeof ids;
       const profile = this.profiles.find((p) => p.id === ids[actor]);
       return profile
         ? json({ id: profile.id, email: profile.email })
@@ -101,11 +120,31 @@ class FakePlatform {
       this.createdPassword = body.password;
       return json({ id: ids.created, email: body.email });
     }
+    if (path.startsWith("/auth/v1/admin/users/") && method === "GET") {
+      const profile = this.profiles.find((p) => p.id === path.split("/").pop());
+      return profile
+        ? json({ id: profile.id, email: `auth-${profile.email}` })
+        : json({ message: "missing" }, 404);
+    }
+    if (path === "/auth/v1/recover") {
+      assert(req.headers.get("apikey") === "service-test-key");
+      assert(!body.code_challenge, "Admin email must not depend on an Admin device PKCE verifier");
+      this.operations.push("send-recovery-email");
+      this.sentEmail = body.email;
+      this.sentRedirect = url.searchParams.get("redirect_to") ?? "";
+      return this.failEmail ? json({ message: "private SMTP failure" }, 500) : json({});
+    }
     if (path.startsWith("/auth/v1/admin/users/") && method === "DELETE") {
       this.operations.push("delete-auth");
       return this.failDelete ? json({ message: "failed" }, 500) : json({});
     }
     if (path.startsWith("/auth/v1/admin/users/") && method === "PUT") {
+      if (typeof body.password === "string") {
+        this.operations.push("recover-password");
+        if (this.failPassword) return json({ message: "password failed" }, 422);
+        this.currentPassword = body.password;
+        return json({ id: path.split("/").pop() });
+      }
       this.operations.push(body.ban_duration === "none" ? "unban" : "ban");
       return this.failBan ? json({ message: "failed" }, 500) : json({ id: path.split("/").pop() });
     }
@@ -409,4 +448,124 @@ Deno.test("inactive accounts cannot change password; completed setup is not repe
   fake.profiles[1].must_change_password = false;
   assert((await call(fake, completePasswordChange, passwordInput, "staff")).status === 409);
   assert(fake.operations.length === 0);
+});
+
+Deno.test("Admin reset sends only to the Auth address and fixed redirect, preserving existing password and flag", async () => {
+  for (const id of [ids.staff, ids.registrar]) {
+    const fake = new FakePlatform();
+    const before = JSON.stringify(fake.profiles);
+    const response = await call(fake, resetStaffPassword, {
+      profile_id: id,
+      email: "attacker@example.invalid",
+      redirect_to: "https://evil.invalid",
+    });
+    assert(response.status === 200 && (await response.json()).sent === true);
+    assert(
+      fake.sentEmail ===
+        (id === ids.staff ? "auth-staff@example.invalid" : "auth-registrar@example.invalid"),
+    );
+    assert(fake.sentRedirect === passwordResetRedirect);
+    assert(fake.operations.join(",") === "send-recovery-email");
+    assert(JSON.stringify(fake.profiles) === before && fake.currentPassword === "Temporary123!");
+  }
+});
+
+Deno.test("Staff, Registrar, recovery Admin, inactive Admin and first-login Admin cannot send setup emails", async () => {
+  for (
+    const token of ["staff", "registrar", recoveryToken("admin"), recoveryToken("admin", "invite")]
+  ) {
+    const fake = new FakePlatform();
+    assert((await call(fake, resetStaffPassword, { profile_id: ids.staff }, token)).status === 403);
+    assert(fake.operations.length === 0);
+  }
+  for (const field of ["is_active", "must_change_password"]) {
+    const fake = new FakePlatform();
+    fake.profiles[0][field] = field !== "is_active";
+    assert((await call(fake, resetStaffPassword, { profile_id: ids.staff })).status === 403);
+    assert(fake.operations.length === 0);
+  }
+});
+
+Deno.test("Inactive staff and Admin targets cannot receive an Admin-triggered reset", async () => {
+  const fake = new FakePlatform();
+  fake.profiles[1].is_active = false;
+  for (const id of [ids.staff, ids.admin, ids.created]) {
+    assert((await call(fake, resetStaffPassword, { profile_id: id })).status === 403);
+  }
+  assert(fake.operations.length === 0);
+});
+
+Deno.test("SMTP failures are reported without leaking the upstream error", async () => {
+  const fake = new FakePlatform();
+  fake.failEmail = true;
+  const response = await call(fake, resetStaffPassword, { profile_id: ids.staff });
+  assert(response.status === 503 && !(await response.text()).includes("private SMTP failure"));
+});
+
+Deno.test("Recovery changes the verified account before clearing setup; caller IDs are ignored", async () => {
+  for (const role of ["staff", "registrar", "admin"] as const) {
+    for (const method of ["recovery", "invite"]) {
+      const fake = new FakePlatform();
+      const response = await call(fake, completePasswordRecovery, {
+        new_password: passwordInput.new_password,
+        profile_id: ids.created,
+      }, recoveryToken(role, method));
+      assert(response.status === 200 && (await response.json()).changed === true);
+      assert(fake.operations.join(",") === "recover-password,clear-password-flag");
+      assert(fake.profiles.find((p) => p.id === ids[role])!.must_change_password === false);
+    }
+  }
+});
+
+Deno.test("Ordinary sign-in, forged recovery claims and inactive users cannot recover through the privileged function", async () => {
+  for (const token of ["staff", "admin", recoveryToken("staff") + "forged"]) {
+    const fake = new FakePlatform();
+    const response = await call(fake, completePasswordRecovery, {
+      new_password: passwordInput.new_password,
+      type: "recovery",
+      is_recovery: true,
+    }, token);
+    assert(response.status === (token.endsWith("forged") ? 401 : 403));
+    assert(fake.operations.length === 0);
+  }
+  const fake = new FakePlatform();
+  fake.profiles[1].is_active = false;
+  assert(
+    (await call(fake, completePasswordRecovery, passwordInput, recoveryToken("staff"))).status ===
+      403,
+  );
+  assert(fake.operations.length === 0);
+});
+
+Deno.test("Invalid or rejected recovery passwords never clear first-login setup", async () => {
+  const fake = new FakePlatform();
+  assert(
+    (await call(fake, completePasswordRecovery, { new_password: "weak" }, recoveryToken("staff")))
+      .status === 400,
+  );
+  assert(fake.operations.length === 0);
+  fake.failPassword = true;
+  assert(
+    (await call(fake, completePasswordRecovery, passwordInput, recoveryToken("staff"))).status ===
+      400,
+  );
+  assert(
+    fake.profiles[1].must_change_password === true &&
+      !fake.operations.includes("clear-password-flag"),
+  );
+});
+
+Deno.test("Failed profile completion after recovery leaves the first-login gate intact", async () => {
+  const fake = new FakePlatform();
+  fake.failProfileUpdate = true;
+  const response = await call(
+    fake,
+    completePasswordRecovery,
+    passwordInput,
+    recoveryToken("staff"),
+  );
+  assert(
+    response.status === 503 && (await response.text()).includes("Sign in with the new password"),
+  );
+  assert(fake.profiles[1].must_change_password === true);
 });

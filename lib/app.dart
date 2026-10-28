@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'admin/presentation/admin_home_screen.dart';
 import 'admin/presentation/create_staff_screen.dart';
 import 'auth/application/auth_controller.dart';
+import 'auth/data/recovery_link_source.dart';
+import 'auth/domain/recovery_links.dart';
+import 'auth/presentation/forgot_password_screen.dart';
+import 'auth/presentation/reset_password_screen.dart';
 import 'auth/presentation/access_screen.dart';
 import 'auth/presentation/change_password_screen.dart';
 import 'auth/presentation/login_screen.dart';
@@ -25,7 +31,11 @@ class ClearanceApp extends ConsumerStatefulWidget {
 class _ClearanceAppState extends ConsumerState<ClearanceApp>
     with WidgetsBindingObserver {
   late final ProviderSubscription<AccessState> _authSubscription;
+  StreamSubscription<Uri>? _linkSubscription;
+  Uri? _lastLink;
   late final GoRouter _router = GoRouter(
+    initialLocation: '/',
+    overridePlatformDefaultLocation: true,
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
@@ -37,6 +47,14 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       GoRoute(
         path: '/auth/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/auth/forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/auth/reset-password',
+        builder: (context, state) => const ResetPasswordScreen(),
       ),
       GoRoute(
         path: '/auth/check',
@@ -77,6 +95,26 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       authControllerProvider,
       (_, _) => _router.refresh(),
     );
+    final links = ref.read(recoveryLinkSourceProvider);
+    _linkSubscription = links.links.listen(
+      _receiveLink,
+      onError: (Object _) {},
+    );
+    // A cold start may also appear in the stream. Consume each URL only once.
+    links
+        .initialLink()
+        .then((uri) {
+          if (uri != null) _receiveLink(uri);
+        })
+        .catchError((Object _) {
+          /* No raw link or token is logged. */
+        });
+  }
+
+  void _receiveLink(Uri uri) {
+    if (!mounted || !isPasswordResetLink(uri) || uri == _lastLink) return;
+    _lastLink = uri;
+    ref.read(authControllerProvider.notifier).handleRecoveryLink(uri);
   }
 
   @override
@@ -90,6 +128,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _authSubscription.close();
+    _linkSubscription?.cancel();
     _router.dispose();
     super.dispose();
   }

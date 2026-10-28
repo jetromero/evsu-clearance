@@ -5,14 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/app_error.dart';
 import '../data/auth_repository.dart';
 import '../domain/staff_profile.dart';
+import '../domain/recovery_links.dart';
 
-enum AccessStatus { loading, signedOut, ready, blocked, failed }
+enum AccessStatus { loading, signedOut, ready, blocked, failed, recoveryFailed }
 
 class AccessState {
-  const AccessState(this.status, {this.profile, this.message});
+  const AccessState(
+    this.status, {
+    this.profile,
+    this.message,
+    this.isRecovery = false,
+  });
   final AccessStatus status;
   final StaffProfile? profile;
   final String? message;
+  final bool isRecovery;
 }
 
 final authControllerProvider = NotifierProvider<AuthController, AccessState>(
@@ -22,19 +29,26 @@ final authControllerProvider = NotifierProvider<AuthController, AccessState>(
 class AuthController extends Notifier<AccessState> {
   int _revision = 0;
   String? _signedOutMessage;
+  bool _processingRecoveryLink = false;
+  bool _recoveryRequested = false;
+  String? _recoveryLinkError;
 
   @override
   AccessState build() {
     final repository = ref.watch(authRepositoryProvider);
     // Refresh after session restoration, token refresh, sign-in, and sign-out.
     final subscription = repository.changes.listen(
-      (_) {
+      (event) {
+        if (event == StaffAuthEvent.passwordRecovery) _recoveryRequested = true;
+        if (event == StaffAuthEvent.signedOut && !_processingRecoveryLink) {
+          _recoveryRequested = false;
+        }
         scheduleMicrotask(() {
-          if (ref.mounted) refresh();
+          if (ref.mounted && !_processingRecoveryLink) refresh();
         });
       },
       onError: (Object error) {
-        if (ref.mounted) {
+        if (ref.mounted && !_processingRecoveryLink) {
           state = AccessState(AccessStatus.failed, message: userMessage(error));
         }
       },
@@ -48,7 +62,14 @@ class AuthController extends Notifier<AccessState> {
   }
 
   Future<void> refresh() async {
-    if (!ref.mounted) return;
+    if (!ref.mounted || _processingRecoveryLink) return;
+    if (_recoveryLinkError != null) {
+      state = AccessState(
+        AccessStatus.recoveryFailed,
+        message: _recoveryLinkError,
+      );
+      return;
+    }
     final revision = ++_revision;
     final repository = ref.read(authRepositoryProvider);
     final id = repository.userId;
@@ -77,7 +98,11 @@ class AuthController extends Notifier<AccessState> {
           message: 'Your account is deactivated. Contact your Admin.',
         );
       } else {
-        state = AccessState(AccessStatus.ready, profile: profile);
+        state = AccessState(
+          AccessStatus.ready,
+          profile: profile,
+          isRecovery: _recoveryRequested || repository.isRecoverySession,
+        );
       }
     } catch (error) {
       if (ref.mounted && revision == _revision) {
@@ -88,18 +113,54 @@ class AuthController extends Notifier<AccessState> {
 
   Future<void> signIn(String email, String password) async {
     _signedOutMessage = null;
+    _recoveryLinkError = null;
+    _recoveryRequested = false;
     await ref.read(authRepositoryProvider).signIn(email, password);
     if (ref.mounted) await refresh();
   }
 
   Future<void> signOut({String? message}) async {
     _signedOutMessage = message;
+    _recoveryLinkError = null;
+    _recoveryRequested = false;
     await ref.read(authRepositoryProvider).signOut();
     if (ref.mounted) await refresh();
   }
 
   Future<void> completePasswordChange(String current, String next) async {
     await ref.read(authRepositoryProvider).changeFirstPassword(current, next);
+    if (!ref.mounted) return;
+    await signOut(message: 'Password changed. Sign in with your new password.');
+  }
+
+  Future<void> handleRecoveryLink(Uri uri) async {
+    if (!isPasswordResetLink(uri) || _processingRecoveryLink) return;
+    _processingRecoveryLink = true;
+    _recoveryRequested = true;
+    _recoveryLinkError = null;
+    ++_revision; // invalidate profile reads started before the link arrived
+    state = const AccessState(AccessStatus.loading);
+    final repository = ref.read(authRepositoryProvider);
+    try {
+      await repository.openRecoveryLink(uri);
+    } catch (_) {
+      // Never display/log the URI, Auth tokens, or the raw callback error.
+      _recoveryLinkError =
+          'This reset link is invalid, expired, or already used. Request a new email and open the newest link on this phone.';
+      try {
+        await repository.signOut();
+      } catch (_) {
+        /* Remain blocked locally. */
+      }
+      _recoveryRequested = false;
+    } finally {
+      _processingRecoveryLink = false;
+    }
+    if (ref.mounted) await refresh();
+  }
+
+  Future<void> finishPasswordRecovery(String password) async {
+    await ref.read(authRepositoryProvider).finishPasswordRecovery(password);
     if (!ref.mounted) return;
     await signOut(message: 'Password changed. Sign in with your new password.');
   }
@@ -111,12 +172,21 @@ String? accessRedirect(AccessState state, String path) {
     case AccessStatus.loading:
       return path == '/auth/check' ? null : '/auth/check';
     case AccessStatus.signedOut:
-      return path == '/' || path == '/auth/login' ? null : '/auth/login';
+      return path == '/' ||
+              path == '/auth/login' ||
+              path == '/auth/forgot-password'
+          ? null
+          : '/auth/login';
+    case AccessStatus.recoveryFailed:
+      return path == '/auth/reset-password' ? null : '/auth/reset-password';
     case AccessStatus.blocked:
     case AccessStatus.failed:
       return path == '/auth/blocked' ? null : '/auth/blocked';
     case AccessStatus.ready:
       final profile = state.profile!;
+      if (state.isRecovery) {
+        return path == '/auth/reset-password' ? null : '/auth/reset-password';
+      }
       if (profile.mustChangePassword) {
         return path == '/auth/change-password' ? null : '/auth/change-password';
       }

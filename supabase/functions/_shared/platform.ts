@@ -34,6 +34,28 @@ export interface Actor {
   email: string;
   role: "staff" | "registrar" | "admin";
   must_change_password: boolean;
+  is_recovery: boolean;
+}
+
+// Call only AFTER Auth has validated the exact bearer token. Decoding by itself
+// does not verify a signature. AMR is issued by Auth, not editable user metadata.
+function recoveryMethod(token: string, userId: string): boolean {
+  try {
+    const encoded = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const claims = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "=")));
+    return claims.sub === userId && Array.isArray(claims.amr) && claims.amr.some(
+      (entry: unknown) => {
+        const method = typeof entry === "string"
+          ? entry
+          : entry && typeof entry === "object" && "method" in entry
+          ? entry.method
+          : null;
+        return method === "recovery" || method === "invite";
+      },
+    );
+  } catch {
+    return false;
+  }
 }
 
 export async function requireActor(
@@ -56,10 +78,11 @@ export async function requireActor(
       "Your account is inactive or has not been set up. Contact your Admin.",
     );
   }
-  if (adminOnly && (profile.role !== "admin" || profile.must_change_password)) {
+  const isRecovery = recoveryMethod(match[1], userData.user.id);
+  if (adminOnly && (profile.role !== "admin" || profile.must_change_password || isRecovery)) {
     throw new HttpError(403, "An active Admin with a completed password setup is required.");
   }
-  return { ...profile, email: userData.user.email } as Actor;
+  return { ...profile, email: userData.user.email, is_recovery: isRecovery } as Actor;
 }
 
 export async function readBody(req: Request): Promise<Record<string, unknown>> {

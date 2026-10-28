@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
@@ -106,6 +107,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         label: _busy ? 'Signing in…' : 'Sign in',
                         icon: Icons.login,
                         onPressed: _busy || !configured ? null : _submit,
+                      ),
+                      TextButton(
+                        onPressed: _busy || !configured
+                            ? null
+                            : () => context.push('/auth/forgot-password'),
+                        child: const Text('Forgot password?'),
                       ),
                       const SizedBox(height: 20),
                       const Text(

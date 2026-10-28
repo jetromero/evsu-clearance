@@ -43,6 +43,7 @@ abstract class AdminRepository {
     String? departmentId,
   });
   Future<void> setActive(String id, bool active);
+  Future<void> sendPasswordReset(String id);
 }
 
 final adminRepositoryProvider = Provider<AdminRepository>(
@@ -52,6 +53,7 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 // Clearing the authenticated Admin also invalidates cached directory data.
 String? _adminId(AccessState state) =>
     state.status == AccessStatus.ready &&
+        !state.isRecovery &&
         state.profile?.role == StaffRole.admin &&
         !state.profile!.mustChangePassword
     ? state.profile!.id
@@ -79,6 +81,19 @@ class SupabaseAdminRepository implements AdminRepository {
   final SupabaseClient? client;
   SupabaseClient get _client =>
       client ?? (throw const AppException('Supabase is not configured.'));
+
+  @override
+  Future<void> sendPasswordReset(String id) async {
+    final response = await _client.functions.invoke(
+      'admin-reset-staff-password',
+      body: {'profile_id': id},
+    );
+    if (response.data is! Map || response.data['sent'] != true) {
+      throw const AppException(
+        'The reset email was not confirmed. Please try again.',
+      );
+    }
+  }
 
   @override
   Future<List<StaffProfile>> listStaff(int page) async {

@@ -15,6 +15,7 @@ class AccessScreen extends ConsumerWidget {
     final state = ref.watch(authControllerProvider);
     return AccountScaffold(
       title: loading ? 'Checking access' : 'Account access',
+      showSignOut: !loading,
       child: loading
           ? const Center(
               child: CircularProgressIndicator(

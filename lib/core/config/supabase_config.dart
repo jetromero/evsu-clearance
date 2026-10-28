@@ -19,7 +19,13 @@ abstract final class SupabaseConfig {
             'then restart the app.';
       }
 
-      await Supabase.initialize(url: url, publishableKey: key);
+      await Supabase.initialize(
+        url: url,
+        publishableKey: key,
+        // One app-owned listener handles cold/warm reset links and errors.
+        // Supabase must not consume a one-time code a second time.
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
+      );
       client = Supabase.instance.client;
       return null;
     } catch (_) {

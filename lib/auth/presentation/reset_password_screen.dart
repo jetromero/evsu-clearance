@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/utils/app_error.dart';
+import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/inline_message.dart';
+import '../../core/widgets/password_field.dart';
+import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/section_card.dart';
+import '../application/auth_controller.dart';
+
+class ResetPasswordScreen extends ConsumerStatefulWidget {
+  const ResetPasswordScreen({super.key});
+  @override
+  ConsumerState<ResetPasswordScreen> createState() =>
+      _ResetPasswordScreenState();
+}
+
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
+  final _form = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .finishPasswordRecovery(_password.text);
+    } catch (error) {
+      if (mounted) setState(() => _error = userMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestAgain() async {
+    final router = GoRouter.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authControllerProvider.notifier).signOut();
+      if (mounted) router.go('/auth/forgot-password');
+    } catch (error) {
+      if (mounted) setState(() => _error = userMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final access = ref.watch(authControllerProvider);
+    final valid = access.status == AccessStatus.ready && access.isRecovery;
+    return AccountScaffold(
+      title: 'Set new password',
+      showSignOut: valid && !_busy,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SectionCard(
+              title: valid ? 'Choose a new password' : 'Reset link unavailable',
+              child: valid
+                  ? Form(
+                      key: _form,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Set a password for ${access.profile!.email}. You will then sign in again.',
+                          ),
+                          const SizedBox(height: 24),
+                          PasswordField(
+                            controller: _password,
+                            label: 'New password',
+                            enabled: !_busy,
+                            isNewPassword: true,
+                            validator: (value) {
+                              final text = value ?? '';
+                              return text.length < 12 ||
+                                      text.length > 128 ||
+                                      !RegExp(r'[a-z]').hasMatch(text) ||
+                                      !RegExp(r'[A-Z]').hasMatch(text) ||
+                                      !RegExp(r'[0-9]').hasMatch(text) ||
+                                      !RegExp(r'[^a-zA-Z0-9\s]').hasMatch(text)
+                                  ? 'Use 12–128 characters with upper/lowercase, a number and symbol.'
+                                  : null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          PasswordField(
+                            controller: _confirm,
+                            label: 'Confirm new password',
+                            enabled: !_busy,
+                            isNewPassword: true,
+                            validator: (value) =>
+                                value != _password.text ||
+                                    (value?.isEmpty ?? true)
+                                ? 'Passwords must match.'
+                                : null,
+                          ),
+                          if (_error != null)
+                            InlineMessage(_error!, isError: true),
+                          const SizedBox(height: 24),
+                          PrimaryButton(
+                            label: _busy
+                                ? 'Updating password...'
+                                : 'Save new password',
+                            icon: Icons.lock_reset,
+                            onPressed: _busy ? null : _submit,
+                          ),
+                        ],
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InlineMessage(
+                          access.message ??
+                              'Request a new password reset email.',
+                          isError: true,
+                        ),
+                        if (_error != null)
+                          InlineMessage(_error!, isError: true),
+                        PrimaryButton(
+                          label: 'Request a new email',
+                          icon: Icons.email_outlined,
+                          onPressed: _busy ? null : _requestAgain,
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

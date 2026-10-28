@@ -121,6 +121,9 @@ try:
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
     $$;
+    create function auth.jwt() returns jsonb language sql stable as $$
+      select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb;
+    $$;
     grant usage on schema auth to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
     grant usage on schema public to anon, authenticated, service_role;
@@ -294,6 +297,26 @@ try:
     sql(f"update public.profiles set full_name='Updated staff name' where id='{uid('accountant')}';", role='authenticated', actor=uid('admin'))
     check(sql(f"select full_name from public.profiles where id='{uid('accountant')}';") == 'Updated staff name',
           'Other permitted Admin profile edits are preserved')
+    sql((root / 'supabase/migrations/202610280003_password_recovery.sql').read_text(encoding='utf-8'))
+    for method in ('recovery', 'invite'):
+        recovery_claim = "SET request.jwt.claims = " + quote(json.dumps({'amr': [{'method': method}]})) + ';'
+        for actor in ('admin', 'registrar', 'librarian'):
+            check(sql(recovery_claim + 'select clearance_private.actor_role() is null;', role='authenticated', actor=uid(actor)) == 't',
+                  f'{actor} {method} session cannot use role powers')
+            check(sql(recovery_claim + 'select count(*) from public.clearance_requests;', role='authenticated', actor=uid(actor)) == '0',
+                  f'{actor} {method} session cannot read requests')
+            check(sql(recovery_claim + 'select count(*) from public.profiles;', role='authenticated', actor=uid(actor)) == '1',
+                  f'{actor} {method} session can read only its own profile')
+        sql(recovery_claim + f"select public.act_on_clearance_request('{fresh}', 'verify');", role='authenticated', actor=uid('registrar'), error='unavailable')
+        check(sql(recovery_claim + f"update public.profiles set full_name='bad' where id='{uid('librarian')}' returning id;", role='authenticated', actor=uid('admin')) == '',
+              f'{method} Admin session cannot edit staff profiles')
+        sql(recovery_claim + f"update public.profiles set must_change_password=false where id='{uid('admin')}';", role='authenticated', actor=uid('admin'), error='permission denied')
+    check(sql("SET request.jwt.claims = '{\"amr\":[\"recovery\"]}'; select clearance_private.actor_role() is null;", role='authenticated', actor=uid('admin')) == 't',
+          'String AMR recovery entry is restricted too')
+    check(sql("SET request.jwt.claims = '{\"amr\":[{\"method\":\"password\"}]}'; select clearance_private.actor_role();", role='authenticated', actor=uid('admin')) == 'admin',
+          'Fresh password sign-in restores normal role access')
+    act(fresh, 'verify', 'registrar')
+    check(True, 'Normal Registrar can still verify after recovery migration')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

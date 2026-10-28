@@ -34,24 +34,54 @@ class FakeAuthRepository implements AuthRepository {
   bool failPassword = false;
   int passwordChanges = 0;
   Completer<StaffProfile?>? pendingProfile;
-  final events = StreamController<void>.broadcast(sync: true);
+  final events = StreamController<StaffAuthEvent>.broadcast(sync: true);
+  @override
+  bool isRecoverySession = false;
+  bool failRecoveryLink = false;
+  int openedLinks = 0;
+  int resetEmails = 0;
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    resetEmails++;
+  }
+
+  @override
+  Future<void> openRecoveryLink(Uri uri) async {
+    openedLinks++;
+    if (failRecoveryLink) throw const AppException('Expired link');
+    _signedIn = true;
+    isRecoverySession = true;
+    events.add(StaffAuthEvent.passwordRecovery);
+  }
+
+  @override
+  Future<void> finishPasswordRecovery(String password) async {
+    if (failPassword) {
+      throw const AppException('Password could not be changed.');
+    }
+    passwordChanges++;
+    profile = testProfile(role: profile!.role, id: profile!.id);
+  }
+
   @override
   bool get isConfigured => true;
   @override
   String? get userId => _signedIn ? profile?.id ?? 'no-profile-user' : null;
   @override
-  Stream<void> get changes => events.stream;
+  Stream<StaffAuthEvent> get changes => events.stream;
   @override
   Future<void> signIn(String email, String password) async {
     if (failLogin) throw const AppException('Email or password is incorrect.');
     _signedIn = true;
-    events.add(null);
+    isRecoverySession = false;
+    events.add(StaffAuthEvent.changed);
   }
 
   @override
   Future<void> signOut() async {
     _signedIn = false;
-    events.add(null);
+    isRecoverySession = false;
+    events.add(StaffAuthEvent.signedOut);
   }
 
   @override
@@ -79,6 +109,12 @@ class FakeAdminRepository implements AdminRepository {
   int creations = 0;
   int toggles = 0;
   bool failCreate = false;
+  int resetEmails = 0;
+  @override
+  Future<void> sendPasswordReset(String id) async {
+    resetEmails++;
+  }
+
   @override
   Future<List<StaffProfile>> listStaff(int page) async =>
       page == 0 ? List.of(staff) : [];

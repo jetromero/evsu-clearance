@@ -10,6 +10,12 @@ Admins can create Signatory and Registrar accounts. Admin accounts are created
 manually. Functions and migrations are prepared locally, **not deployed/applied
 to your hosted Supabase project**.
 
+Password recovery is now available as a follow-up: see
+[password reset and mobile links](password_recovery_setup.md) for the third
+migration, two new functions, updated deployments, and email configuration.
+Account creation still shows a temporary password; the Admin can now send a
+fresh setup email using **Reset password / resend invite** on the staff row.
+
 ## 1. Apply the database migration
 
 Open Supabase → **SQL Editor → New query**.

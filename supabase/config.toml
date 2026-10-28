@@ -2,6 +2,7 @@ project_id = "evsu-clearance"
 
 [auth]
 enable_signup = false
+additional_redirect_urls = ["ph.edu.evsu.clearance://auth/reset-password"]
 
 # Each handler verifies the bearer token with Supabase Auth and loads the current
 # database profile. This supports both legacy and newer JWT signing keys.
@@ -12,4 +13,10 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.complete-password-change]
+verify_jwt = false
+
+[functions.admin-reset-staff-password]
+verify_jwt = false
+
+[functions.complete-password-recovery]
 verify_jwt = false

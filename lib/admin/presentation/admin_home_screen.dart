@@ -21,6 +21,51 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   int _page = 0;
   final _busyIds = <String>{};
 
+  Future<void> _sendReset(StaffProfile profile) async {
+    if (_busyIds.contains(profile.id) || !profile.isActive) return;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send password setup email?'),
+        content: Text(
+          'Send a fresh reset link to ${profile.email}? They can use it to set their password, including if they lost their initial invitation or temporary password. Their password changes only after they set a new one.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send email'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    setState(() => _busyIds.add(profile.id));
+    try {
+      await ref.read(adminRepositoryProvider).sendPasswordReset(profile.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reset email requested. Ask the staff member to check their inbox and spam folder.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(userMessage(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(profile.id));
+    }
+  }
+
   Future<void> _setActive(
     StaffProfile profile,
     bool active, {
@@ -142,6 +187,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       profile: profile,
                       busy: _busyIds.contains(profile.id),
                       onToggle: () => _setActive(profile, !profile.isActive),
+                      onReset: () => _sendReset(profile),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -181,10 +227,12 @@ class _StaffCard extends StatelessWidget {
     required this.profile,
     required this.busy,
     required this.onToggle,
+    required this.onReset,
   });
   final StaffProfile profile;
   final bool busy;
   final VoidCallback onToggle;
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -234,6 +282,14 @@ class _StaffCard extends StatelessWidget {
                 : Icons.person_outline,
             onPressed: busy ? null : onToggle,
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: busy || !profile.isActive ? null : onReset,
+            icon: const Icon(Icons.mark_email_read_outlined),
+            label: const Text('Reset password / resend invite'),
+          ),
+          if (!profile.isActive)
+            const Text('Reactivate this account before sending a reset email.'),
         ],
       ),
     );
