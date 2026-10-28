@@ -1,26 +1,31 @@
 # EVSU Ormoc Student Clearance
 
-Flutter foundation: Android-first, compatible with iOS. Only the home
-screen is implemented. Both buttons display a message about a later phase.
-Registrar and Admin will share Staff Login.
+Android-first Flutter app, compatible with iOS. Staff, Registrar, and Admin share
+Staff Login, complete required first-login password setup, and reach their own
+home screens. Admin can create, list, deactivate, and reactivate staff accounts.
+The Student button remains a placeholder for its later phase.
 
 Phase 2 adds a single database migration at
 `supabase/migrations/202610280001_clearance_schema.sql`. See
 [the database guide](docs/database_schema.md) for applying it in Supabase,
-table explanations, security rules, and SQL Editor tests. Flutter screens are
-unchanged; the migration has not been applied to a hosted project automatically.
+table explanations, security rules, and SQL Editor tests.
+
+Phase 3 adds staff authentication and Admin screens. Start with the
+[staff Auth and Edge Function deployment guide](docs/staff_auth_deployment.md).
+Apply the second migration, deploy the three functions, and create your first
+Admin as described there. Hosted migrations and deployment are not automatic.
 
 ## Project layout
 
 ```text
 lib/
   main.dart              # Startup, Supabase, Riverpod
-  app.dart               # App and go_router (home route only)
-  auth/                  # Reserved for later phases
-  student/
-  staff/
-  registrar/
-  admin/
+  app.dart               # App, role routing, and session checks
+  auth/                  # Login, password gate, profile, and route access
+  student/               # Reserved for a later phase
+  staff/                 # Staff home
+  registrar/             # Registrar home
+  admin/                 # Account list, creation, activation/deactivation
   analytics/
   core/
     config/              # Supabase .env loading
@@ -65,7 +70,8 @@ After changing `.env`, stop the running app and run it again. Initialization
 configures the client; it does not verify the credentials with a database query.
 Flutter does not yet submit or read clearance requests. The Phase 2 migration
 creates database tables and guarded workflow functions when you apply it to
-Supabase. All its tables have Row Level Security enabled.
+Supabase. All its tables have Row Level Security enabled. Staff login uses Supabase
+Auth now; account management also requires the deployed Phase 3 Edge Functions.
 
 ## Run on an Android phone
 
@@ -108,9 +114,11 @@ flutter test
 ```
 
 On your device, confirm the placeholder logo appears in the app bar and home
-screen, the heading reads "EVSU Ormoc Student Clearance", and both large buttons
-show their later-phase message. Scroll if needed on a small phone. Blank `.env`
-values should show the preview notice rather than prevent startup.
+screen and the heading reads "EVSU Ormoc Student Clearance". The Student button
+shows its later-phase message, while Staff Login opens the email/password form.
+Scroll if needed on a small phone. Blank `.env` values should show the preview
+notice and disable sign-in rather than prevent startup. Follow the Phase 3 guide
+for account creation and password-change tests against your deployed project.
 
 ## iPhone / iOS simulator
 

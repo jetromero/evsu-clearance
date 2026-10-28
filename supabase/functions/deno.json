@@ -1,0 +1,8 @@
+{
+  "compilerOptions": { "strict": true },
+  "fmt": { "lineWidth": 100 },
+  "tasks": {
+    "check": "deno check admin-create-staff/index.ts admin-set-staff-active/index.ts complete-password-change/index.ts",
+    "test": "deno test tests/"
+  }
+}

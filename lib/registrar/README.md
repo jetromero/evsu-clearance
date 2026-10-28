@@ -1,1 +1,2 @@
-Reserved for the registrar feature. No features are implemented in this phase.
+Registrar role home screen with account information and sign-out.
+Request verification and final confirmation will be implemented in a later phase.

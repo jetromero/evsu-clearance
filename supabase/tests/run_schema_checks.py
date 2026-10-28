@@ -1,7 +1,7 @@
 """Run against an ISOLATED local PostgreSQL cluster, never a hosted project.
 
 Uses only Python's standard library and psql. Creates a uniquely named throwaway
-database, emulates Supabase's Auth roles/default grants, applies the ONE migration,
+database, emulates Supabase's Auth roles/default grants, applies the migrations,
 tests permissions and workflows, and drops only that throwaway database.
 The Auth stub checks database behavior; it does not emulate GoTrue or HTTP.
 Usage: python supabase/tests/run_schema_checks.py --port 55439
@@ -282,6 +282,18 @@ try:
     check(visible(reassigned, 'librarian'), 'Reassigned staff receives the position queue')
     act(reassigned, 'approve', 'librarian')
     check(True, 'Reassigned staff can act while historical actor IDs are retained')
+    # Phase 3: active status now goes through the Auth-aware Edge Function.
+    sql((root / 'supabase/migrations/202610280002_staff_account_management.sql').read_text(encoding='utf-8'))
+    check(sql("select has_column_privilege('authenticated','public.profiles','is_active','UPDATE');") == 'f',
+          'Clients cannot bypass the Edge Function to toggle active status')
+    sql(f"update public.profiles set is_active=true where id='{uid('accountant')}';", role='authenticated', actor=uid('admin'), error='permission denied')
+    sql(f"update public.profiles set must_change_password=false where id='{uid('password-required')}';", role='authenticated', actor=uid('admin'), error='permission denied')
+    sql(f"update public.profiles set is_active=true where id='{uid('accountant')}';", role='service_role')
+    check(sql(f"select is_active from public.profiles where id='{uid('accountant')}';") == 't',
+          'Trusted Edge Function service role can still manage account status')
+    sql(f"update public.profiles set full_name='Updated staff name' where id='{uid('accountant')}';", role='authenticated', actor=uid('admin'))
+    check(sql(f"select full_name from public.profiles where id='{uid('accountant')}';") == 'Updated staff name',
+          'Other permitted Admin profile edits are preserved')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

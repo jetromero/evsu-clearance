@@ -3,6 +3,7 @@ import 'package:evsu_clearance/core/theme/app_theme.dart';
 import 'package:evsu_clearance/core/widgets/status_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {
   testWidgets(
@@ -16,15 +17,18 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       await tester.pumpWidget(
-        const ClearanceApp(
-          setupMessage: 'Preview mode: Supabase configuration is not supplied.',
+        const ProviderScope(
+          child: ClearanceApp(
+            setupMessage:
+                'Preview mode: Supabase configuration is not supplied.',
+          ),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('EVSU Ormoc Student Clearance'), findsOneWidget);
       expect(find.byType(Image), findsNWidgets(2));
 
-      for (final label in ["I'm a Student", 'Staff Login']) {
+      for (final label in ["I'm a Student"]) {
         final button = find.widgetWithText(FilledButton, label);
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
@@ -36,6 +40,21 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
       }
+      final staffLogin = find.widgetWithText(FilledButton, 'Staff Login');
+      await tester.ensureVisible(staffLogin);
+      await tester.tap(staffLogin);
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(
+        find.text('Sign-in is unavailable until Supabase is configured.'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
+            .onPressed,
+        isNull,
+      );
       expect(tester.takeException(), isNull);
     },
   );

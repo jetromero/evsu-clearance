@@ -47,3 +47,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Supabase CLI local state (project link/auth cache must not be committed).
+supabase/.temp/
+supabase/.branches/

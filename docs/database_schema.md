@@ -1,5 +1,11 @@
 # Phase 2: Supabase database
 
+Phase 3 now supplies staff Auth and Admin account-management screens/functions.
+After this base schema, also apply `202610280002_staff_account_management.sql`;
+it restricts active-status changes to the Auth-aware Edge Function. See
+[the deployment guide](staff_auth_deployment.md). Clearance workflow screens and
+notification workers remain future work.
+
 ## Apply the one migration
 
 1. Open `supabase/migrations/202610280001_clearance_schema.sql` in your editor.
@@ -76,8 +82,8 @@ profile has no staff permissions.
 The Admin's client cannot insert a profile, change roles, or clear the password
 flag directly. A trusted Edge Function must create the Auth user and their profile,
 validate the requesting Admin, and verify password setup before clearing
-`must_change_password`. This migration adds the database boundary; it does not
-implement those Edge Functions. Disable public staff sign-up in Supabase Auth.
+`must_change_password`. The base migration adds the database boundary; Phase 3
+supplies those account Edge Functions. Disable public staff sign-up in Supabase Auth.
 No Auth trigger trusts signup metadata to create privileged profiles.
 
 ## Database functions (RPCs)
@@ -213,7 +219,7 @@ query does not demonstrate that a client can read a table.
 
 ## Automated local checks
 
-`supabase/tests/run_schema_checks.py` applies the exact migration to a new,
+`supabase/tests/run_schema_checks.py` applies the migrations to a new,
 throwaway local database and exercises permissions and workflows. It emulates
 Supabase's Auth UUID function and roles, including broad default grants. It does
 not connect to hosted Supabase or test real Auth/HTTP behavior.
@@ -240,4 +246,5 @@ pg_ctl -D .dart_tool/schema_check/data -m fast -w stop
 
 If the local cluster was already initialized during development, skip `initdb`.
 It uses local trust authentication for disposable tests only. The normal Flutter
-app still runs with `flutter run -d DEVICE_ID`; there are no new screens this phase.
+app runs with `flutter run -d DEVICE_ID`. See the Phase 3 deployment guide for
+the new staff login and Admin screens.

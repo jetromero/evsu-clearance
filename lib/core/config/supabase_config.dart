@@ -2,6 +2,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract final class SupabaseConfig {
+  static SupabaseClient? client;
+
   /// Allow a home screen preview before public credentials are supplied.
   static Future<String?> initialize() async {
     try {
@@ -18,6 +20,7 @@ abstract final class SupabaseConfig {
       }
 
       await Supabase.initialize(url: url, publishableKey: key);
+      client = Supabase.instance.client;
       return null;
     } catch (_) {
       // Raw errors can contain configuration values, so keep this message safe.

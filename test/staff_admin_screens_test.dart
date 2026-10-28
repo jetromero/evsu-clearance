@@ -1,0 +1,228 @@
+import 'package:evsu_clearance/admin/data/admin_repository.dart';
+import 'package:evsu_clearance/app.dart';
+import 'package:evsu_clearance/auth/data/auth_repository.dart';
+import 'package:evsu_clearance/auth/domain/staff_profile.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'support/fake_repositories.dart';
+
+Future<void> openApp(
+  WidgetTester tester,
+  FakeAuthRepository auth, {
+  FakeAdminRepository? admin,
+}) async {
+  addTearDown(auth.events.close);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        if (admin != null) adminRepositoryProvider.overrideWithValue(admin),
+      ],
+      child: const ClearanceApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> press(WidgetTester tester, String text) async {
+  final button = find.widgetWithText(FilledButton, text);
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'Invalid credentials show an error and do not open protected screens',
+    (tester) async {
+      final auth = FakeAuthRepository(profile: testProfile())..failLogin = true;
+      await openApp(tester, auth);
+      await press(tester, 'Staff Login');
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'staff@example.invalid',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'wrong-password',
+      );
+      await press(tester, 'Sign in');
+      expect(find.text('Email or password is incorrect.'), findsOneWidget);
+      expect(find.text('Staff home'), findsNothing);
+      expect(find.text('Sign up'), findsNothing);
+    },
+  );
+
+  for (final role in StaffRole.values) {
+    testWidgets(
+      'Restored ${role.name} session opens its own home and guards other routes',
+      (tester) async {
+        await openApp(
+          tester,
+          FakeAuthRepository(profile: testProfile(role: role), signedIn: true),
+          admin: FakeAdminRepository(),
+        );
+        final title = '${role == StaffRole.staff ? 'Staff' : role.label} home';
+        expect(find.text(title), findsOneWidget);
+        final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+        router.go(role == StaffRole.admin ? '/staff' : '/admin/create');
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets(
+    'First login cannot bypass password setup, then requires a fresh sign-in',
+    (tester) async {
+      final auth = FakeAuthRepository(
+        profile: testProfile(mustChange: true),
+        signedIn: true,
+      );
+      await openApp(tester, auth);
+      expect(find.text('Set your password'), findsOneWidget);
+      GoRouter.of(tester.element(find.byType(Scaffold))).go('/staff');
+      await tester.pumpAndSettle();
+      expect(find.text('Set your password'), findsOneWidget);
+      await press(tester, 'Set password');
+      expect(auth.passwordChanges, 0);
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'TemporaryPassword123!',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'MyNewPassword123!',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(2),
+        'MyNewPassword123!',
+      );
+      await press(tester, 'Set password');
+      expect(auth.passwordChanges, 1);
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(
+        find.text('Password changed. Sign in with your new password.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'staff@example.invalid',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'MyNewPassword123!',
+      );
+      await press(tester, 'Sign in');
+      expect(find.text('Staff home'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Password service failure keeps first-login screen locked', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      profile: testProfile(mustChange: true),
+      signedIn: true,
+    )..failPassword = true;
+    await openApp(tester, auth);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'TemporaryPassword123!',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'MyNewPassword123!',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'MyNewPassword123!',
+    );
+    await press(tester, 'Set password');
+    expect(find.text('Password could not be changed.'), findsOneWidget);
+    expect(find.text('Staff home'), findsNothing);
+  });
+
+  testWidgets('Admin deactivates and reactivates a listed account', (
+    tester,
+  ) async {
+    final admin = FakeAdminRepository();
+    await openApp(
+      tester,
+      FakeAuthRepository(
+        profile: testProfile(role: StaffRole.admin),
+        signedIn: true,
+      ),
+      admin: admin,
+    );
+    await press(tester, 'Deactivate');
+    await tester.tap(find.widgetWithText(TextButton, 'Deactivate'));
+    await tester.pumpAndSettle();
+    expect(admin.toggles, 1);
+    expect(find.text('Inactive'), findsOneWidget);
+    await press(tester, 'Reactivate');
+    await tester.tap(find.widgetWithText(TextButton, 'Reactivate'));
+    await tester.pumpAndSettle();
+    expect(admin.toggles, 2);
+    expect(find.text('Active'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Admin creation requires a department for Department Head and shows a one-time password',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final admin = FakeAdminRepository();
+      await openApp(
+        tester,
+        FakeAuthRepository(
+          profile: testProfile(role: StaffRole.admin),
+          signedIn: true,
+        ),
+        admin: admin,
+      );
+      await press(tester, 'Create staff account');
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'New Department Head',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'new@example.invalid',
+      );
+      final position = find.byType(DropdownButtonFormField<String>).first;
+      await tester.ensureVisible(position);
+      await tester.tap(position);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Department Head').last);
+      await tester.pumpAndSettle();
+      await press(tester, 'Create account');
+      expect(admin.creations, 0);
+      expect(find.text('This position requires a department.'), findsOneWidget);
+      final department = find.byType(DropdownButtonFormField<String>).last;
+      await tester.ensureVisible(department);
+      await tester.tap(department);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test Department').last);
+      await tester.pumpAndSettle();
+      await press(tester, 'Create account');
+      expect(admin.creations, 1);
+      expect(find.text('Account created'), findsOneWidget);
+      expect(find.text('TemporaryTestPassword123!'), findsNothing);
+      await tester.tap(find.text('Show password'));
+      await tester.pumpAndSettle();
+      expect(find.text('TemporaryTestPassword123!'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Admin home'), findsOneWidget);
+      expect(find.text('TemporaryTestPassword123!'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

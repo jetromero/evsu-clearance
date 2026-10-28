@@ -1,0 +1,15 @@
+project_id = "evsu-clearance"
+
+[auth]
+enable_signup = false
+
+# Each handler verifies the bearer token with Supabase Auth and loads the current
+# database profile. This supports both legacy and newer JWT signing keys.
+[functions.admin-create-staff]
+verify_jwt = false
+
+[functions.admin-set-staff-active]
+verify_jwt = false
+
+[functions.complete-password-change]
+verify_jwt = false

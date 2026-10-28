@@ -1,0 +1,412 @@
+// The real Supabase SDK talks to this in-memory HTTP fake. No credentials,
+// outbound network access, live accounts, or deployed project are used.
+import { createClient } from "npm:@supabase/supabase-js@2.118.0";
+import { completePasswordChange, createStaff, setStaffActive } from "../_shared/handlers.ts";
+import { type Clients, endpoint } from "../_shared/platform.ts";
+
+const ids = {
+  admin: "00000000-0000-4000-8000-000000000001",
+  staff: "00000000-0000-4000-8000-000000000002",
+  registrar: "00000000-0000-4000-8000-000000000003",
+  created: "00000000-0000-4000-8000-000000000004",
+  position: "00000000-0000-4000-8000-000000000010",
+  department: "00000000-0000-4000-8000-000000000020",
+};
+
+function assert(condition: unknown, message = "Assertion failed"): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+type Row = Record<string, unknown>;
+class FakePlatform {
+  profiles: Row[] = [
+    {
+      id: ids.admin,
+      email: "admin@example.invalid",
+      role: "admin",
+      is_active: true,
+      must_change_password: false,
+    },
+    {
+      id: ids.staff,
+      email: "staff@example.invalid",
+      role: "staff",
+      is_active: true,
+      must_change_password: true,
+    },
+    {
+      id: ids.registrar,
+      email: "registrar@example.invalid",
+      role: "registrar",
+      is_active: true,
+      must_change_password: false,
+    },
+  ];
+  operations: string[] = [];
+  createdPassword = "";
+  currentPassword = "Temporary123!";
+  departmentScoped = false;
+  positionActive = true;
+  failInsert = false;
+  failProfileUpdate = false;
+  failPassword = false;
+  failBan = false;
+  failDelete = false;
+  clientCounter = 0;
+
+  clients(): Clients {
+    const make = (key: string) =>
+      createClient("https://unit-test.supabase.co", key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+          storageKey: `test-${crypto.randomUUID()}-${this.clientCounter++}`,
+        },
+        global: { fetch: (input, init) => this.fetch(new Request(input, init)) },
+      });
+    return { admin: make("service-test-key"), passwordClient: () => make("public-test-key") };
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    const method = req.method;
+    const rawBody = method === "GET" || method === "DELETE" ? "" : await req.text();
+    const body = rawBody ? JSON.parse(rawBody) : {};
+    const json = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    if (path.startsWith("/rest/v1/") || path.startsWith("/auth/v1/admin/")) {
+      assert(
+        req.headers.get("apikey") === "service-test-key",
+        "Privileged calls must use the service key",
+      );
+      assert(
+        req.headers.get("authorization") === "Bearer service-test-key",
+        "Caller JWT must never replace service authorization",
+      );
+    }
+    if (path === "/auth/v1/user" && method === "GET") {
+      const actor = req.headers.get("authorization")?.replace("Bearer ", "") as keyof typeof ids;
+      const profile = this.profiles.find((p) => p.id === ids[actor]);
+      return profile
+        ? json({ id: profile.id, email: profile.email })
+        : json({ message: "Invalid token" }, 401);
+    }
+    if (path === "/auth/v1/admin/users" && method === "POST") {
+      this.operations.push("create-auth");
+      this.createdPassword = body.password;
+      return json({ id: ids.created, email: body.email });
+    }
+    if (path.startsWith("/auth/v1/admin/users/") && method === "DELETE") {
+      this.operations.push("delete-auth");
+      return this.failDelete ? json({ message: "failed" }, 500) : json({});
+    }
+    if (path.startsWith("/auth/v1/admin/users/") && method === "PUT") {
+      this.operations.push(body.ban_duration === "none" ? "unban" : "ban");
+      return this.failBan ? json({ message: "failed" }, 500) : json({ id: path.split("/").pop() });
+    }
+    if (path === "/auth/v1/token") {
+      this.operations.push("verify-password");
+      const user = this.profiles.find((p) => p.email === body.email);
+      if (!user || body.password !== this.currentPassword) {
+        return json({ message: "Invalid credentials" }, 400);
+      }
+      return json({
+        access_token: "verified-password-session",
+        refresh_token: "test-refresh",
+        token_type: "bearer",
+        expires_in: 3600,
+        user: { id: user.id, email: user.email },
+      });
+    }
+    if (path === "/auth/v1/user" && method === "PUT") {
+      this.operations.push("change-password");
+      if (this.failPassword) return json({ message: "weak password" }, 422);
+      this.currentPassword = body.password;
+      return json({ id: ids.staff, email: "staff@example.invalid" });
+    }
+    if (path === "/auth/v1/logout") {
+      this.operations.push("logout-verifier");
+      return json({});
+    }
+    const matches = (row: Row) =>
+      Array.from(url.searchParams.entries()).every(([key, value]) => {
+        if (value.startsWith("eq.")) return String(row[key]) === value.slice(3);
+        if (value.startsWith("in.(")) {
+          return value.slice(4, -1).split(",").includes(String(row[key]));
+        }
+        return true;
+      });
+    const selected = (rows: Row[]) =>
+      req.headers.get("accept")?.includes("vnd.pgrst.object") ? json(rows[0] ?? null) : json(rows);
+    if (path === "/rest/v1/profiles") {
+      if (method === "GET") return selected(this.profiles.filter(matches));
+      if (method === "POST") {
+        this.operations.push("insert-profile");
+        if (this.failInsert) return json({ message: "insert failed" }, 400);
+        this.profiles.push(body);
+        return json(null, 201);
+      }
+      if (method === "PATCH") {
+        this.operations.push(
+          "must_change_password" in body
+            ? "clear-password-flag"
+            : body.is_active
+            ? "activate-profile"
+            : "deactivate-profile",
+        );
+        if (this.failProfileUpdate) return json({ message: "update failed" }, 400);
+        const rows = this.profiles.filter(matches);
+        rows.forEach((p) => Object.assign(p, body));
+        return selected(rows);
+      }
+    }
+    if (path === "/rest/v1/positions") {
+      return selected([
+        {
+          id: ids.position,
+          is_active: this.positionActive,
+          is_department_scoped: this.departmentScoped,
+        },
+      ].filter(matches));
+    }
+    if (path === "/rest/v1/departments") {
+      return selected([
+        { id: ids.department, is_active: true },
+      ].filter(matches));
+    }
+    throw new Error(`Unexpected test HTTP call: ${method} ${path}`);
+  }
+}
+
+function call(fake: FakePlatform, action: typeof createStaff, body: Row, token = "admin") {
+  return endpoint(action, () => fake.clients())(
+    new Request("https://function.test", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+const staffInput = {
+  full_name: "Test Signatory",
+  email: " TEST@example.invalid ",
+  role: "staff",
+  position_id: ids.position,
+  department_id: null,
+};
+const passwordInput = { current_password: "Temporary123!", new_password: "MyNewPassword123!" };
+
+Deno.test("missing/invalid tokens never create accounts", async () => {
+  let factoryCalled = false;
+  const response = await endpoint(createStaff, () => {
+    factoryCalled = true;
+    return new FakePlatform().clients();
+  })(
+    new Request("https://function.test", { method: "POST", body: "{}" }),
+  );
+  assert(response.status === 401 && !factoryCalled);
+  const fake = new FakePlatform();
+  assert((await call(fake, createStaff, staffInput, "forged-token")).status === 401);
+  assert(fake.operations.length === 0);
+});
+
+Deno.test("staff, Registrar, inactive Admin and first-login Admin cannot create accounts", async () => {
+  for (const token of ["staff", "registrar"]) {
+    const fake = new FakePlatform();
+    assert((await call(fake, createStaff, staffInput, token)).status === 403);
+    assert(fake.operations.length === 0);
+  }
+  for (const field of ["is_active", "must_change_password"]) {
+    const fake = new FakePlatform();
+    fake.profiles[0][field] = field !== "is_active";
+    assert((await call(fake, createStaff, staffInput)).status === 403);
+    assert(fake.operations.length === 0);
+  }
+});
+
+Deno.test("Admin creates a staff account with a random temporary password and mandatory setup", async () => {
+  const fake = new FakePlatform();
+  const response = await call(fake, createStaff, staffInput);
+  const result = await response.json();
+  assert(response.status === 200 && response.headers.get("Cache-Control") === "no-store");
+  assert(
+    result.temporary_password === fake.createdPassword && result.temporary_password.length >= 24,
+  );
+  const profile = fake.profiles.find((p) => p.id === ids.created)!;
+  assert(
+    profile.email === "test@example.invalid" && profile.role === "staff" &&
+      profile.must_change_password === true,
+  );
+  assert(!("password" in profile) && !("temporary_password" in profile));
+  const second = new FakePlatform();
+  await call(second, createStaff, staffInput);
+  assert(second.createdPassword !== fake.createdPassword);
+});
+
+Deno.test("Admin may create a Registrar but cannot create an Admin through the function", async () => {
+  const fake = new FakePlatform();
+  assert(
+    (await call(fake, createStaff, { ...staffInput, role: "registrar", position_id: null }))
+      .status === 200,
+  );
+  const denied = new FakePlatform();
+  assert((await call(denied, createStaff, { ...staffInput, role: "admin" })).status === 400);
+  assert(denied.operations.length === 0);
+});
+
+Deno.test("Department Head requires an active department; inactive positions are rejected", async () => {
+  const fake = new FakePlatform();
+  fake.departmentScoped = true;
+  assert((await call(fake, createStaff, staffInput)).status === 400);
+  assert(fake.operations.length === 0);
+  assert(
+    (await call(fake, createStaff, { ...staffInput, department_id: ids.department })).status ===
+      200,
+  );
+  const inactive = new FakePlatform();
+  inactive.positionActive = false;
+  assert((await call(inactive, createStaff, staffInput)).status === 400);
+});
+
+Deno.test("profile insertion failure removes the new Auth account and never returns its password", async () => {
+  const fake = new FakePlatform();
+  fake.failInsert = true;
+  const response = await call(fake, createStaff, staffInput);
+  assert(response.status === 500);
+  assert(fake.operations.join(",") === "create-auth,insert-profile,delete-auth");
+  assert(!(await response.text()).includes(fake.createdPassword));
+});
+
+Deno.test("failed cleanup attempts to ban the incomplete Auth account", async () => {
+  const fake = new FakePlatform();
+  fake.failInsert = true;
+  fake.failDelete = true;
+  assert((await call(fake, createStaff, staffInput)).status === 500);
+  assert(fake.operations.at(-1) === "ban");
+});
+
+Deno.test("deactivation disables data first; reactivation restores Auth before data", async () => {
+  const fake = new FakePlatform();
+  assert(
+    (await call(fake, setStaffActive, { profile_id: ids.staff, is_active: false })).status === 200,
+  );
+  assert(fake.operations.join(",") === "deactivate-profile,ban");
+  assert(fake.profiles[1].is_active === false);
+  fake.operations = [];
+  assert(
+    (await call(fake, setStaffActive, { profile_id: ids.staff, is_active: true })).status === 200,
+  );
+  assert(fake.operations.join(",") === "unban,activate-profile");
+  assert(Boolean(fake.profiles[1].is_active) && fake.profiles[1].must_change_password === true);
+});
+
+Deno.test("failed Auth ban keeps data access disabled, and repeated deactivation finishes safely", async () => {
+  const fake = new FakePlatform();
+  fake.failBan = true;
+  assert(
+    (await call(fake, setStaffActive, { profile_id: ids.staff, is_active: false })).status === 503,
+  );
+  assert(fake.profiles[1].is_active === false);
+  fake.failBan = false;
+  assert(
+    (await call(fake, setStaffActive, { profile_id: ids.staff, is_active: false })).status === 200,
+  );
+});
+
+Deno.test("failed unban never enables data access", async () => {
+  const fake = new FakePlatform();
+  fake.failBan = true;
+  fake.profiles[1].is_active = false;
+  assert(
+    (await call(fake, setStaffActive, { profile_id: ids.staff, is_active: true })).status === 503,
+  );
+  assert(fake.profiles[1].is_active === false && !fake.operations.includes("activate-profile"));
+});
+
+Deno.test("non-Admins cannot toggle staff; no caller can toggle an Admin account", async () => {
+  for (const token of ["staff", "registrar"]) {
+    const fake = new FakePlatform();
+    assert(
+      (await call(fake, setStaffActive, { profile_id: ids.staff, is_active: false }, token))
+        .status === 403,
+    );
+    assert(fake.operations.length === 0);
+  }
+  const fake = new FakePlatform();
+  assert(
+    (await call(fake, setStaffActive, { profile_id: ids.admin, is_active: false })).status === 403,
+  );
+});
+
+Deno.test("password setup verifies current credentials before updating password and clearing the gate", async () => {
+  const fake = new FakePlatform();
+  const response = await call(fake, completePasswordChange, {
+    ...passwordInput,
+    profile_id: ids.admin,
+  }, "staff");
+  assert(response.status === 200);
+  assert(
+    fake.operations.join(",") ===
+      "verify-password,change-password,clear-password-flag,logout-verifier",
+    fake.operations.join(","),
+  );
+  assert(
+    fake.profiles[1].must_change_password === false &&
+      fake.currentPassword === passwordInput.new_password,
+  );
+});
+
+Deno.test("wrong current password, same password and weak password cannot clear the gate", async () => {
+  for (
+    const input of [
+      { ...passwordInput, current_password: "wrong" },
+      { ...passwordInput, new_password: passwordInput.current_password },
+      { ...passwordInput, new_password: "weak" },
+    ]
+  ) {
+    const fake = new FakePlatform();
+    assert((await call(fake, completePasswordChange, input, "staff")).status === 400);
+    assert(
+      fake.profiles[1].must_change_password === true &&
+        !fake.operations.includes("clear-password-flag"),
+    );
+  }
+});
+
+Deno.test("Auth password failure leaves mandatory setup enabled", async () => {
+  const fake = new FakePlatform();
+  fake.failPassword = true;
+  assert((await call(fake, completePasswordChange, passwordInput, "staff")).status === 400);
+  assert(
+    fake.profiles[1].must_change_password === true &&
+      !fake.operations.includes("clear-password-flag"),
+  );
+});
+
+Deno.test("profile update failure after password change gives recovery instructions and stays gated", async () => {
+  const fake = new FakePlatform();
+  fake.failProfileUpdate = true;
+  const response = await call(fake, completePasswordChange, passwordInput, "staff");
+  assert(
+    response.status === 503 && (await response.text()).includes("Sign in with the new password"),
+  );
+  assert(
+    fake.currentPassword === passwordInput.new_password &&
+      fake.profiles[1].must_change_password === true,
+  );
+});
+
+Deno.test("inactive accounts cannot change password; completed setup is not repeated", async () => {
+  const fake = new FakePlatform();
+  fake.profiles[1].is_active = false;
+  assert((await call(fake, completePasswordChange, passwordInput, "staff")).status === 403);
+  fake.profiles[1].is_active = true;
+  fake.profiles[1].must_change_password = false;
+  assert((await call(fake, completePasswordChange, passwordInput, "staff")).status === 409);
+  assert(fake.operations.length === 0);
+});

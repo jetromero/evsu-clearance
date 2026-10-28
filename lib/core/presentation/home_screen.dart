@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../widgets/evsu_logo.dart';
 import '../widgets/primary_button.dart';
@@ -73,8 +74,7 @@ class HomeScreen extends StatelessWidget {
                         PrimaryButton(
                           label: 'Staff Login',
                           icon: Icons.badge_outlined,
-                          onPressed: () =>
-                              _showNextPhase(context, 'Staff login'),
+                          onPressed: () => context.push('/auth/login'),
                         ),
                         const SizedBox(height: 16),
                         Text(

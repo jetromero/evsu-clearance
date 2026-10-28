@@ -1,0 +1,132 @@
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.118.0";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export interface Clients {
+  admin: SupabaseClient;
+  passwordClient: () => SupabaseClient;
+}
+
+export function createClients(): Clients {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !serviceKey || !anonKey) {
+    throw new HttpError(
+      500,
+      "Server configuration is incomplete. Contact the project administrator.",
+    );
+  }
+  const auth = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
+  return {
+    // Never forward the caller's Authorization header to the service client.
+    admin: createClient(url, serviceKey, { auth }),
+    passwordClient: () => createClient(url, anonKey, { auth }),
+  };
+}
+
+export interface Actor {
+  id: string;
+  email: string;
+  role: "staff" | "registrar" | "admin";
+  must_change_password: boolean;
+}
+
+export async function requireActor(
+  req: Request,
+  clients: Clients,
+  adminOnly = false,
+): Promise<Actor> {
+  const header = req.headers.get("Authorization") ?? "";
+  const match = /^Bearer\s+(\S+)$/i.exec(header);
+  if (!match) throw new HttpError(401, "Please sign in again.");
+  // A decoded JWT or user_metadata role is NOT an authorization decision.
+  const { data: userData, error: userError } = await clients.admin.auth.getUser(match[1]);
+  if (userError || !userData.user?.email) throw new HttpError(401, "Please sign in again.");
+  const { data: profile, error } = await clients.admin.from("profiles")
+    .select("id,role,is_active,must_change_password").eq("id", userData.user.id).maybeSingle();
+  if (error) throw new HttpError(503, "Could not verify account access. Please try again.");
+  if (!profile?.is_active || !["staff", "registrar", "admin"].includes(profile.role)) {
+    throw new HttpError(
+      403,
+      "Your account is inactive or has not been set up. Contact your Admin.",
+    );
+  }
+  if (adminOnly && (profile.role !== "admin" || profile.must_change_password)) {
+    throw new HttpError(403, "An active Admin with a completed password setup is required.");
+  }
+  return { ...profile, email: userData.user.email } as Actor;
+}
+
+export async function readBody(req: Request): Promise<Record<string, unknown>> {
+  // Bound request bodies before parsing passwords or profile data.
+  const text = await req.text();
+  if (text.length > 16384) throw new HttpError(413, "Request is too large.");
+  try {
+    const body = JSON.parse(text);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
+    return body;
+  } catch {
+    throw new HttpError(400, "Send a valid JSON request.");
+  }
+}
+
+export function requiredText(body: Record<string, unknown>, key: string, max: number): string {
+  const value = body[key];
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
+    throw new HttpError(400, `Enter a valid ${key.replaceAll("_", " ")}.`);
+  }
+  return value.trim();
+}
+
+export function optionalUuid(value: unknown, label: string): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+  ) {
+    throw new HttpError(400, `Choose a valid ${label}.`);
+  }
+  return value;
+}
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+export function endpoint(
+  action: (req: Request, clients: Clients) => Promise<Record<string, unknown>>,
+  factory: () => Clients = createClients,
+): (req: Request) => Promise<Response> {
+  return async (req) => {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    let status = 200;
+    let body: Record<string, unknown>;
+    try {
+      if (req.method !== "POST") throw new HttpError(405, "Use POST for this operation.");
+      // Do not load privileged clients for an obviously unauthenticated request.
+      if (!/^Bearer\s+\S+$/i.test(req.headers.get("Authorization") ?? "")) {
+        throw new HttpError(401, "Please sign in again.");
+      }
+      body = await action(req, factory());
+    } catch (error) {
+      status = error instanceof HttpError ? error.status : 500;
+      body = {
+        message: error instanceof HttpError
+          ? error.message
+          : "The operation could not be completed. Please try again.",
+      };
+      // Never log request bodies, passwords, tokens, or raw Auth responses.
+    }
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  };
+}
