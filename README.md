@@ -1,1 +1,113 @@
-# evsu-clearance
+# EVSU Ormoc Student Clearance
+
+Phase 1: Android-first Flutter foundation, compatible with iOS. Only the home
+screen is implemented. Both buttons display a message about a later phase.
+Registrar and Admin will share Staff Login.
+
+## Project layout
+
+```text
+lib/
+  main.dart              # Startup, Supabase, Riverpod
+  app.dart               # App and go_router (home route only)
+  auth/                  # Reserved for later phases
+  student/
+  staff/
+  registrar/
+  admin/
+  analytics/
+  core/
+    config/              # Supabase .env loading
+    presentation/        # Home screen
+    theme/app_theme.dart # Material 3, colors, Poppins, shared styles
+    widgets/             # StatusChip, SectionCard, PrimaryButton, EvsuLogo
+assets/
+  images/evsu_logo.png   # Clearly marked placeholder; replace with official PNG
+  fonts/                # Bundled Poppins and its open-source license
+```
+
+The provisional palette is maroon #800000, gold #C9A227, background #FAFAFA,
+and text #212121. Confirm exact brand colors when the real logo is supplied.
+Status chips pair green/amber/red/gray with a label and icon. Cards have 12px
+rounded corners; primary buttons are at least 56px tall.
+
+## Configure Supabase
+
+Open PowerShell in this folder. A blank `.env` is already present locally.
+For a fresh checkout, first run:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` in a text editor and fill in your Supabase project URL and **public
+publishable key** (or legacy **anon key**):
+
+```dotenv
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=YOUR_PUBLIC_PUBLISHABLE_OR_ANON_KEY
+```
+
+The variable keeps the name `SUPABASE_ANON_KEY` for either public key format.
+Never put a service-role key, Supabase secret key, or database password here.
+Flutter assets, including `.env`, can be read from an installed app; this file
+is for public client configuration, not secrets. Git ignores `.env`.
+Server-only secrets belong in Supabase Edge Function secrets in later phases.
+
+With blank values the home screen still opens and displays a preview notice.
+After changing `.env`, stop the running app and run it again. Initialization
+configures the client; it does not verify the credentials with a database query.
+No tables, database access, authentication, or clearance workflows are created
+in this phase. All future tables must have Row Level Security before use.
+
+## Run on an Android phone
+
+1. Install Flutter and Android Studio (with the Android SDK). Run
+   `flutter doctor` and resolve anything listed under Android toolchain.
+   Accept SDK licenses with `flutter doctor --android-licenses` if prompted.
+2. On the phone, enable Developer options (usually by tapping Build number
+   seven times in Settings), then enable USB debugging.
+3. Connect the phone by USB and accept its USB debugging authorization prompt.
+4. Run these commands from this folder:
+
+```powershell
+flutter pub get
+flutter devices
+flutter run -d DEVICE_ID
+```
+
+Replace `DEVICE_ID` with the Android device ID printed by `flutter devices`.
+The first build downloads Android build tools and may take several minutes.
+
+## Run on an Android emulator
+
+In Android Studio, open **Device Manager**, create an Android virtual device,
+and press its play button. Once it has started, run:
+
+```powershell
+flutter devices
+flutter run -d EMULATOR_ID
+```
+
+Replace `EMULATOR_ID` with the emulator ID from the first command.
+You can also list configured emulators with `flutter emulators` and start one
+with `flutter emulators --launch EMULATOR_NAME`.
+
+## Check this phase
+
+```powershell
+flutter analyze
+flutter test
+```
+
+On your device, confirm the placeholder logo appears in the app bar and home
+screen, the heading reads "EVSU Ormoc Student Clearance", and both large buttons
+show their later-phase message. Scroll if needed on a small phone. Blank `.env`
+values should show the preview notice rather than prevent startup.
+
+## iPhone / iOS simulator
+
+iOS source files are included. Building or running iOS requires a Mac with
+Xcode and the Flutter iOS toolchain; Windows cannot build the iPhone app.
+On a Mac, run `flutter doctor`, `flutter pub get`, start an iOS simulator or
+connect a signed iPhone, then use `flutter devices` and `flutter run -d DEVICE_ID`.
