@@ -34,7 +34,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -57,6 +57,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final message = ref.watch(authControllerProvider).message;
     return AccountScaffold(
       title: 'Staff Login',
+      alwaysShowBack: true,
+      busy: _busy,
+      hasUnsavedChanges: () =>
+          _email.text.isNotEmpty || _password.text.isNotEmpty,
       showSignOut: false,
       child: SingleChildScrollView(
         padding: AppTheme.screenPadding,
@@ -110,7 +114,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           InlineMessage(_error!, isError: true),
                         const SizedBox(height: 24),
                         PrimaryButton(
-                          label: _busy ? 'Signing in…' : 'Sign in',
+                          label: _busy ? 'Signing in...' : 'Sign in',
+                          isLoading: _busy,
                           icon: Icons.login,
                           onPressed: _busy || !configured ? null : _submit,
                         ),

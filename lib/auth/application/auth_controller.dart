@@ -15,11 +15,13 @@ class AccessState {
     this.profile,
     this.message,
     this.isRecovery = false,
+    this.returnHomeAfterLogout = false,
   });
   final AccessStatus status;
   final StaffProfile? profile;
   final String? message;
   final bool isRecovery;
+  final bool returnHomeAfterLogout;
 }
 
 final authControllerProvider = NotifierProvider<AuthController, AccessState>(
@@ -30,6 +32,7 @@ class AuthController extends Notifier<AccessState> {
   int _revision = 0;
   String? _signedOutMessage;
   bool _processingRecoveryLink = false;
+  bool _signingOut = false;
   bool _recoveryRequested = false;
   String? _recoveryLinkError;
 
@@ -44,7 +47,9 @@ class AuthController extends Notifier<AccessState> {
           _recoveryRequested = false;
         }
         scheduleMicrotask(() {
-          if (ref.mounted && !_processingRecoveryLink) refresh();
+          if (ref.mounted && !_processingRecoveryLink && !_signingOut) {
+            refresh();
+          }
         });
       },
       onError: (Object error) {
@@ -62,7 +67,7 @@ class AuthController extends Notifier<AccessState> {
   }
 
   Future<void> refresh() async {
-    if (!ref.mounted || _processingRecoveryLink) return;
+    if (!ref.mounted || _processingRecoveryLink || _signingOut) return;
     if (_recoveryLinkError != null) {
       state = AccessState(
         AccessStatus.recoveryFailed,
@@ -74,7 +79,11 @@ class AuthController extends Notifier<AccessState> {
     final repository = ref.read(authRepositoryProvider);
     final id = repository.userId;
     if (id == null) {
-      state = AccessState(AccessStatus.signedOut, message: _signedOutMessage);
+      state = AccessState(
+        AccessStatus.signedOut,
+        message: _signedOutMessage,
+        returnHomeAfterLogout: state.returnHomeAfterLogout,
+      );
       return;
     }
     if (state.profile?.id != id) {
@@ -123,8 +132,21 @@ class AuthController extends Notifier<AccessState> {
     _signedOutMessage = message;
     _recoveryLinkError = null;
     _recoveryRequested = false;
-    await ref.read(authRepositoryProvider).signOut();
-    if (ref.mounted) await refresh();
+    if (_signingOut) return;
+    _signingOut = true;
+    ++_revision;
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+      if (ref.mounted) {
+        state = AccessState(
+          AccessStatus.signedOut,
+          message: message,
+          returnHomeAfterLogout: message == null,
+        );
+      }
+    } finally {
+      _signingOut = false;
+    }
   }
 
   Future<void> completePasswordChange(String current, String next) async {
@@ -178,6 +200,8 @@ String? accessRedirect(AccessState state, String path) {
               path == '/student/request' ||
               path == '/student/status'
           ? null
+          : state.returnHomeAfterLogout
+          ? '/'
           : '/auth/login';
     case AccessStatus.recoveryFailed:
       return path == '/auth/reset-password' ? null : '/auth/reset-password';

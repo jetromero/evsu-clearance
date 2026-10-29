@@ -1,10 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'app.dart';
 import 'core/config/supabase_config.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/session_loading_screen.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final setupMessage = await SupabaseConfig.initialize();
-  runApp(ProviderScope(child: ClearanceApp(setupMessage: setupMessage)));
+  runApp(const ProviderScope(child: _AppStartup()));
+}
+
+/// Paint the splash before waiting for Supabase to restore the stored session.
+class _AppStartup extends StatefulWidget {
+  const _AppStartup();
+  @override
+  State<_AppStartup> createState() => _AppStartupState();
+}
+
+class _AppStartupState extends State<_AppStartup> {
+  late final _initialization = SupabaseConfig.initialize();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+    future: _initialization,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          home: const SessionLoadingScreen(),
+        );
+      }
+      return ClearanceApp(setupMessage: snapshot.data);
+    },
+  );
 }

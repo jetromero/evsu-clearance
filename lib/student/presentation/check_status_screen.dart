@@ -67,6 +67,8 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Check Status',
+    busy: _busy,
+    hasUnsavedChanges: () => _studentId.text.isNotEmpty || _birthdate != null,
     showSignOut: false,
     child: SingleChildScrollView(
       padding: AppTheme.screenPadding,

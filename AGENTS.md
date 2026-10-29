@@ -128,6 +128,56 @@ Rules:
 - Build reusable widgets (AppCard, StatusBadge, PrimaryButton, SecondaryButton,
   AppTextField, EmptyState, SectionHeader) and use them on every screen.
 
+## UX patterns (Claude-mobile style)
+Dialogs and confirmations:
+- Reusable showAppConfirmDialog(title, message, confirmLabel, destructive). Centered
+  card, 20px radius, 20px padding, title 18px semibold, message 14px muted, two
+  equal-width pill buttons side by side: Cancel (outlined) on the left, confirm on
+  the right (destructive = red #C73E3A filled, otherwise maroon). Tap outside = cancel.
+- Require confirmation for: Log out, Reject, final Confirm/Complete, deactivate staff,
+  reset password, discard unsaved form input.
+
+Loading states:
+- Buttons that trigger async work show a 18px spinner and a progress label
+  ("Signing in...", "Submitting..."), are disabled while busy, and prevent double taps.
+- Lists and the status screen use skeleton placeholders, not bare spinners.
+- Sign-out shows a small blocking loader card ("Signing out...") until done.
+- App start shows a splash (logo + small spinner) while the session is restored.
+- Pull-to-refresh on the status screen and all staff/registrar/admin lists.
+
+Navigation:
+- Every pushed screen has a back arrow. Staff Login always shows a back arrow
+  that goes back, or to Home if there is nothing to pop. Android system back behaves
+  the same.
+- After logout: clear all user state/providers, go to Home, and Staff Login must
+  still be reachable with a working back arrow.
+- Forms with unsaved input ask "Discard changes?" (confirm dialog) on back.
+
+Feedback and errors:
+- Friendly inline error box for failed login ("Incorrect email or password"),
+  network errors with a Retry action, and floating snackbars for success.
+- Offline banner at the top when there is no connection.
+- Light haptic feedback on primary actions and confirmations.
+- Keyboard: correct input types, next/done actions, tap outside to dismiss, scroll
+  to the first field with an error.
+- Dates are shown as "Oct 28, 2026" (never dd/mm/yyyy).
+
+Status timeline (student Check Status screen):
+- No card inside a card. One card per request.
+- Header: status as 20px serif title, program (14px muted), term (13px muted).
+- Reference code: short, monospace 16px with a copy icon button; show "Copied".
+- Timeline rows: 20px status icon on a thin vertical line (check = done, clock =
+  pending, x = rejected, empty circle = not yet reached). Next to it the step name
+  (15px medium; muted if not yet reached) and ONE small 13px text line below it,
+  colored by status: "Approved · Oct 28, 2026", "Pending", "Not yet reached".
+  NO pill/chip on timeline rows.
+- First step is "Request submitted" with just the date (never "Approved").
+- Rejected steps show the remarks in a soft tonal box under the row.
+- "History" section: a plain header row (15px medium + chevron that rotates),
+  collapsed by default; entries are simple rows with 12px vertical padding, a thin
+  divider, event name + date. No tonal block around the header. Show roles
+  (e.g. "Registrar verified"), never staff personal names.
+
 ## Rules
 - Enable Row Level Security on every table. Never expose private data to anonymous users.
 - Never put secret keys in the Flutter app. Use .env / Supabase secrets.

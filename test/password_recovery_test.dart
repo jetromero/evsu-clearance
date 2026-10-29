@@ -49,6 +49,15 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);
   await tester.tap(find.text(text).last);
   await tester.pumpAndSettle();
+  final confirmLabel = switch (text) {
+    'Send reset email' => 'Send email',
+    'Save new password' => 'Reset password',
+    _ => null,
+  };
+  if (confirmLabel != null && find.byType(Dialog).evaluate().isNotEmpty) {
+    await tester.tap(find.widgetWithText(FilledButton, confirmLabel));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {

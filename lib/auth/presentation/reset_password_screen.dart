@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/primary_button.dart';
@@ -33,12 +34,23 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
     });
+    final accepted = await showAppConfirmDialog(
+      context,
+      title: 'Reset password?',
+      message: 'Save your new password and sign in again?',
+      confirmLabel: 'Reset password',
+    );
+    if (!mounted) return;
+    if (!accepted) {
+      setState(() => _busy = false);
+      return;
+    }
     try {
       await ref
           .read(authControllerProvider.notifier)
@@ -72,6 +84,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final valid = access.status == AccessStatus.ready && access.isRecovery;
     return AccountScaffold(
       title: 'Set new password',
+      busy: _busy,
+      hasUnsavedChanges: () =>
+          _password.text.isNotEmpty || _confirm.text.isNotEmpty,
       showSignOut: valid && !_busy,
       child: SingleChildScrollView(
         padding: AppTheme.screenPadding,

@@ -93,6 +93,17 @@ class _RequestClearanceScreenState
     canPop: !_busy,
     child: AccountScaffold(
       title: 'Request clearance',
+      busy: _busy,
+      hasUnsavedChanges: () =>
+          _reference == null &&
+          ([_studentId, _name, _email, _other].any((c) => c.text.isNotEmpty) ||
+              _birthdate != null ||
+              _kind != null ||
+              _program != null ||
+              _term != null ||
+              _reason != null ||
+              _destination != null ||
+              _consent),
       showSignOut: false,
       actions: [
         TextButton(

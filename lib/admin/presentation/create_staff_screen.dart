@@ -39,7 +39,7 @@ class _CreateStaffScreenState extends ConsumerState<CreateStaffScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -78,6 +78,13 @@ class _CreateStaffScreenState extends ConsumerState<CreateStaffScreen> {
       canPop: !_busy,
       child: AccountScaffold(
         title: 'Create staff account',
+        busy: _busy,
+        hasUnsavedChanges: () =>
+            _name.text.isNotEmpty ||
+            _email.text.isNotEmpty ||
+            _role != StaffRole.staff ||
+            _positionId != null ||
+            _departmentId != null,
         showSignOut: !_busy,
         child: SingleChildScrollView(
           padding: AppTheme.screenPadding,

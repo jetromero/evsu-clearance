@@ -6,6 +6,7 @@ import '../../auth/domain/staff_profile.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
@@ -28,24 +29,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   Future<void> _sendReset(StaffProfile profile) async {
     if (_busyIds.contains(profile.id) || !profile.isActive) return;
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Send password setup email?'),
-        content: Text(
-          'Send a fresh reset link to ${profile.email}? They can use it to set their password, including if they lost their initial invitation or temporary password. Their password changes only after they set a new one.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Send email'),
-          ),
-        ],
-      ),
+    final accepted = await showAppConfirmDialog(
+      context,
+      title: 'Send password setup email?',
+      message:
+          'Send a fresh reset link to ${profile.email}? Their password changes only after they set a new one.',
+      confirmLabel: 'Send email',
     );
     if (accepted != true || !mounted) return;
     setState(() => _busyIds.add(profile.id));
@@ -78,26 +67,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   }) async {
     if (_busyIds.contains(profile.id)) return;
     if (confirm) {
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('${active ? 'Reactivate' : 'Deactivate'} account?'),
-          content: Text(
-            active
-                ? '${profile.fullName} will be able to sign in again. Any required first-login password change will still apply.'
-                : '${profile.fullName} will lose access to the app. Their earlier clearance decisions will be kept.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(active ? 'Reactivate' : 'Deactivate'),
-            ),
-          ],
-        ),
+      final accepted = await showAppConfirmDialog(
+        context,
+        title: '${active ? 'Reactivate' : 'Deactivate'} account?',
+        message: active
+            ? '${profile.fullName} will be able to sign in again. Any required first-login password change will still apply.'
+            : '${profile.fullName} will lose access to the app. Their earlier clearance decisions will be kept.',
+        confirmLabel: active ? 'Reactivate' : 'Deactivate',
+        destructive: !active,
       );
       if (accepted != true || !mounted) return;
     }

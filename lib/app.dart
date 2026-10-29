@@ -16,6 +16,8 @@ import 'auth/presentation/login_screen.dart';
 import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/session_loading_screen.dart';
+import 'admin/data/admin_repository.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
 import 'staff/presentation/staff_home_screen.dart';
 import 'student/presentation/check_status_screen.dart';
@@ -68,7 +70,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       ),
       GoRoute(
         path: '/auth/check',
-        builder: (context, state) => const AccessScreen(loading: true),
+        builder: (context, state) => const SessionLoadingScreen(),
       ),
       GoRoute(
         path: '/auth/blocked',
@@ -101,10 +103,17 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _authSubscription = ref.listenManual(
-      authControllerProvider,
-      (_, _) => _router.refresh(),
-    );
+    _authSubscription = ref.listenManual(authControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (next.status == AccessStatus.signedOut &&
+          previous?.status != AccessStatus.signedOut) {
+        ref.invalidate(staffPageProvider);
+        ref.invalidate(accountOptionsProvider);
+      }
+      _router.refresh();
+    });
     final links = ref.read(recoveryLinkSourceProvider);
     _linkSubscription = links.links.listen(
       _receiveLink,

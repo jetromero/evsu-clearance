@@ -9,7 +9,7 @@ String userMessage(Object error) {
   if (error is AppException) return error.message;
   if (error is AuthException) {
     return switch (error.code) {
-      'invalid_credentials' => 'Email or password is incorrect.',
+      'invalid_credentials' => 'Incorrect email or password',
       'user_banned' => 'This account is deactivated. Contact your Admin.',
       'email_not_confirmed' => 'Your account is not ready. Contact your Admin.',
       'over_request_rate_limit' || 'over_email_send_rate_limit' =>

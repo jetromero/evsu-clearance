@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/primary_button.dart';
@@ -37,12 +38,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
-    if (!_form.currentState!.validate()) return;
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
     });
+    final accepted = await showAppConfirmDialog(
+      context,
+      title: 'Reset password?',
+      message: 'Send a password reset link to your staff email?',
+      confirmLabel: 'Send email',
+    );
+    if (!mounted) return;
+    if (!accepted) {
+      setState(() => _busy = false);
+      return;
+    }
     try {
       await ref.read(authRepositoryProvider).sendPasswordReset(_email.text);
       if (!mounted) return;
@@ -75,6 +87,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Forgot password?',
+    busy: _busy,
+    hasUnsavedChanges: () => !_sent && _email.text.isNotEmpty,
     showSignOut: false,
     child: SingleChildScrollView(
       padding: AppTheme.screenPadding,
@@ -129,7 +143,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           : _send,
                     ),
                     TextButton(
-                      onPressed: _busy ? null : () => context.go('/auth/login'),
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              final accepted =
+                                  _sent ||
+                                  _email.text.isEmpty ||
+                                  await showAppConfirmDialog(
+                                    context,
+                                    title: 'Discard changes?',
+                                    message: 'Your unsaved input will be lost.',
+                                    confirmLabel: 'Discard',
+                                    destructive: true,
+                                  );
+                              if (context.mounted && accepted) {
+                                context.go('/auth/login');
+                              }
+                            },
                       child: const Text('Back to staff login'),
                     ),
                   ],

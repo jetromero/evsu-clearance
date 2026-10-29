@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/primary_button.dart';
@@ -34,12 +35,23 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
     });
+    final accepted = await showAppConfirmDialog(
+      context,
+      title: 'Set password?',
+      message: 'Save your new password and sign in again?',
+      confirmLabel: 'Set password',
+    );
+    if (!mounted) return;
+    if (!accepted) {
+      setState(() => _busy = false);
+      return;
+    }
     try {
       await ref
           .read(authControllerProvider.notifier)
@@ -54,6 +66,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Set your password',
+    busy: _busy,
+    hasUnsavedChanges: () =>
+        [_current, _next, _confirm].any((c) => c.text.isNotEmpty),
     showSignOut: !_busy,
     child: SingleChildScrollView(
       padding: AppTheme.screenPadding,

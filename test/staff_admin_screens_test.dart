@@ -39,6 +39,10 @@ Future<void> press(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
   await tester.tap(button);
   await tester.pumpAndSettle();
+  if (text == 'Set password' && find.byType(Dialog).evaluate().isNotEmpty) {
+    await tester.tap(find.widgetWithText(FilledButton, 'Set password'));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -166,12 +170,22 @@ void main() {
       admin: admin,
     );
     await press(tester, 'Deactivate');
-    await tester.tap(find.widgetWithText(TextButton, 'Deactivate'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(FilledButton, 'Deactivate'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(admin.toggles, 1);
     expect(find.text('Inactive'), findsOneWidget);
     await press(tester, 'Reactivate');
-    await tester.tap(find.widgetWithText(TextButton, 'Reactivate'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(FilledButton, 'Reactivate'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(admin.toggles, 2);
     expect(find.text('Active'), findsOneWidget);

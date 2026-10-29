@@ -5,6 +5,19 @@ import 'package:google_fonts/google_fonts.dart';
 /// Single source of brand colors, typography, shapes, and component styles.
 abstract final class AppTheme {
   // Provisional maroon until the school confirms its official brand color.
+  static const destructive = Color(0xFFC73E3A);
+  static const dialogPadding = EdgeInsets.all(20);
+  static TextStyle get dialogTitle => _ui(18, weight: FontWeight.w600);
+  static TextStyle get dialogMessage => _ui(14, color: muted);
+  static ButtonStyle get cancelButtonStyle => OutlinedButton.styleFrom(
+    backgroundColor: surface,
+    side: const BorderSide(color: border),
+  );
+  static ButtonStyle get destructiveButtonStyle => FilledButton.styleFrom(
+    backgroundColor: destructive,
+    foregroundColor: surface,
+  );
+
   static const maroon = Color(0xFF800000);
   static const gold = Color(0xFFC9A227);
   static const background = Color(0xFFFAF9F5);
@@ -330,6 +343,12 @@ abstract final class AppTheme {
       extensions: const [ClearanceStatusColors()],
     );
   }
+
+  static BoxDecoration inlineErrorDecoration(BuildContext context) =>
+      BoxDecoration(
+        color: Theme.of(context).colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(inputRadius),
+      );
 
   static TextStyle errorText(BuildContext context) => Theme.of(
     context,
