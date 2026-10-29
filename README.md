@@ -24,6 +24,14 @@ functions, and rebuild the Android app.
 The [student flow guide](docs/student_flow.md) explains program/term setup,
 request submission, required exit surveys, reference codes, and status timelines.
 
+New requests use short codes such as `EVSU-7K3M9Q2X` after applying
+[`202610300004_short_reference_codes.sql`](supabase/migrations/202610300004_short_reference_codes.sql).
+Open that file, copy all its contents into the Supabase SQL Editor, and click Run
+once (after migrations 001-003). It is safe to rerun. Existing references are
+preserved. The database enforces uniqueness and retries reference collisions;
+student lookup still requires Student ID and birthdate. Both the receipt and
+status screen display and copy the stored reference in full.
+
 ## Project layout
 
 ```text

@@ -32,10 +32,11 @@ const options = StudentOptions(
 
 StudentRequest requestFixture({
   String status = 'in_progress',
+  String reference = 'EVSU-7K3M9Q2X',
   String? rejectionStage,
 }) => StudentRequest({
   'request_id': 'request',
-  'reference_code': 'EVSU-TEST-REFERENCE',
+  'reference_code': reference,
   'status': status,
   'student_type': 'undergraduate',
   'undergraduate_category': 'shiftee',
@@ -111,7 +112,7 @@ class FakeStudentRepository implements StudentRepository {
         'Submission could not be accepted. Check your details or use Check Status.',
       );
     }
-    return pendingSubmit?.future ?? 'EVSU-TEST-REFERENCE';
+    return pendingSubmit?.future ?? 'EVSU-7K3M9Q2X';
   }
 
   @override
@@ -299,7 +300,7 @@ void main() {
       expect(repository.submissions.single.kind, StudentKind.graduating);
       expect(repository.submissions.single.consent, isTrue);
       expect(find.text('Request submitted'), findsOneWidget);
-      expect(find.text('EVSU-TEST-REFERENCE'), findsOneWidget);
+      expect(find.text('EVSU-7K3M9Q2X'), findsOneWidget);
       expect(find.text('Staff Login'), findsNothing);
     },
   );
@@ -414,7 +415,7 @@ void main() {
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(repository.lookups.single, '2026-001:2000-01-02');
-      expect(find.text('EVSU-TEST-REFERENCE'), findsOneWidget);
+      expect(find.text('EVSU-7K3M9Q2X'), findsOneWidget);
       expect(find.text('Custom School Office'), findsOneWidget);
       final topFirst = tester.getTopLeft(find.text('Accountant Designate')).dy;
       expect(
@@ -423,7 +424,7 @@ void main() {
       );
       await tester.enterText(field('Student ID'), 'different-id');
       await tester.pumpAndSettle();
-      expect(find.text('EVSU-TEST-REFERENCE'), findsNothing);
+      expect(find.text('EVSU-7K3M9Q2X'), findsNothing);
       repository.requests = [];
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(
@@ -460,7 +461,7 @@ void main() {
       expect(find.byType(RequestTimeline), findsNWidgets(2));
       expect(find.text('Completion date: Oct 28, 2026'), findsOneWidget);
       expect(find.byType(QrImageView), findsOneWidget);
-      expect(find.text('EVSU-TEST-REFERENCE'), findsNWidgets(2));
+      expect(find.text('EVSU-7K3M9Q2X'), findsNWidgets(2));
       expect(find.text('Return your library book.'), findsOneWidget);
       expect(find.byType(Chip), findsNothing);
       expect(find.text('Approved'), findsWidgets);
@@ -609,7 +610,7 @@ void main() {
         calls
             .firstWhere((call) => call.method == 'Clipboard.setData')
             .arguments,
-        {'text': 'EVSU-TEST-REFERENCE'},
+        {'text': 'EVSU-7K3M9Q2X'},
       );
       expect(find.text('Copied'), findsOneWidget);
       await tap(tester, find.text('History'));
@@ -619,4 +620,50 @@ void main() {
       expect(find.text('Registrar verified'), findsNothing);
     },
   );
+
+  for (final reference in [
+    'EVSU-7K3M9Q2X',
+    'EVSU-0123456789ABCDEF0123456789ABCDEF',
+    '0123456789abcdef0123456789abcdef',
+  ]) {
+    testWidgets('Status displays and copies stored reference $reference', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = call.arguments['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final repository = FakeStudentRepository()
+        ..requests = [
+          requestFixture(status: 'completed', reference: reference),
+        ];
+      await open(tester, repository);
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tester.enterText(field('Student ID'), '2026-001');
+      await birthdate(tester);
+      await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+      expect(find.text(reference), findsOneWidget);
+      await tap(tester, find.byTooltip('Copy reference code'));
+      expect(copied, reference);
+      expect(find.text('Copied'), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

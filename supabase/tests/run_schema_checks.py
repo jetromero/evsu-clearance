@@ -9,6 +9,7 @@ Usage: python supabase/tests/run_schema_checks.py --port 55439
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -317,6 +318,114 @@ try:
           'Fresh password sign-in restores normal role access')
     act(fresh, 'verify', 'registrar')
     check(True, 'Normal Registrar can still verify after recovery migration')
+    # Short references must coexist with real pre-migration references.
+    legacy = rpc('submit_clearance_request', submit('LEGACY-REFERENCE'))
+    previous_codes = sql("select jsonb_object_agg(id, reference_code) from public.clearance_requests;")
+    previous_policies = sql("select jsonb_agg(row_to_json(p) order by schemaname,tablename,policyname) from pg_policies p;")
+    short_migration = (root / 'supabase/migrations/202610300004_short_reference_codes.sql').read_text(encoding='utf-8')
+    sql(short_migration)
+    sql(short_migration)
+    check(sql("select jsonb_object_agg(id, reference_code) from public.clearance_requests;") == previous_codes,
+          'Migration and rerun preserve every existing reference exactly')
+    check(sql("select jsonb_agg(row_to_json(p) order by schemaname,tablename,policyname) from pg_policies p;") == previous_policies,
+          'Short references leave every RLS policy unchanged')
+    check(sql("select bool_and(code ~ '^EVSU-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$') from (select clearance_private.generate_reference_code() code from generate_series(1, 1000)) candidates;") == 't',
+          'Generator emits EVSU- plus eight characters without 0, O, 1 or I')
+    for role in ('anon', 'authenticated'):
+        sql('select clearance_private.generate_reference_code();', role=role, error='permission denied')
+    sql('select reference_code from public.clearance_requests;', role='anon', error='permission denied')
+    check(history('LEGACY-REFERENCE')['requests'][0]['reference_code'] == legacy['reference_code'],
+          'Student history still returns the old long reference')
+    act(legacy['request_id'], 'reject', 'registrar', 'Correct test details')
+    check(resubmit(legacy['request_id'], 'LEGACY-REFERENCE')['reference_code'] == legacy['reference_code'],
+          'Legacy resubmission keeps the original long reference')
+    check(history('GRAD-001')['requests'][0]['reference_code'] == completed['reference_code'],
+          'Previously completed requests remain accessible with their original reference')
+
+    short = rpc('submit_clearance_request', submit('SHORT-REFERENCE'))
+    check(re.fullmatch(r'EVSU-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}', short['reference_code']) is not None,
+          'Anonymous submission receives a database-generated short reference')
+    rpc('submit_clearance_request', submit('SHORT-REFERENCE'), error='could not be accepted')
+    check(history('SHORT-REFERENCE', '2000-01-03')['requests'] == [],
+          'Short references do not bypass the birthdate check')
+    check(history('SHORT-REFERENCE')['requests'][0]['reference_code'] == short['reference_code'],
+          'Status RPC returns the exact new reference')
+    act(short['request_id'], 'reject', 'registrar', 'Correct test details')
+    check(resubmit(short['request_id'], 'SHORT-REFERENCE')['reference_code'] == short['reference_code'],
+          'New-format resubmission does not regenerate the code')
+    act(short['request_id'], 'verify', 'registrar')
+    for office in ('accountant', 'alumni_coordinator', 'department_head'):
+        act(short['request_id'], 'approve', office)
+    act(short['request_id'], 'confirm', 'registrar')
+    short_completed = history('SHORT-REFERENCE')['requests'][0]
+    check(short_completed['status'] == 'completed' and short_completed['reference_code'] == short['reference_code'],
+          'New-format reference survives all signatories and completion')
+
+    # Force real conflicts instead of hoping random sampling encounters one.
+    # These helper replacements exist only in the disposable test database.
+    generator = sql("select pg_get_functiondef('clearance_private.generate_reference_code()'::regprocedure);")
+    sql('create sequence clearance_private.reference_test_attempt;')
+    sql(f"""
+    create or replace function clearance_private.generate_reference_code()
+    returns text language plpgsql volatile set search_path = '' as $$
+    begin
+      if nextval('clearance_private.reference_test_attempt') <= 2 then
+        return {quote(short['reference_code'])};
+      end if;
+      return 'EVSU-22222222';
+    end;
+    $$;
+    """)
+    retried = rpc('submit_clearance_request', submit('REFERENCE-COLLISION'))
+    check(retried['reference_code'] == 'EVSU-22222222' and
+          sql('select last_value from clearance_private.reference_test_attempt;') == '3',
+          'Two forced code collisions retry and create a new request on attempt three')
+    check(sql(f"select count(*) from public.audit_log where request_id='{retried['request_id']}';") == '1',
+          'Collision retries create only one submission audit event')
+    sql(f"""
+    create or replace function clearance_private.generate_reference_code()
+    returns text language sql volatile set search_path = '' as $$ select {quote(short['reference_code'])}::text $$;
+    """)
+    rpc('submit_clearance_request', submit('REFERENCE-EXHAUSTED'), error='Could not allocate a reference code')
+    check(sql("select count(*) from public.clearance_requests where student_id='REFERENCE-EXHAUSTED';") == '0',
+          'Exhausted retries roll back without a partial request')
+
+    # Both concurrent submissions first get the same candidate, then independent
+    # fallback candidates. The unique index makes the losing INSERT retry.
+    sql(f"""
+    create or replace function clearance_private.generate_reference_code()
+    returns text language plpgsql volatile set search_path = '' as $$
+    begin
+      if current_setting('evsu_test.generated', true) is distinct from 'yes' then
+        perform set_config('evsu_test.generated', 'yes', true);
+        perform pg_sleep(0.1);
+        return 'EVSU-33333333';
+      end if;
+      return 'EVSU-44444444';
+    end;
+    $$;
+    """)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        concurrent = list(pool.map(lambda n: rpc('submit_clearance_request', submit(f'REFERENCE-RACE-{n}')), range(2)))
+    check(len({row['reference_code'] for row in concurrent}) == 2,
+          'Concurrent conflicting candidates both submit successfully with different codes')
+    check(sum(row['reference_code'] == 'EVSU-33333333' for row in concurrent) == 1,
+          'Exactly one concurrent transaction claims the shared candidate')
+    sql(generator)
+    # Exercise the active-request restriction again with the new RPC installed.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        def short_race(_):
+            try:
+                return rpc('submit_clearance_request', submit('SHORT-ACTIVE-RACE'))
+            except AssertionError as error:
+                if 'could not be accepted' not in str(error):
+                    raise
+                return None
+        active_outcomes = list(pool.map(short_race, range(2)))
+    check(sum(row is not None for row in active_outcomes) == 1,
+          'Short-code retries preserve one active request per student and term')
+    check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
+          'Every application table still has RLS enabled')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

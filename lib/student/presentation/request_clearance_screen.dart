@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/reference_code_row.dart';
 import '../../core/widgets/app_select_field.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
@@ -163,22 +163,7 @@ class _RequestClearanceScreenState
         const SizedBox(height: 12),
         const Text('Your reference code'),
         const SizedBox(height: 8),
-        SelectableText(
-          _reference!,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        TextButton.icon(
-          icon: const Icon(Icons.copy),
-          label: const Text('Copy reference code'),
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: _reference!));
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reference code copied.')),
-              );
-            }
-          },
-        ),
+        ReferenceCodeRow(code: _reference!),
         const Text(
           'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using your Student ID and birthdate.',
         ),

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/reference_code_row.dart';
 import '../../core/widgets/status_badge.dart';
 import '../domain/student_clearance.dart';
 
@@ -35,39 +35,7 @@ class RequestTimeline extends StatelessWidget {
           const SizedBox(height: 2),
           Text(request.term, style: AppTheme.requestTerm),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SelectableText(
-                  request.reference,
-                  style: AppTheme.referenceCode,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Copy reference code',
-                icon: const Icon(Icons.copy_outlined),
-                onPressed: () async {
-                  HapticFeedback.lightImpact();
-                  try {
-                    await Clipboard.setData(
-                      ClipboardData(text: request.reference),
-                    );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('Copied')));
-                  } catch (_) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Could not copy. Please try again.'),
-                      ),
-                    );
-                  }
-                },
-              ),
-            ],
-          ),
+          ReferenceCodeRow(code: request.reference),
           const SizedBox(height: 24),
           _TimelineItem(
             title: 'Request submitted',
