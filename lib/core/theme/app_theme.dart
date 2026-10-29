@@ -350,6 +350,28 @@ abstract final class AppTheme {
         borderRadius: BorderRadius.circular(inputRadius),
       );
 
+  // Compact student status details share the same typography and tonal fills.
+  static TextStyle get requestProgram => _ui(14, color: muted);
+  static TextStyle get requestTerm => _ui(13, color: muted);
+  static TextStyle get timelineTitle => _ui(15, weight: FontWeight.w500);
+  static TextStyle timelineStepTitle({required bool unreached}) =>
+      _ui(15, weight: FontWeight.w500, color: unreached ? muted : text);
+  static TextStyle timelineDetail(Color color) => _ui(13, color: color);
+  static TextStyle get referenceCode => const TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 16,
+    height: 1.5,
+    color: text,
+  );
+  static BoxDecoration get remarksDecoration => BoxDecoration(
+    color: const Color(0xFFF0EEE6),
+    borderRadius: BorderRadius.circular(inputRadius),
+  );
+  static const remarksPadding = EdgeInsets.all(12);
+  static const timelineIconSize = 20.0;
+  static const historyEntryPadding = EdgeInsets.symmetric(vertical: 12);
+  static const historyDivider = Divider(height: 1, thickness: 1);
+
   static TextStyle errorText(BuildContext context) => Theme.of(
     context,
   ).textTheme.bodySmall!.copyWith(color: Theme.of(context).colorScheme.error);

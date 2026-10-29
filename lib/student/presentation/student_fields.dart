@@ -57,7 +57,9 @@ class BirthdateField extends StatelessWidget {
               errorText: field.errorText,
               suffixIcon: const Icon(Icons.calendar_month),
             ),
-            child: Text(value == null ? 'Choose date' : dateOnly(value!)),
+            child: Text(
+              value == null ? 'Choose date' : displayDate(dateOnly(value!)),
+            ),
           ),
         ),
       ),

@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:evsu_clearance/app.dart';
 import 'package:evsu_clearance/core/utils/app_error.dart';
-import 'package:evsu_clearance/core/widgets/status_chip.dart';
+import 'package:evsu_clearance/core/widgets/app_card.dart';
+import 'package:evsu_clearance/core/widgets/loading_skeleton.dart';
+import 'package:evsu_clearance/core/network/offline_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:evsu_clearance/core/widgets/app_text_field.dart';
 import 'package:evsu_clearance/core/widgets/app_select_field.dart';
 import 'package:evsu_clearance/student/data/student_repository.dart';
@@ -93,6 +96,7 @@ class FakeStudentRepository implements StudentRepository {
   List<StudentRequest> requests = [requestFixture()];
   bool failOptions = false, failSubmit = false, failLookup = false;
   Completer<String>? pendingSubmit;
+  Completer<List<StudentRequest>>? pendingLookup;
   @override
   Future<StudentOptions> loadOptions() async {
     if (failOptions) throw const AppException('Options unavailable.');
@@ -121,16 +125,25 @@ class FakeStudentRepository implements StudentRepository {
         'Too many status checks. Wait 15 minutes before trying again.',
       );
     }
-    return requests;
+    return pendingLookup?.future ?? requests;
   }
 }
 
-Future<void> open(WidgetTester tester, FakeStudentRepository repository) async {
+Future<void> open(
+  WidgetTester tester,
+  FakeStudentRepository repository, {
+  Stream<bool>? connection,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       // Static skeletons do not advance retry timers like the old spinner did.
       retry: (_, _) => null,
-      overrides: [studentRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        studentRepositoryProvider.overrideWithValue(repository),
+        offlineProvider.overrideWith(
+          (ref) => connection ?? Stream.value(false),
+        ),
+      ],
       child: const ClearanceApp(),
     ),
   );
@@ -445,24 +458,25 @@ void main() {
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(find.byType(RequestTimeline), findsNWidgets(2));
-      expect(find.text('Completion date: 28/10/2026'), findsOneWidget);
+      expect(find.text('Completion date: Oct 28, 2026'), findsOneWidget);
       expect(find.byType(QrImageView), findsOneWidget);
       expect(find.text('EVSU-TEST-REFERENCE'), findsNWidgets(2));
-      expect(
-        find.text('Reason for rejection: Return your library book.'),
-        findsOneWidget,
-      );
-      final chips = tester
-          .widgetList<StatusChip>(find.byType(StatusChip))
-          .map((chip) => chip.status);
-      expect(
-        chips,
-        containsAll([
-          ClearanceStatus.approved,
-          ClearanceStatus.rejected,
-          ClearanceStatus.notReached,
-        ]),
-      );
+      expect(find.text('Return your library book.'), findsOneWidget);
+      expect(find.byType(Chip), findsNothing);
+      expect(find.text('Approved'), findsWidgets);
+      expect(find.text('Not yet reached'), findsWidgets);
+      expect(find.text('History'), findsNWidgets(2));
+      expect(find.text('Custom School Office rejected'), findsNothing);
+      for (final result in find.byType(RequestTimeline).evaluate()) {
+        final card = find.descendant(
+          of: find.byWidget(result.widget),
+          matching: find.byType(AppCard),
+        );
+        expect(card, findsOneWidget);
+      }
+      await tap(tester, find.text('History').last);
+      expect(find.text('Custom School Office rejected'), findsOneWidget);
+      expect(find.text('Oct 22, 2026'), findsOneWidget);
     },
   );
 
@@ -477,4 +491,132 @@ void main() {
     expect(picker.lastDate, DateUtils.dateOnly(DateTime.now()));
     await tap(tester, find.text('Cancel'));
   });
+
+  testWidgets(
+    'Status skeleton blocks duplicate lookups and pull-to-refresh uses the same credentials',
+    (tester) async {
+      final repository = FakeStudentRepository()
+        ..pendingLookup = Completer<List<StudentRequest>>();
+      await open(tester, repository);
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      // Pulling on an empty form must not submit or show validation errors.
+      final refresh = tester.widget<RefreshIndicator>(
+        find.byType(RefreshIndicator),
+      );
+      await refresh.onRefresh();
+      expect(repository.lookups, isEmpty);
+      await tester.enterText(field('Student ID'), '2026-001');
+      await birthdate(tester);
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Check Status'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Check Status'));
+      await tester.pump();
+      expect(find.byType(LoadingSkeleton), findsOneWidget);
+      expect(find.byType(RequestTimeline), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Checking...'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await refresh.onRefresh();
+      expect(repository.lookups, hasLength(1));
+      repository.pendingLookup!.complete([requestFixture()]);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoadingSkeleton), findsNothing);
+      repository.pendingLookup = null;
+      repository.requests = [requestFixture(status: 'completed')];
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, 600),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.lookups, [
+        '2026-001:2000-01-02',
+        '2026-001:2000-01-02',
+      ]);
+      expect(find.text('Completion date: Oct 28, 2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Offline banner responds to connection changes without automatic lookups',
+    (tester) async {
+      final connection = StreamController<bool>();
+      addTearDown(connection.close);
+      final repository = FakeStudentRepository();
+      await open(tester, repository, connection: connection.stream);
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      connection.add(true);
+      await tester.pumpAndSettle();
+      expect(find.textContaining("You're offline"), findsOneWidget);
+      connection.add(false);
+      await tester.pumpAndSettle();
+      expect(find.textContaining("You're offline"), findsNothing);
+      expect(repository.lookups, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Copy keeps the complete reference, gives feedback, and history stays collapsed initially',
+    (tester) async {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final request = requestFixture();
+      request.data['history'] = [
+        {
+          'action': 'verified',
+          'step_order': null,
+          'remarks': null,
+          'occurred_at': '2026-10-21T08:00:00Z',
+          'staff_name': 'Private Staff Name',
+        },
+      ];
+      final repository = FakeStudentRepository()..requests = [request];
+      await open(tester, repository);
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tester.enterText(field('Student ID'), '2026-001');
+      await birthdate(tester);
+      await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+      expect(
+        calls.any(
+          (call) =>
+              call.method == 'HapticFeedback.vibrate' &&
+              call.arguments == 'HapticFeedbackType.lightImpact',
+        ),
+        isTrue,
+      );
+      expect(find.text('Oct 20, 2026'), findsOneWidget);
+      expect(find.textContaining('Approved \u00b7 Oct 20'), findsNothing);
+      expect(find.text('Registrar verified'), findsNothing);
+      await tap(tester, find.byTooltip('Copy reference code'));
+      expect(
+        calls
+            .firstWhere((call) => call.method == 'Clipboard.setData')
+            .arguments,
+        {'text': 'EVSU-TEST-REFERENCE'},
+      );
+      expect(find.text('Copied'), findsOneWidget);
+      await tap(tester, find.text('History'));
+      expect(find.text('Registrar verified'), findsOneWidget);
+      expect(find.text('Private Staff Name'), findsNothing);
+      await tap(tester, find.text('History'));
+      expect(find.text('Registrar verified'), findsNothing);
+    },
+  );
 }

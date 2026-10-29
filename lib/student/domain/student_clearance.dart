@@ -83,7 +83,21 @@ String dateOnly(DateTime value) =>
 String displayDate(String? value) {
   final date = DateTime.tryParse(value ?? '')?.toLocal();
   if (date == null) return '';
-  return '${date.day}/${date.month}/${date.year}';
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }
 
 ClearanceStatus stepStatus(String status) => switch (status) {
