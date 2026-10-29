@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
 import '../domain/student_clearance.dart';
 import 'request_timeline.dart';
@@ -66,62 +69,69 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     title: 'Check Status',
     showSignOut: false,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: AppTheme.screenPadding,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SectionCard(
-                title: 'Find your clearance',
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Enter your Student ID and birthdate to see your requests, including completed clearances.',
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        controller: _studentId,
-                        enabled: !_busy,
-                        maxLength: 40,
-                        autocorrect: false,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          labelText: 'Student ID',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionHeader(title: 'Find your clearance'),
+                  const SizedBox(height: 12),
+                  Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Enter your Student ID and birthdate to see your requests, including completed clearances.',
                         ),
-                        validator: validateStudentId,
-                        onChanged: (_) => _clearResults(),
-                      ),
-                      const SizedBox(height: 16),
-                      BirthdateField(
-                        value: _birthdate,
-                        enabled: !_busy,
-                        onChanged: (date) {
-                          _clearResults();
-                          setState(() => _birthdate = date);
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                      PrimaryButton(
-                        label: _busy ? 'Checking...' : 'Check Status',
-                        icon: Icons.fact_check_outlined,
-                        onPressed: _busy ? null : _lookup,
-                      ),
-                    ],
+                        const SizedBox(height: 24),
+                        AppTextField(
+                          controller: _studentId,
+                          enabled: !_busy,
+                          maxLength: 40,
+                          autocorrect: false,
+                          textCapitalization: TextCapitalization.characters,
+                          label: 'Student ID',
+                          validator: validateStudentId,
+                          onChanged: (_) => _clearResults(),
+                        ),
+                        const SizedBox(height: 12),
+                        BirthdateField(
+                          value: _birthdate,
+                          enabled: !_busy,
+                          onChanged: (date) {
+                            _clearResults();
+                            setState(() => _birthdate = date);
+                          },
+                        ),
+                        const SizedBox(height: 24),
+                        PrimaryButton(
+                          label: _busy ? 'Checking...' : 'Check Status',
+                          icon: Icons.fact_check_outlined,
+                          onPressed: _busy ? null : _lookup,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
               if (_error != null) InlineMessage(_error!, isError: true),
               if (_requests?.isEmpty ?? false)
-                const InlineMessage(
-                  'No matching requests found. Check your Student ID and birthdate.',
+                const Padding(
+                  padding: EdgeInsets.only(top: 24),
+                  child: EmptyState(
+                    title: 'No matching requests found.',
+                    message: 'Check your Student ID and birthdate.',
+                    icon: Icons.search_off_outlined,
+                  ),
                 ),
               if (_requests?.isNotEmpty ?? false) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 const InlineMessage(
                   'Status is shown as of your last check. Tap Check Status again to refresh. Close this screen when finished on a shared phone.',
                 ),

@@ -39,17 +39,23 @@ lib/
   core/
     config/              # Supabase .env loading
     presentation/        # Home screen
-    theme/app_theme.dart # Material 3, colors, Poppins, shared styles
-    widgets/             # StatusChip, SectionCard, PrimaryButton, EvsuLogo
+    theme/app_theme.dart # Material 3, colors, Lora/Inter, shared styles
+    widgets/             # AppCard, StatusBadge, buttons, fields, empty states, headers
 assets/
   images/evsu_logo.png   # Clearly marked placeholder; replace with official PNG
-  fonts/                # Bundled Poppins and its open-source license
+  fonts/                # Bundled Inter/Lora and their open-source licenses
 ```
 
-The provisional palette is maroon #800000, gold #C9A227, background #FAFAFA,
-and text #212121. Confirm exact brand colors when the real logo is supplied.
-Status chips pair green/amber/red/gray with a label and icon. Cards have 12px
-rounded corners; primary buttons are at least 56px tall.
+The provisional palette is maroon #800000, gold #C9A227, warm background
+#FAF9F5, white cards, borders #E8E6DC, and text #1F1E1D (muted #6B6A65). Confirm exact brand colors when the real logo is supplied.
+Status chips pair green/amber/red/gray with a label and icon. Cards have 16px
+rounded corners. Inputs and pill buttons are 44px visually; buttons retain a
+48px touch target. Form fields sit directly on the page and hide character
+counters while keeping length limits. Selects open a bottom sheet; choosing
+Other reveals a reason box inside the sheet. Tap Done to save that reason.
+Closing the sheet discards unconfirmed edits.
+Lora headings and Inter body text are bundled for offline use. All component
+styles live in `lib/core/theme/app_theme.dart`. The app stays in light mode.
 
 ## Configure Supabase
 

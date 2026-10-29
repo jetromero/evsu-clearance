@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
+import '../theme/app_theme.dart';
 import 'account_scaffold.dart';
-import 'section_card.dart';
+import 'app_card.dart';
 
 class ProfileHome extends ConsumerWidget {
   const ProfileHome({super.key, required this.title});
@@ -22,8 +23,8 @@ class ProfileHome extends ConsumerWidget {
         ),
       ],
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: SectionCard(
+        padding: AppTheme.screenPadding,
+        child: AppCard(
           title: profile == null ? 'Welcome' : 'Welcome, ${profile.fullName}',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

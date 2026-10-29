@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/widgets/profile_home.dart';
 
 class RegistrarHomeScreen extends StatelessWidget {

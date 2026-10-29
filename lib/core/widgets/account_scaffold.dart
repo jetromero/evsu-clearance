@@ -24,7 +24,7 @@ class AccountScaffold extends ConsumerWidget {
       title: Row(
         children: [
           const EvsuLogo(size: 32),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
         ],
       ),

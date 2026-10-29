@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -20,7 +22,10 @@ class PrimaryButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon != null) ...[Icon(icon), const SizedBox(width: 12)],
+          if (icon != null) ...[
+            Icon(icon, size: AppTheme.buttonIconSize),
+            const SizedBox(width: 8),
+          ],
           Flexible(child: Text(label, textAlign: TextAlign.center)),
         ],
       ),

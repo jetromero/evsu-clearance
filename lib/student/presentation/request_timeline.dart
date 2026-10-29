@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../core/widgets/app_card.dart';
 import '../../core/widgets/inline_message.dart';
-import '../../core/widgets/section_card.dart';
-import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/status_badge.dart';
 import '../domain/student_clearance.dart';
 
 class RequestTimeline extends StatelessWidget {
@@ -21,7 +21,7 @@ class RequestTimeline extends StatelessWidget {
     final finalRejected =
         request.status == 'rejected' &&
         data['rejection_stage'] == 'final_confirmation';
-    return SectionCard(
+    return AppCard(
       title: request.statusLabel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,15 +169,11 @@ class _TimelineItem extends StatelessWidget {
           width: 24,
           child: Column(
             children: [
-              Icon(
-                Icons.circle,
-                size: 12,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              Icon(status.icon, size: 20, color: status.color(context)),
               if (!last)
                 Expanded(
                   child: VerticalDivider(
-                    thickness: 2,
+                    thickness: 1,
                     color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
@@ -192,7 +188,7 @@ class _TimelineItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: Theme.of(context).textTheme.titleSmall),
-                StatusChip(status: status),
+                StatusBadge(status: status),
                 if (date != null) Text(displayDate(date)),
                 if (remarks != null && remarks!.isNotEmpty) Text(remarks!),
               ],

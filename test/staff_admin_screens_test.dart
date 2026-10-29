@@ -1,5 +1,6 @@
 import 'package:evsu_clearance/admin/data/admin_repository.dart';
 import 'package:evsu_clearance/app.dart';
+import 'package:evsu_clearance/core/widgets/app_select_field.dart';
 import 'package:evsu_clearance/auth/data/auth_repository.dart';
 import 'package:evsu_clearance/auth/domain/staff_profile.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,12 @@ Future<void> openApp(
 }
 
 Future<void> press(WidgetTester tester, String text) async {
-  final button = find.widgetWithText(FilledButton, text);
+  final button = find.ancestor(
+    of: find.text(text),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is FilledButton || widget is OutlinedButton,
+    ),
+  );
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);
@@ -196,7 +202,10 @@ void main() {
         find.byType(TextFormField).at(1),
         'new@example.invalid',
       );
-      final position = find.byType(DropdownButtonFormField<String>).first;
+      final position = find.byWidgetPredicate(
+        (widget) =>
+            widget is AppSelectField<String> && widget.label == 'Position',
+      );
       await tester.ensureVisible(position);
       await tester.tap(position);
       await tester.pumpAndSettle();
@@ -205,7 +214,10 @@ void main() {
       await press(tester, 'Create account');
       expect(admin.creations, 0);
       expect(find.text('This position requires a department.'), findsOneWidget);
-      final department = find.byType(DropdownButtonFormField<String>).last;
+      final department = find.byWidgetPredicate(
+        (widget) =>
+            widget is AppSelectField<String> && widget.label == 'Department',
+      );
       await tester.ensureVisible(department);
       await tester.tap(department);
       await tester.pumpAndSettle();

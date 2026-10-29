@@ -9,17 +9,17 @@ import 'admin/presentation/create_staff_screen.dart';
 import 'auth/application/auth_controller.dart';
 import 'auth/data/recovery_link_source.dart';
 import 'auth/domain/recovery_links.dart';
-import 'auth/presentation/forgot_password_screen.dart';
-import 'auth/presentation/reset_password_screen.dart';
 import 'auth/presentation/access_screen.dart';
 import 'auth/presentation/change_password_screen.dart';
+import 'auth/presentation/forgot_password_screen.dart';
 import 'auth/presentation/login_screen.dart';
+import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
 import 'core/theme/app_theme.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
 import 'staff/presentation/staff_home_screen.dart';
-import 'student/presentation/request_clearance_screen.dart';
 import 'student/presentation/check_status_screen.dart';
+import 'student/presentation/request_clearance_screen.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
   const ClearanceApp({super.key, this.setupMessage});
@@ -148,6 +148,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     title: 'EVSU Ormoc Student Clearance',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
+    themeMode: ThemeMode.light,
     routerConfig: _router,
   );
 }

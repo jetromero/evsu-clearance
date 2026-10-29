@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/section_header.dart';
 import '../data/auth_repository.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -75,61 +77,65 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     title: 'Forgot password?',
     showSignOut: false,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: AppTheme.screenPadding,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: SectionCard(
-            title: 'Reset your password',
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Enter your staff email. Open the newest reset email on this phone, where you requested it.',
-                  ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    controller: _email,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (value) =>
-                        RegExp(
-                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                        ).hasMatch(value?.trim() ?? '')
-                        ? null
-                        : 'Enter your email address.',
-                  ),
-                  if (_sent)
-                    const InlineMessage(
-                      'If an account exists for this email, a password reset link has been requested. Check your inbox and spam folder.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(title: 'Reset your password'),
+              const SizedBox(height: 12),
+              Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Enter your staff email. Open the newest reset email on this phone, where you requested it.',
                     ),
-                  if (_error != null) InlineMessage(_error!, isError: true),
-                  const SizedBox(height: 24),
-                  PrimaryButton(
-                    label: _busy
-                        ? 'Sending email...'
-                        : _seconds > 0
-                        ? 'Resend in ${_seconds}s'
-                        : 'Send reset email',
-                    icon: Icons.email_outlined,
-                    onPressed:
-                        _busy ||
-                            _seconds > 0 ||
-                            !ref.watch(authRepositoryProvider).isConfigured
-                        ? null
-                        : _send,
-                  ),
-                  TextButton(
-                    onPressed: _busy ? null : () => context.go('/auth/login'),
-                    child: const Text('Back to staff login'),
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                    AppTextField(
+                      controller: _email,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      label: 'Email',
+                      validator: (value) =>
+                          RegExp(
+                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                          ).hasMatch(value?.trim() ?? '')
+                          ? null
+                          : 'Enter your email address.',
+                    ),
+                    if (_sent)
+                      const InlineMessage(
+                        'If an account exists for this email, a password reset link has been requested. Check your inbox and spam folder.',
+                      ),
+                    if (_error != null) InlineMessage(_error!, isError: true),
+                    const SizedBox(height: 24),
+                    PrimaryButton(
+                      label: _busy
+                          ? 'Sending email...'
+                          : _seconds > 0
+                          ? 'Resend in ${_seconds}s'
+                          : 'Send reset email',
+                      icon: Icons.email_outlined,
+                      onPressed:
+                          _busy ||
+                              _seconds > 0 ||
+                              !ref.watch(authRepositoryProvider).isConfigured
+                          ? null
+                          : _send,
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : () => context.go('/auth/login'),
+                      child: const Text('Back to staff login'),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

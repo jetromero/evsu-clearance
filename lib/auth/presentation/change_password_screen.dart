@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/section_header.dart';
 import '../application/auth_controller.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
@@ -55,75 +56,79 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     title: 'Set your password',
     showSignOut: !_busy,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: AppTheme.screenPadding,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: SectionCard(
-            title: 'Secure your account',
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Before continuing, replace your temporary password with one only you know. You will then sign in again.',
-                  ),
-                  const SizedBox(height: 24),
-                  PasswordField(
-                    controller: _current,
-                    label: 'Current / temporary password',
-                    enabled: !_busy,
-                    validator: (value) => value == null || value.isEmpty
-                        ? 'Enter your current password.'
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  PasswordField(
-                    controller: _next,
-                    label: 'New password',
-                    enabled: !_busy,
-                    isNewPassword: true,
-                    validator: (value) {
-                      final text = value ?? '';
-                      if (text.length < 12 ||
-                          text.length > 128 ||
-                          !RegExp(r'[a-z]').hasMatch(text) ||
-                          !RegExp(r'[A-Z]').hasMatch(text) ||
-                          !RegExp(r'[0-9]').hasMatch(text) ||
-                          !RegExp(r'[^a-zA-Z0-9\s]').hasMatch(text)) {
-                        return 'Use 12–128 characters with upper/lowercase, a number and symbol.';
-                      }
-                      return text == _current.text
-                          ? 'Choose a different password.'
-                          : null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Use 12–128 characters, including uppercase, lowercase, a number, and a symbol.',
-                  ),
-                  const SizedBox(height: 16),
-                  PasswordField(
-                    controller: _confirm,
-                    label: 'Confirm new password',
-                    enabled: !_busy,
-                    isNewPassword: true,
-                    validator: (value) =>
-                        value != _next.text || (value?.isEmpty ?? true)
-                        ? 'Passwords must match.'
-                        : null,
-                  ),
-                  if (_error != null) InlineMessage(_error!, isError: true),
-                  const SizedBox(height: 24),
-                  PrimaryButton(
-                    label: _busy ? 'Updating password…' : 'Set password',
-                    icon: Icons.lock_reset,
-                    onPressed: _busy ? null : _submit,
-                  ),
-                ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(title: 'Secure your account'),
+              const SizedBox(height: 12),
+              Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Before continuing, replace your temporary password with one only you know. You will then sign in again.',
+                    ),
+                    const SizedBox(height: 24),
+                    PasswordField(
+                      controller: _current,
+                      label: 'Current / temporary password',
+                      enabled: !_busy,
+                      validator: (value) => value == null || value.isEmpty
+                          ? 'Enter your current password.'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    PasswordField(
+                      controller: _next,
+                      label: 'New password',
+                      enabled: !_busy,
+                      isNewPassword: true,
+                      validator: (value) {
+                        final text = value ?? '';
+                        if (text.length < 12 ||
+                            text.length > 128 ||
+                            !RegExp(r'[a-z]').hasMatch(text) ||
+                            !RegExp(r'[A-Z]').hasMatch(text) ||
+                            !RegExp(r'[0-9]').hasMatch(text) ||
+                            !RegExp(r'[^a-zA-Z0-9\s]').hasMatch(text)) {
+                          return 'Use 12–128 characters with upper/lowercase, a number and symbol.';
+                        }
+                        return text == _current.text
+                            ? 'Choose a different password.'
+                            : null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Use 12–128 characters, including uppercase, lowercase, a number, and a symbol.',
+                    ),
+                    const SizedBox(height: 12),
+                    PasswordField(
+                      controller: _confirm,
+                      label: 'Confirm new password',
+                      enabled: !_busy,
+                      isNewPassword: true,
+                      validator: (value) =>
+                          value != _next.text || (value?.isEmpty ?? true)
+                          ? 'Passwords must match.'
+                          : null,
+                    ),
+                    if (_error != null) InlineMessage(_error!, isError: true),
+                    const SizedBox(height: 24),
+                    PrimaryButton(
+                      label: _busy ? 'Updating password…' : 'Set password',
+                      icon: Icons.lock_reset,
+                      onPressed: _busy ? null : _submit,
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

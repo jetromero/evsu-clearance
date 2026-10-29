@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/app_select_field.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../domain/student_clearance.dart';
 
 String? validateStudentId(String? value) {
@@ -25,67 +27,77 @@ class BirthdateField extends StatelessWidget {
     key: ValueKey(value),
     initialValue: value,
     validator: (date) => date == null ? 'Choose your birthdate.' : null,
-    builder: (field) => InkWell(
-      onTap: !enabled
-          ? null
-          : () async {
-              final today = DateUtils.dateOnly(DateTime.now());
-              final date = await showDatePicker(
-                context: context,
-                initialDate:
-                    value ?? DateTime(today.year - 18, today.month, today.day),
-                firstDate: DateTime(1900),
-                lastDate: today,
-                helpText: 'Choose your birthdate',
-              );
-              if (date != null) {
-                field.didChange(date);
-                onChanged(date);
-              }
-            },
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: 'Birthdate',
-          enabled: enabled,
-          errorText: field.errorText,
-          suffixIcon: const Icon(Icons.calendar_month),
+    builder: (field) => AppField(
+      label: 'Birthdate',
+      child: Semantics(
+        label: 'Birthdate',
+        button: true,
+        child: InkWell(
+          onTap: !enabled
+              ? null
+              : () async {
+                  final today = DateUtils.dateOnly(DateTime.now());
+                  final date = await showDatePicker(
+                    context: context,
+                    initialDate:
+                        value ??
+                        DateTime(today.year - 18, today.month, today.day),
+                    firstDate: DateTime(1900),
+                    lastDate: today,
+                    helpText: 'Choose your birthdate',
+                  );
+                  if (date != null) {
+                    field.didChange(date);
+                    onChanged(date);
+                  }
+                },
+          child: InputDecorator(
+            decoration: InputDecoration(
+              enabled: enabled,
+              errorText: field.errorText,
+              suffixIcon: const Icon(Icons.calendar_month),
+            ),
+            child: Text(value == null ? 'Choose date' : dateOnly(value!)),
+          ),
         ),
-        child: Text(value == null ? 'Choose date' : dateOnly(value!)),
       ),
     ),
   );
 }
 
-class StudentDropdown extends StatelessWidget {
-  const StudentDropdown({
+class StudentSelectField extends StatelessWidget {
+  const StudentSelectField({
     super.key,
     required this.label,
     required this.value,
     required this.options,
     required this.onChanged,
     this.enabled = true,
+    this.otherController,
   });
   final String label;
   final String? value;
   final List<StudentOption> options;
   final ValueChanged<String?> onChanged;
   final bool enabled;
+  final TextEditingController? otherController;
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<String>(
+  Widget build(BuildContext context) => AppSelectField<String>(
     key: ValueKey('$label:$value'),
     initialValue: value,
-    isExpanded: true,
-    decoration: InputDecoration(labelText: label),
-    items: options
+    label: label,
+    options: options
         .map(
-          (o) => DropdownMenuItem(
+          (o) => AppSelectOption(
             value: o.id,
-            child: Text(o.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+            label: o.label,
+            requiresText: o.requiresOther,
           ),
         )
         .toList(),
     onChanged: enabled ? onChanged : null,
+    otherController: otherController,
     validator: (value) =>
         value == null ? 'Choose ${label.toLowerCase()}.' : null,
   );

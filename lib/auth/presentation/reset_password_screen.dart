@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/section_header.dart';
 import '../application/auth_controller.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -73,81 +74,91 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       title: 'Set new password',
       showSignOut: valid && !_busy,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: AppTheme.screenPadding,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: SectionCard(
-              title: valid ? 'Choose a new password' : 'Reset link unavailable',
-              child: valid
-                  ? Form(
-                      key: _form,
-                      child: Column(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(
+                  title: valid
+                      ? 'Choose a new password'
+                      : 'Reset link unavailable',
+                ),
+                const SizedBox(height: 12),
+                valid
+                    ? Form(
+                        key: _form,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Set a password for ${access.profile!.email}. You will then sign in again.',
+                            ),
+                            const SizedBox(height: 24),
+                            PasswordField(
+                              controller: _password,
+                              label: 'New password',
+                              enabled: !_busy,
+                              isNewPassword: true,
+                              validator: (value) {
+                                final text = value ?? '';
+                                return text.length < 12 ||
+                                        text.length > 128 ||
+                                        !RegExp(r'[a-z]').hasMatch(text) ||
+                                        !RegExp(r'[A-Z]').hasMatch(text) ||
+                                        !RegExp(r'[0-9]').hasMatch(text) ||
+                                        !RegExp(
+                                          r'[^a-zA-Z0-9\s]',
+                                        ).hasMatch(text)
+                                    ? 'Use 12–128 characters with upper/lowercase, a number and symbol.'
+                                    : null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            PasswordField(
+                              controller: _confirm,
+                              label: 'Confirm new password',
+                              enabled: !_busy,
+                              isNewPassword: true,
+                              validator: (value) =>
+                                  value != _password.text ||
+                                      (value?.isEmpty ?? true)
+                                  ? 'Passwords must match.'
+                                  : null,
+                            ),
+                            if (_error != null)
+                              InlineMessage(_error!, isError: true),
+                            const SizedBox(height: 24),
+                            PrimaryButton(
+                              label: _busy
+                                  ? 'Updating password...'
+                                  : 'Save new password',
+                              icon: Icons.lock_reset,
+                              onPressed: _busy ? null : _submit,
+                            ),
+                          ],
+                        ),
+                      )
+                    : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Set a password for ${access.profile!.email}. You will then sign in again.',
-                          ),
-                          const SizedBox(height: 24),
-                          PasswordField(
-                            controller: _password,
-                            label: 'New password',
-                            enabled: !_busy,
-                            isNewPassword: true,
-                            validator: (value) {
-                              final text = value ?? '';
-                              return text.length < 12 ||
-                                      text.length > 128 ||
-                                      !RegExp(r'[a-z]').hasMatch(text) ||
-                                      !RegExp(r'[A-Z]').hasMatch(text) ||
-                                      !RegExp(r'[0-9]').hasMatch(text) ||
-                                      !RegExp(r'[^a-zA-Z0-9\s]').hasMatch(text)
-                                  ? 'Use 12–128 characters with upper/lowercase, a number and symbol.'
-                                  : null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          PasswordField(
-                            controller: _confirm,
-                            label: 'Confirm new password',
-                            enabled: !_busy,
-                            isNewPassword: true,
-                            validator: (value) =>
-                                value != _password.text ||
-                                    (value?.isEmpty ?? true)
-                                ? 'Passwords must match.'
-                                : null,
+                          InlineMessage(
+                            access.message ??
+                                'Request a new password reset email.',
+                            isError: true,
                           ),
                           if (_error != null)
                             InlineMessage(_error!, isError: true),
-                          const SizedBox(height: 24),
                           PrimaryButton(
-                            label: _busy
-                                ? 'Updating password...'
-                                : 'Save new password',
-                            icon: Icons.lock_reset,
-                            onPressed: _busy ? null : _submit,
+                            label: 'Request a new email',
+                            icon: Icons.email_outlined,
+                            onPressed: _busy ? null : _requestAgain,
                           ),
                         ],
                       ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        InlineMessage(
-                          access.message ??
-                              'Request a new password reset email.',
-                          isError: true,
-                        ),
-                        if (_error != null)
-                          InlineMessage(_error!, isError: true),
-                        PrimaryButton(
-                          label: 'Request a new email',
-                          icon: Icons.email_outlined,
-                          onPressed: _busy ? null : _requestAgain,
-                        ),
-                      ],
-                    ),
+              ],
             ),
           ),
         ),

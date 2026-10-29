@@ -6,9 +6,14 @@ import '../../auth/domain/staff_profile.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
+import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/secondary_button.dart';
+import '../../core/widgets/section_header.dart';
+import '../../core/widgets/status_badge.dart';
 import '../data/admin_repository.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
@@ -144,15 +149,13 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           await ref.read(staffPageProvider(_page).future);
         },
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: AppTheme.screenPadding,
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Text(
-              'Staff accounts',
-              style: Theme.of(context).textTheme.headlineSmall,
+            const SectionHeader(
+              title: 'Staff accounts',
+              subtitle: 'Manage signatory and Registrar access.',
             ),
-            const SizedBox(height: 8),
-            const Text('Manage signatory and Registrar access.'),
             const SizedBox(height: 24),
             PrimaryButton(
               label: 'Create staff account',
@@ -161,11 +164,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ),
             const SizedBox(height: 24),
             accounts.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Loading staff accounts',
-                ),
-              ),
+              loading: () =>
+                  const LoadingSkeleton(label: 'Loading staff accounts'),
               error: (error, _) => Column(
                 children: [
                   InlineMessage(userMessage(error), isError: true),
@@ -179,8 +179,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (staff.isEmpty)
-                    const SectionCard(
-                      child: Text('No staff accounts on this page.'),
+                    const EmptyState(
+                      title: 'No staff accounts on this page.',
+                      icon: Icons.people_outline,
                     ),
                   for (final profile in staff) ...[
                     _StaffCard(
@@ -236,9 +237,7 @@ class _StaffCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<ClearanceStatusColors>()!;
-    final color = profile.isActive ? colors.approved : colors.notReached;
-    return SectionCard(
+    return AppCard(
       title: profile.fullName,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,16 +251,14 @@ class _StaffCard extends StatelessWidget {
           Wrap(
             spacing: 8,
             children: [
-              Chip(
-                avatar: Icon(
-                  profile.isActive ? Icons.check_circle_outline : Icons.block,
-                  color: color,
-                ),
-                label: Text(profile.isActive ? 'Active' : 'Inactive'),
-                labelStyle: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(color: color),
-                backgroundColor: color.withValues(alpha: 0.10),
+              StatusBadge(
+                status: profile.isActive
+                    ? ClearanceStatus.approved
+                    : ClearanceStatus.notReached,
+                icon: profile.isActive
+                    ? Icons.check_circle_outline
+                    : Icons.block,
+                label: profile.isActive ? 'Active' : 'Inactive',
               ),
               if (profile.mustChangePassword)
                 const Chip(
@@ -283,10 +280,10 @@ class _StaffCard extends StatelessWidget {
             onPressed: busy ? null : onToggle,
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
+          SecondaryButton(
             onPressed: busy || !profile.isActive ? null : onReset,
-            icon: const Icon(Icons.mark_email_read_outlined),
-            label: const Text('Reset password / resend invite'),
+            icon: Icons.mark_email_read_outlined,
+            label: 'Reset password / resend invite',
           ),
           if (!profile.isActive)
             const Text('Reactivate this account before sending a reset email.'),

@@ -77,16 +77,56 @@ only for Graduating, Graduated, Shiftee, Transferee students.
 - Completed screen shows reference code, completion date, and a QR code.
 
 ## Design
-- Professional, academic, official look, aligned with EVSU branding.
-- Colors (replace with exact hex values from the EVSU logo):
-  primary maroon #800000, accent gold #C9A227, background #FAFAFA,
-  text #212121. Status colors: approved green, pending amber, rejected red,
-  not-yet-reached gray. Always pair status color with an icon and label.
-- Font: Poppins (google_fonts). Material 3, rounded cards (12px radius),
-  large tap targets (min 48px height).
-- Centralize everything in core/theme/app_theme.dart. Screens must use the theme,
-  never hardcoded colors.
-- Include the EVSU logo (assets/images/evsu_logo.png) on home and app bar.
+Goal: a calm, polished, modern look with an editorial feel, inspired by the
+Claude app and shadcn/ui principles. Do NOT use any third-party UI kit; use
+Flutter Material 3 widgets, fully restyled through one central theme.
+
+Colors (replace maroon with the exact EVSU hex when known):
+- Background: warm off-white #FAF9F5
+- Surface/cards: #FFFFFF
+- Border: #E8E6DC (1px)
+- Text: #1F1E1D, muted text: #6B6A65
+- Primary (accent): maroon #800000, used for main buttons and key highlights only
+- Secondary accent: gold #C9A227, used very sparingly
+- Status: approved green, pending amber, rejected red, not-yet-reached gray;
+  always paired with an icon and a text label
+
+Typography (google_fonts):
+- Headings: Lora (or Source Serif 4), semi-bold
+- Body and UI text: Inter
+- Clear hierarchy: large headings, comfortable 1.5 line height, no all-caps text
+
+Density and shape (compact, like the Claude mobile app):
+- Body text 15px; field labels 13px medium, muted; helper/error text 12px;
+  screen titles 24px serif; card titles 20px serif; app bar title 16px,
+  toolbar height 52.
+- Text inputs: 44px visual height, 12px radius, 14px horizontal padding, 15px
+  text, white fill, 1px border #E8E6DC, maroon 1.5px border on focus, muted
+  placeholder text. NO character counters (counterText: '') unless within 10
+  characters of the limit.
+- Buttons: 44px visual height, fully rounded (pill, radius 999), 15px semibold,
+  18px icons. Primary = filled maroon; secondary = soft tonal fill #F0EEE6 with
+  no border; text button for low emphasis. Keep the 48px tap target using
+  MaterialTapTargetSize.padded.
+- Dropdowns/selects: NEVER use the default Material dropdown popup. Use a
+  tappable field that opens a modal bottom sheet (20px top radius, drag handle,
+  title, rows 48px tall with a check icon on the selected item, "Other" option
+  supported). Date fields look like inputs and open the native date picker.
+- Cards: 16px radius, 16px padding, 1px border or tonal fill, no shadow. Never
+  nest a card inside a card. Form screens put fields directly on the page
+  background, not inside a card.
+- List rows: tonal rounded rows (16px radius), 52px tall, trailing chevron or
+  status badge, 8px between rows.
+- Spacing: screen padding 16; label to field 6; between fields 12; between
+  sections 24. Icons 20px.
+- Bottom sheets and dialogs: 20px radius, calm, minimal. Snackbars floating
+  with 12px radius.
+
+Rules:
+- All colors, text styles, and component styles live in core/theme/app_theme.dart.
+  Screens must NEVER hardcode colors, fonts, or radii.
+- Build reusable widgets (AppCard, StatusBadge, PrimaryButton, SecondaryButton,
+  AppTextField, EmptyState, SectionHeader) and use them on every screen.
 
 ## Rules
 - Enable Row Level Security on every table. Never expose private data to anonymous users.

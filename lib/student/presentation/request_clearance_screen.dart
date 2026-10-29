@@ -3,11 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_select_field.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
+import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
 import '../domain/student_clearance.dart';
 import 'student_fields.dart';
@@ -92,14 +97,11 @@ class _RequestClearanceScreenState
       actions: [
         TextButton(
           onPressed: _busy ? null : () => context.push('/student/status'),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          ),
           child: const Text('Check Status'),
         ),
       ],
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: AppTheme.screenPadding,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
@@ -108,9 +110,10 @@ class _RequestClearanceScreenState
                 : ref
                       .watch(studentOptionsProvider)
                       .when(
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (error, _) => SectionCard(
+                        loading: () => const LoadingSkeleton(
+                          label: 'Loading student options',
+                        ),
+                        error: (error, _) => AppCard(
                           child: Column(
                             children: [
                               InlineMessage(
@@ -136,7 +139,7 @@ class _RequestClearanceScreenState
     ),
   );
 
-  Widget _receipt() => SectionCard(
+  Widget _receipt() => AppCard(
     title: 'Request submitted',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,7 +149,7 @@ class _RequestClearanceScreenState
           size: 56,
           color: Theme.of(context).colorScheme.primary,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         const Text('Your reference code'),
         const SizedBox(height: 8),
         SelectableText(
@@ -186,35 +189,23 @@ class _RequestClearanceScreenState
     final kinds = StudentKind.values
         .where((k) => options.activeTypes.contains(k.type))
         .toList();
-    final otherRequired = options.reasons.any(
-      (r) => r.id == _reason && r.requiresOther,
-    );
     final available = options.programs.isNotEmpty && options.terms.isNotEmpty;
     return Form(
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Request student clearance',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
+          const SectionHeader(title: 'Request student clearance'),
           const SizedBox(height: 8),
           const Text(
             'No account is needed. Enter your details as they appear in your school records.',
           ),
           const SizedBox(height: 24),
-          DropdownButtonFormField<StudentKind>(
+          AppSelectField<StudentKind>(
             initialValue: _kind,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Student status'),
-            items: kinds
-                .map(
-                  (k) => DropdownMenuItem(
-                    value: k,
-                    child: Text(k.label, maxLines: 2),
-                  ),
-                )
+            label: 'Student status',
+            options: kinds
+                .map((k) => AppSelectOption(value: k, label: k.label))
                 .toList(),
             onChanged: _busy
                 ? null
@@ -238,41 +229,41 @@ class _RequestClearanceScreenState
                 'Requests are not available yet. The Registrar must configure active programs and open an academic term.',
                 isError: true,
               ),
-            const SizedBox(height: 16),
-            TextFormField(
+            const SizedBox(height: 12),
+            AppTextField(
               controller: _studentId,
               enabled: !_busy,
               maxLength: 40,
               textCapitalization: TextCapitalization.characters,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Student ID'),
+              label: 'Student ID',
               validator: validateStudentId,
             ),
-            const SizedBox(height: 16),
-            TextFormField(
+            const SizedBox(height: 12),
+            AppTextField(
               controller: _name,
               enabled: !_busy,
               maxLength: 150,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Full name'),
+              label: 'Full name',
               validator: (value) => (value?.trim().isEmpty ?? true)
                   ? 'Enter your full name.'
                   : null,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             BirthdateField(
               value: _birthdate,
               enabled: !_busy,
               onChanged: (date) => setState(() => _birthdate = date),
             ),
-            const SizedBox(height: 16),
-            TextFormField(
+            const SizedBox(height: 12),
+            AppTextField(
               controller: _email,
               enabled: !_busy,
               maxLength: 254,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Email'),
+              label: 'Email',
               validator: (value) =>
                   RegExp(
                     r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
@@ -280,8 +271,8 @@ class _RequestClearanceScreenState
                   ? null
                   : 'Enter a valid email address.',
             ),
-            const SizedBox(height: 16),
-            StudentDropdown(
+            const SizedBox(height: 12),
+            StudentSelectField(
               label: 'Program',
               value: _program,
               options: options.programs,
@@ -291,8 +282,8 @@ class _RequestClearanceScreenState
                 if (_destination == value) _destination = null;
               }),
             ),
-            const SizedBox(height: 16),
-            StudentDropdown(
+            const SizedBox(height: 12),
+            StudentSelectField(
               label: 'Academic term',
               value: _term,
               options: options.terms,
@@ -301,96 +292,89 @@ class _RequestClearanceScreenState
             ),
             if (_kind?.needsSurvey ?? false) ...[
               const SizedBox(height: 24),
-              SectionCard(
-                title: 'Exit survey (required)',
-                child: Column(
-                  children: [
-                    const Text(
-                      'What is your main reason for shifting or transferring?',
-                    ),
-                    const SizedBox(height: 16),
-                    StudentDropdown(
-                      label: 'Reason',
-                      value: _reason,
-                      options: options.reasons,
-                      enabled: !_busy,
-                      onChanged: (value) => setState(() {
-                        _reason = value;
-                        _other.clear();
-                      }),
-                    ),
-                    if (otherRequired) ...[
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _other,
-                        enabled: !_busy,
-                        maxLength: 2000,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Other reason',
-                        ),
-                        validator: (value) => (value?.trim().isEmpty ?? true)
-                            ? 'Please explain your reason.'
-                            : null,
-                      ),
-                    ],
-                    if (_kind == StudentKind.shiftee) ...[
-                      const SizedBox(height: 16),
-                      StudentDropdown(
-                        label: 'Destination course',
-                        value: _destination,
-                        options: options.programs
-                            .where((p) => p.id != _program)
-                            .toList(),
-                        enabled: !_busy,
-                        onChanged: (value) =>
-                            setState(() => _destination = value),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            SectionCard(
-              title: 'Data privacy notice',
-              child: Column(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. Contact the Registrar about corrections or privacy concerns.',
-                  ),
-                  FormField<bool>(
-                    initialValue: _consent,
-                    validator: (_) =>
-                        _consent ? null : 'Your consent is required to submit.',
-                    builder: (field) => Column(
-                      children: [
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          value: _consent,
-                          title: const Text(
-                            'I have read the notice and consent to processing my data for clearance.',
-                          ),
-                          onChanged: _busy
-                              ? null
-                              : (value) {
-                                  field.didChange(value);
-                                  setState(() => _consent = value ?? false);
-                                },
+                  SectionHeader(title: 'Exit survey (required)', compact: true),
+                  const SizedBox(height: 12),
+                  Column(
+                    children: [
+                      const Text(
+                        'What is your main reason for shifting or transferring?',
+                      ),
+                      const SizedBox(height: 12),
+                      StudentSelectField(
+                        label: 'Reason',
+                        value: _reason,
+                        options: options.reasons,
+                        otherController: _other,
+                        enabled: !_busy,
+                        onChanged: (value) => setState(() {
+                          _reason = value;
+                          _other.clear();
+                        }),
+                      ),
+                      if (_kind == StudentKind.shiftee) ...[
+                        const SizedBox(height: 12),
+                        StudentSelectField(
+                          label: 'Destination course',
+                          value: _destination,
+                          options: options.programs
+                              .where((p) => p.id != _program)
+                              .toList(),
+                          enabled: !_busy,
+                          onChanged: (value) =>
+                              setState(() => _destination = value),
                         ),
-                        if (field.hasError)
-                          Text(
-                            field.errorText!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
                       ],
-                    ),
+                    ],
                   ),
                 ],
               ),
+            ],
+            const SizedBox(height: 24),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: 'Data privacy notice', compact: true),
+                const SizedBox(height: 12),
+                Column(
+                  children: [
+                    const Text(
+                      'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. Contact the Registrar about corrections or privacy concerns.',
+                    ),
+                    FormField<bool>(
+                      initialValue: _consent,
+                      validator: (_) => _consent
+                          ? null
+                          : 'Your consent is required to submit.',
+                      builder: (field) => Column(
+                        children: [
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            value: _consent,
+                            title: const Text(
+                              'I have read the notice and consent to processing my data for clearance.',
+                            ),
+                            onChanged: _busy
+                                ? null
+                                : (value) {
+                                    field.didChange(value);
+                                    setState(() => _consent = value ?? false);
+                                  },
+                          ),
+                          if (field.hasError)
+                            Text(
+                              field.errorText!,
+                              style: AppTheme.errorText(context),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             if (_error != null) InlineMessage(_error!, isError: true),
             const SizedBox(height: 24),
@@ -400,7 +384,7 @@ class _RequestClearanceScreenState
               onPressed: _busy || !available ? null : () => _submit(options),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           TextButton(
             onPressed: _busy ? null : () => context.push('/student/status'),
             child: const Text('Already submitted? Check Status'),

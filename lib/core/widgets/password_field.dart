@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_text_field.dart';
+
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
@@ -22,7 +24,8 @@ class PasswordField extends StatefulWidget {
 class _PasswordFieldState extends State<PasswordField> {
   bool _obscured = true;
   @override
-  Widget build(BuildContext context) => TextFormField(
+  Widget build(BuildContext context) => AppTextField(
+    label: widget.label,
     controller: widget.controller,
     enabled: widget.enabled,
     obscureText: _obscured,
@@ -32,14 +35,11 @@ class _PasswordFieldState extends State<PasswordField> {
       widget.isNewPassword ? AutofillHints.newPassword : AutofillHints.password,
     ],
     validator: widget.validator,
-    decoration: InputDecoration(
-      labelText: widget.label,
-      suffixIcon: IconButton(
-        tooltip: _obscured ? 'Show password' : 'Hide password',
-        onPressed: () => setState(() => _obscured = !_obscured),
-        icon: Icon(
-          _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-        ),
+    suffixIcon: IconButton(
+      tooltip: _obscured ? 'Show password' : 'Hide password',
+      onPressed: () => setState(() => _obscured = !_obscured),
+      icon: Icon(
+        _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
       ),
     ),
   );

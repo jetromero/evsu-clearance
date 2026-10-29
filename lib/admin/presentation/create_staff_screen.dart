@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/domain/staff_profile.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/app_select_field.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
+import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_card.dart';
+import '../../core/widgets/section_header.dart';
 import '../data/admin_repository.dart';
 
 class CreateStaffScreen extends ConsumerStatefulWidget {
@@ -76,13 +80,13 @@ class _CreateStaffScreenState extends ConsumerState<CreateStaffScreen> {
         title: 'Create staff account',
         showSignOut: !_busy,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: AppTheme.screenPadding,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
               child: options.when(
-                loading: () => const CircularProgressIndicator(
-                  semanticsLabel: 'Loading positions and departments',
+                loading: () => const LoadingSkeleton(
+                  label: 'Loading positions and departments',
                 ),
                 error: (error, _) => Column(
                   children: [
@@ -93,154 +97,131 @@ class _CreateStaffScreenState extends ConsumerState<CreateStaffScreen> {
                     ),
                   ],
                 ),
-                data: (data) => SectionCard(
-                  child: Form(
-                    key: _form,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'A temporary password will be shown once after creation. Share it privately with the staff member.',
-                        ),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _name,
-                          enabled: !_busy,
-                          maxLength: 150,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            labelText: 'Full name',
-                          ),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Enter the staff member’s name.'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _email,
-                          enabled: !_busy,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          maxLength: 254,
-                          decoration: const InputDecoration(labelText: 'Email'),
-                          validator: (value) =>
-                              RegExp(
-                                r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                              ).hasMatch(value?.trim() ?? '')
-                              ? null
-                              : 'Enter a valid email address.',
-                        ),
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<StaffRole>(
-                          initialValue: _role,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Account role',
-                          ),
-                          items: [
-                            for (final role in [
-                              StaffRole.staff,
-                              StaffRole.registrar,
-                            ])
-                              DropdownMenuItem(
-                                value: role,
-                                child: Text(role.label),
+                data: (data) => Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SectionHeader(title: 'Create staff account'),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'A temporary password will be shown once after creation. Share it privately with the staff member.',
+                      ),
+                      const SizedBox(height: 24),
+                      AppTextField(
+                        controller: _name,
+                        enabled: !_busy,
+                        maxLength: 150,
+                        textCapitalization: TextCapitalization.words,
+                        label: 'Full name',
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Enter the staff member’s name.'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        controller: _email,
+                        enabled: !_busy,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        maxLength: 254,
+                        label: 'Email',
+                        validator: (value) =>
+                            RegExp(
+                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                            ).hasMatch(value?.trim() ?? '')
+                            ? null
+                            : 'Enter a valid email address.',
+                      ),
+                      const SizedBox(height: 12),
+                      AppSelectField<StaffRole>(
+                        initialValue: _role,
+                        label: 'Account role',
+                        options: [
+                          for (final role in [
+                            StaffRole.staff,
+                            StaffRole.registrar,
+                          ])
+                            AppSelectOption(value: role, label: role.label),
+                        ],
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() {
+                                _role = value!;
+                                _positionId = null;
+                              }),
+                      ),
+                      if (_role == StaffRole.staff) ...[
+                        const SizedBox(height: 12),
+                        AppSelectField<String>(
+                          key: ValueKey('position-$_role'),
+                          initialValue: _positionId,
+                          label: 'Position',
+                          options: [
+                            for (final option in data.positions)
+                              AppSelectOption(
+                                value: option.id,
+                                label: option.name,
                               ),
                           ],
                           onChanged: _busy
                               ? null
-                              : (value) => setState(() {
-                                  _role = value!;
-                                  _positionId = null;
-                                }),
+                              : (value) => setState(() => _positionId = value),
+                          validator: (value) =>
+                              value == null ? 'Choose a position.' : null,
                         ),
-                        if (_role == StaffRole.staff) ...[
-                          const SizedBox(height: 16),
-                          DropdownButtonFormField<String>(
-                            key: ValueKey('position-$_role'),
-                            initialValue: _positionId,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Position',
-                            ),
-                            items: [
-                              for (final option in data.positions)
-                                DropdownMenuItem(
-                                  value: option.id,
-                                  child: Text(
-                                    option.name,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                            ],
-                            onChanged: _busy
-                                ? null
-                                : (value) =>
-                                      setState(() => _positionId = value),
-                            validator: (value) =>
-                                value == null ? 'Choose a position.' : null,
+                        if (data.positions.isEmpty)
+                          const InlineMessage(
+                            'No active positions are available. Contact the project administrator.',
                           ),
-                          if (data.positions.isEmpty)
-                            const InlineMessage(
-                              'No active positions are available. Contact the project administrator.',
+                      ],
+                      const SizedBox(height: 12),
+                      AppSelectField<String>(
+                        initialValue: _departmentId ?? '',
+                        label: 'Department',
+                        options: [
+                          const AppSelectOption(
+                            value: '',
+                            label: 'No department / campus-wide',
+                          ),
+                          for (final option in data.departments)
+                            AppSelectOption(
+                              value: option.id,
+                              label: option.name,
                             ),
                         ],
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          initialValue: _departmentId ?? '',
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Department',
-                          ),
-                          items: [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('No department / campus-wide'),
-                            ),
-                            for (final option in data.departments)
-                              DropdownMenuItem(
-                                value: option.id,
-                                child: Text(
-                                  option.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(
+                                () =>
+                                    _departmentId = value == '' ? null : value,
                               ),
-                          ],
-                          onChanged: _busy
-                              ? null
-                              : (value) => setState(
-                                  () => _departmentId = value == ''
-                                      ? null
-                                      : value,
-                                ),
-                          validator: (value) {
-                            final needsDepartment =
-                                _role == StaffRole.staff &&
-                                data.positions.any(
-                                  (p) =>
-                                      p.id == _positionId && p.departmentScoped,
-                                );
-                            return needsDepartment &&
-                                    (value == null || value.isEmpty)
-                                ? 'This position requires a department.'
-                                : null;
-                          },
+                        validator: (value) {
+                          final needsDepartment =
+                              _role == StaffRole.staff &&
+                              data.positions.any(
+                                (p) =>
+                                    p.id == _positionId && p.departmentScoped,
+                              );
+                          return needsDepartment &&
+                                  (value == null || value.isEmpty)
+                              ? 'This position requires a department.'
+                              : null;
+                        },
+                      ),
+                      if (data.departments.isEmpty)
+                        const InlineMessage(
+                          'No departments are available yet. A Department Head needs an assigned department.',
                         ),
-                        if (data.departments.isEmpty)
-                          const InlineMessage(
-                            'No departments are available yet. A Department Head needs an assigned department.',
-                          ),
-                        if (_error != null)
-                          InlineMessage(_error!, isError: true),
-                        const SizedBox(height: 24),
-                        PrimaryButton(
-                          label: _busy ? 'Creating account…' : 'Create account',
-                          icon: Icons.person_add_alt_1,
-                          onPressed: _busy ? null : _submit,
-                        ),
-                      ],
-                    ),
+                      if (_error != null) InlineMessage(_error!, isError: true),
+                      const SizedBox(height: 24),
+                      PrimaryButton(
+                        label: _busy ? 'Creating account…' : 'Create account',
+                        icon: Icons.person_add_alt_1,
+                        onPressed: _busy ? null : _submit,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -274,7 +255,7 @@ class _CreatedAccountDialogState extends State<_CreatedAccountDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SelectableText(widget.account.email),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             const Text('Temporary password'),
             const SizedBox(height: 8),
             SelectableText(

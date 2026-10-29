@@ -19,6 +19,8 @@ void main() {
 
       await tester.pumpWidget(
         const ProviderScope(
+          // Test errors immediately; production keeps Riverpod's retry policy.
+          retry: _noRetry,
           child: ClearanceApp(
             setupMessage:
                 'Preview mode: Supabase configuration is not supplied.',
@@ -46,7 +48,7 @@ void main() {
         GoRouter.of(tester.element(find.byType(Scaffold))).pop();
         await tester.pumpAndSettle();
       }
-      final staffLogin = find.widgetWithText(FilledButton, 'Staff Login');
+      final staffLogin = find.widgetWithText(OutlinedButton, 'Staff Login');
       await tester.ensureVisible(staffLogin);
       await tester.tap(staffLogin);
       await tester.pumpAndSettle();
@@ -101,3 +103,5 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+Duration? _noRetry(int retryCount, Object error) => null;

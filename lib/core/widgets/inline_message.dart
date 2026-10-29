@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class InlineMessage extends StatelessWidget {
   const InlineMessage(this.message, {super.key, this.isError = false});
   final String message;
@@ -21,15 +23,11 @@ class InlineMessage extends StatelessWidget {
                   ? theme.colorScheme.error
                   : theme.colorScheme.primary,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 message,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: isError
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurface,
-                ),
+                style: AppTheme.messageText(context, isError: isError),
               ),
             ),
           ],

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:evsu_clearance/app.dart';
 import 'package:evsu_clearance/core/utils/app_error.dart';
 import 'package:evsu_clearance/core/widgets/status_chip.dart';
+import 'package:evsu_clearance/core/widgets/app_text_field.dart';
+import 'package:evsu_clearance/core/widgets/app_select_field.dart';
 import 'package:evsu_clearance/student/data/student_repository.dart';
 import 'package:evsu_clearance/student/domain/student_clearance.dart';
 import 'package:evsu_clearance/student/presentation/request_timeline.dart';
@@ -126,6 +128,8 @@ class FakeStudentRepository implements StudentRepository {
 Future<void> open(WidgetTester tester, FakeStudentRepository repository) async {
   await tester.pumpWidget(
     ProviderScope(
+      // Static skeletons do not advance retry timers like the old spinner did.
+      retry: (_, _) => null,
       overrides: [studentRepositoryProvider.overrideWithValue(repository)],
       child: const ClearanceApp(),
     ),
@@ -140,15 +144,16 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Finder field(String label) => find.byWidgetPredicate(
-  (widget) => widget is TextField && widget.decoration?.labelText == label,
+Finder field(String label) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is AppTextField && widget.label == label,
+  ),
+  matching: find.byType(TextFormField),
 );
 
 Future<void> select(WidgetTester tester, String label, String value) async {
   final dropdown = find.byWidgetPredicate(
-    (widget) =>
-        widget is DropdownButtonFormField &&
-        widget.decoration.labelText == label,
+    (widget) => widget is AppSelectField && widget.label == label,
   );
   await tap(tester, dropdown);
   await tap(tester, find.text(value).last);
@@ -218,6 +223,7 @@ void main() {
       await tap(tester, find.text("I'm a Student"));
       await select(tester, 'Student status', 'Shiftee');
       await select(tester, 'Reason', 'Other');
+      await tap(tester, find.byTooltip('Close'));
       expect(tester.takeException(), isNull);
       await tap(tester, find.text('Check Status').first);
       await tester.enterText(field('Student ID'), '2026-001');
@@ -299,12 +305,13 @@ void main() {
       expect(find.text('Choose reason.'), findsOneWidget);
       expect(find.text('Choose destination course.'), findsOneWidget);
       await select(tester, 'Reason', 'Other');
-      await tap(tester, find.text('Submit request'));
+      await tap(tester, find.text('Done'));
       expect(find.text('Please explain your reason.'), findsOneWidget);
       await tester.enterText(
         field('Other reason'),
         'Moving to a different course.',
       );
+      await tap(tester, find.text('Done'));
       await select(tester, 'Destination course', 'BSED - Education');
       await tap(tester, find.text('Submit request'));
       final submission = repository.submissions.single;
@@ -325,6 +332,7 @@ void main() {
       await fillIdentity(tester);
       await select(tester, 'Reason', 'Other');
       await tester.enterText(field('Other reason'), 'Old reason');
+      await tap(tester, find.text('Done'));
       await select(tester, 'Destination course', 'BSED - Education');
       await select(tester, 'Student status', 'Transferee');
       expect(find.text('Destination course'), findsNothing);
@@ -386,7 +394,7 @@ void main() {
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(repository.lookups, isEmpty);
       await tester.enterText(field('Student ID'), '2026-001');
@@ -415,7 +423,7 @@ void main() {
   testWidgets('Lookup failures do not retain private results', (tester) async {
     final repository = FakeStudentRepository()..failLookup = true;
     await open(tester, repository);
-    await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
     await tester.enterText(field('Student ID'), '2026-001');
     await birthdate(tester);
     await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -432,7 +440,7 @@ void main() {
           requestFixture(status: 'rejected', rejectionStage: 'signatory'),
         ];
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
       await tester.enterText(field('Student ID'), '2026-001');
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -460,7 +468,7 @@ void main() {
 
   testWidgets('Birthdate picker does not allow future dates', (tester) async {
     await open(tester, FakeStudentRepository());
-    await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
     await tap(tester, find.text('Choose date'));
     final picker = tester.widget<CalendarDatePicker>(
       find.byType(CalendarDatePicker),
