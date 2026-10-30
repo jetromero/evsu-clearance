@@ -131,6 +131,10 @@ with `flutter emulators --launch EMULATOR_NAME`.
 
 ## Check this phase
 
+Registrar final confirmation setup and phone test steps are in
+[the final confirmation guide](docs/registrar_final_confirmation.md). Apply
+migration 007 before testing final completion against Supabase.
+
 Staff dashboard setup and phone test steps are in
 [the staff dashboard guide](docs/staff_dashboard.md). Apply its new migration
 before testing staff approvals or rejections against Supabase.

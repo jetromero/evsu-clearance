@@ -567,6 +567,84 @@ try:
           'Concurrent signatories at the same position approve exactly once')
     check(sql(f"select current_step_order from public.clearance_requests where id='{racing}';") == '2',
           'Concurrent approvals never skip the next signatory')
+    sql((root / 'supabase/migrations/202610300007_registrar_final_confirmation.sql').read_text(encoding='utf-8'))
+    check(True, 'Registrar final confirmation migration applies after all previous migrations')
+
+    def final_queue(page=0, actor='registrar', role='authenticated', error=None):
+        return rpc('list_registrar_final_requests', dict(p_page=page),
+                   role=role, actor=uid(actor), error=error)
+
+    def complete(request_id, actor='registrar', role='authenticated', error=None):
+        return rpc('confirm_clearance_completion', dict(p_request_id=request_id),
+                   role=role, actor=uid(actor), error=error)
+
+    for actor in ('admin', 'accountant', 'disabled', 'password-required', 'unprovisioned'):
+        final_queue(actor=actor, error='active Registrar')
+        complete(staff_request, actor=actor, error='active Registrar')
+    final_queue(role='anon', error='permission denied')
+    complete(staff_request, role='anon', error='permission denied')
+    final_queue(page=-1, error='valid request page')
+    final_queue(page=None, error='valid request page')
+    final_queue(page=100001, error='valid request page')
+    sql(recovery_claim + 'select public.list_registrar_final_requests(0);',
+        role='authenticated', actor=uid('registrar'), error='active Registrar')
+    sql(recovery_claim + f"select public.confirm_clearance_completion('{staff_request}');",
+        role='authenticated', actor=uid('registrar'), error='active Registrar')
+
+    queue = final_queue()
+    check(staff_request in {row['id'] for row in queue}, 'Fully approved request appears in final Registrar queue')
+    check(racing not in {row['id'] for row in queue}, 'In-progress request is excluded from final queue')
+    row = next(row for row in queue if row['id'] == staff_request)
+    check(row['approval_count'] == 3 and row['programs']['name'] == 'Test Program A',
+          'Final queue includes approval count and program without ambiguous embedded joins')
+    check(not any(key in json.dumps(queue) for key in ('birthdate', 'device_push_token', 'actor_id')),
+          'Final queue omits unnecessary identity credentials and push tokens')
+    complete(racing, error='not ready')
+    complete(uid('missing'), error='not ready')
+
+    # State labels alone must not qualify an unfinished request for completion.
+    unfinished = rpc('submit_clearance_request', submit('FINAL-UNFINISHED'))['request_id']
+    review(unfinished, 'verify')
+    sql(f"update public.clearance_requests set current_step_order=null, status='awaiting_final_confirmation' where id='{unfinished}';")
+    check(unfinished not in {row['id'] for row in final_queue()}, 'Final queue excludes a request with unfinished approvals even if its status is wrong')
+    complete(unfinished, error='not ready')
+    sql(f"delete from public.clearance_approvals where request_id='{unfinished}';")
+    check(unfinished not in {row['id'] for row in final_queue()}, 'A request with no signatory snapshot cannot qualify for final review')
+    complete(unfinished, error='not ready')
+
+    completed = complete(staff_request)
+    result = history('STAFF-FLOW')['requests'][0]
+    check(completed['status'] == result['status'] == 'completed'
+          and completed['completed_at'] == result['completed_at'] and result['completed_at'] is not None,
+          'Completion returns the exact saved timestamp shown in student status')
+    check(staff_request not in {row['id'] for row in final_queue()}, 'Completed request leaves the final review queue')
+    check(sql(f"select completed_by from public.clearance_requests where id='{staff_request}';") == uid('registrar'),
+          'Completion records the Registrar identity')
+    check(sql(f"select count(*) from public.audit_log where request_id='{staff_request}' and action='confirmed' and actor_id='{uid('registrar')}';") == '1',
+          'Final confirmation creates one audit event')
+    complete(staff_request, error='not ready')
+    check(history('STAFF-FLOW')['requests'][0]['completed_at'] == completed['completed_at'],
+          'Duplicate confirmation preserves the original completion date')
+
+    # Concurrent Registrar confirmations must save only one completion event.
+    final_race = rpc('submit_clearance_request', submit('FINAL-RACE'))['request_id']
+    review(final_race, 'verify')
+    for step, actor in [(1, 'accountant'), (2, 'alumni_coordinator'), (3, 'department_head')]:
+        sign(final_race, step, 'approve', actor=actor)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        def race_complete(_):
+            try:
+                return complete(final_race)
+            except AssertionError as error:
+                if 'not ready' not in str(error):
+                    raise
+                return None
+        outcomes = list(pool.map(race_complete, range(2)))
+    check(sum(outcome is not None for outcome in outcomes) == 1, 'Concurrent confirmations complete a clearance exactly once')
+    check(sql(f"select count(*) from public.audit_log where request_id='{final_race}' and action='confirmed';") == '1',
+          'Concurrent confirmation produces exactly one audit record')
+    check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
+          'Every table retains RLS after the final confirmation migration')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

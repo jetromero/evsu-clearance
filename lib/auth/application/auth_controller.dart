@@ -222,7 +222,8 @@ String? accessRedirect(AccessState state, String path) {
           (profile.role == StaffRole.staff &&
               RegExp(r'^/staff/request/[^/]+$').hasMatch(path)) ||
           (profile.role == StaffRole.registrar &&
-              RegExp(r'^/registrar/reject/[^/]+$').hasMatch(path)) ||
+              (path == '/registrar/final' ||
+                  RegExp(r'^/registrar/reject/[^/]+$').hasMatch(path))) ||
           (profile.role == StaffRole.admin && path == '/admin/create');
       return allowed ? null : home;
   }

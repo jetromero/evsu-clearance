@@ -67,6 +67,94 @@ final registrarRequestProvider = FutureProvider.autoDispose
       return ref.watch(registrarRepositoryProvider).loadSubmitted(id);
     });
 
+class FinalConfirmationRequest extends RegistrarRequest {
+  FinalConfirmationRequest(super.data);
+  int get approvalCount => (data['approval_count'] as num).toInt();
+  String get readyDate => displayDate(data['ready_at'] as String);
+}
+
+abstract class RegistrarFinalRepository {
+  Future<List<FinalConfirmationRequest>> listReady(int page);
+
+  /// Returns the completion timestamp saved by the database, not the phone.
+  Future<String> confirm(String id);
+}
+
+final registrarFinalRepositoryProvider = Provider<RegistrarFinalRepository>(
+  (ref) => SupabaseRegistrarFinalRepository(ref.watch(supabaseClientProvider)),
+);
+
+final registrarFinalQueueProvider = FutureProvider.autoDispose
+    .family<List<FinalConfirmationRequest>, int>((ref, page) {
+      if (ref.watch(authControllerProvider.select(_registrarId)) == null) {
+        throw const AppException('Registrar access is required.');
+      }
+      return ref.watch(registrarFinalRepositoryProvider).listReady(page);
+    });
+
+class SupabaseRegistrarFinalRepository implements RegistrarFinalRepository {
+  SupabaseRegistrarFinalRepository(this.client);
+  final SupabaseClient? client;
+  SupabaseClient get _client =>
+      client ?? (throw const AppException('Supabase is not configured.'));
+
+  @override
+  Future<List<FinalConfirmationRequest>> listReady(int page) async {
+    try {
+      // The server checks every saved approval before returning a request.
+      // No ambiguous embedded relationships or client-side eligibility filters.
+      final result = await _client.rpc(
+        'list_registrar_final_requests',
+        params: {'p_page': page},
+      );
+      if (result is! List) {
+        throw const AppException(
+          'Final confirmation requests could not be loaded. Please retry.',
+        );
+      }
+      return result
+          .map(
+            (row) =>
+                FinalConfirmationRequest(Map<String, dynamic>.from(row as Map)),
+          )
+          .toList();
+    } on PostgrestException catch (error) {
+      throw _finalReviewError(error);
+    }
+  }
+
+  @override
+  Future<String> confirm(String id) async {
+    try {
+      final result = await _client.rpc(
+        'confirm_clearance_completion',
+        params: {'p_request_id': id},
+      );
+      if (result is! Map ||
+          result['status'] != 'completed' ||
+          result['completed_at'] is! String ||
+          DateTime.tryParse(result['completed_at'] as String) == null) {
+        throw const AppException(
+          'Completion could not be confirmed. Refresh the list before trying again.',
+        );
+      }
+      return result['completed_at'] as String;
+    } on PostgrestException catch (error) {
+      throw _finalReviewError(error);
+    }
+  }
+
+  Object _finalReviewError(PostgrestException error) {
+    if (error.code == 'P0001') return AppException(error.message);
+    if (error.code == 'PGRST202' || error.code == '42883') {
+      return const AppException(
+        'Final confirmation is not set up yet. Ask your Admin to apply database migration 007, then retry.',
+      );
+    }
+    return error;
+  }
+}
+
 class SupabaseRegistrarRepository implements RegistrarRepository {
   SupabaseRegistrarRepository(this.client);
   final SupabaseClient? client;

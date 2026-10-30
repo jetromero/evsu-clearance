@@ -11,8 +11,10 @@ separate reason form with a required reason (up to 2000 characters), a confirmat
 dialog, and protection against discarding unsaved input. The student sees that
 reason under Registrar verification in Check Status. Both decisions are audited.
 
-This phase covers initial verification. Final confirmation, notifications, exports,
-and the student resubmission screen are not added here. The existing database
+This guide covers initial verification. See the
+[final confirmation guide](registrar_final_confirmation.md) for completing fully
+approved clearances. Notifications, exports, and the student resubmission screen
+are outside these screens. The existing database
 resubmission function returns verification rejections to this queue.
 
 ## Enable in Supabase

@@ -14,7 +14,8 @@ whether the request is still available before allowing another decision.
 
 Approve sends a request to the next configured signatory. After the last
 signatory approves, its status is **Awaiting Registrar final confirmation**.
-It stays incomplete until the Registrar confirms it in a later phase. Rejected
+It stays incomplete until the Registrar confirms it in the
+[final confirmation screen](registrar_final_confirmation.md). Rejected
 requests leave the queue; the student can see the reason in Check Status.
 The existing database resubmission function resumes at the rejecting step and
 keeps earlier approvals. A student resubmission screen is outside this phase.

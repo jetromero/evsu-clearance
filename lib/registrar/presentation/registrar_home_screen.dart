@@ -92,6 +92,14 @@ class _RegistrarHomeScreenState extends ConsumerState<RegistrarHomeScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: AppTheme.screenPadding,
                 children: [
+                  SecondaryButton(
+                    label: 'Final confirmation',
+                    icon: Icons.task_alt,
+                    onPressed: _busyId != null
+                        ? null
+                        : () => context.push('/registrar/final'),
+                  ),
+                  const SizedBox(height: 24),
                   const SectionHeader(
                     title: 'Verify requests',
                     subtitle:
