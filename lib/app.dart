@@ -19,6 +19,8 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/session_loading_screen.dart';
 import 'admin/data/admin_repository.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
+import 'registrar/presentation/reject_request_screen.dart';
+import 'registrar/data/registrar_repository.dart';
 import 'staff/presentation/staff_home_screen.dart';
 import 'student/presentation/check_status_screen.dart';
 import 'student/presentation/request_clearance_screen.dart';
@@ -43,6 +45,11 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/registrar/reject/:id',
+        builder: (context, state) =>
+            RejectRequestScreen(requestId: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/student/request',
         builder: (context, state) => const RequestClearanceScreen(),
@@ -111,6 +118,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
           previous?.status != AccessStatus.signedOut) {
         ref.invalidate(staffPageProvider);
         ref.invalidate(accountOptionsProvider);
+        ref.invalidate(registrarQueueProvider);
+        ref.invalidate(registrarRequestProvider);
       }
       _router.refresh();
     });

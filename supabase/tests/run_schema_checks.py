@@ -426,6 +426,66 @@ try:
           'Short-code retries preserve one active request per student and term')
     check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
           'Every application table still has RLS enabled')
+    sql((root / 'supabase/migrations/202610300005_registrar_verification.sql').read_text(encoding='utf-8'))
+    check(True, 'Registrar verification migration applies after all existing migrations')
+
+    def review(request_id, action, actor='registrar', remarks=None, role='authenticated', error=None):
+        return rpc('review_submitted_clearance_request', dict(
+            p_request_id=request_id, p_action=action, p_remarks=remarks),
+            role=role, actor=uid(actor), error=error)
+
+    # Restore staff assignments changed by earlier reassignment checks. Keep
+    # the configured graduating reorder to prove routing comes from the DB.
+    sql(f"update public.profiles set position_id='{positions['librarian']}' where id='{uid('librarian')}';")
+    sql(f"update public.profiles set is_active=true where id='{uid('accountant')}';")
+    for kind, category, office in [('graduating', None, 'librarian'),
+                                    ('undergraduate', 'returnee', 'saso'),
+                                    ('alumni', None, 'accountant')]:
+        submitted = rpc('submit_clearance_request', submit(
+            'REGISTRAR-' + kind, kind, p_undergraduate_category=category))['request_id']
+        check(not visible(submitted, office), 'Signatories cannot see unverified ' + kind + ' requests')
+        for actor in ('admin', 'accountant', 'disabled', 'password-required'):
+            review(submitted, 'verify', actor=actor, error='active Registrar')
+        review(submitted, 'verify', role='anon', error='permission denied')
+        review(submitted, 'confirm', error='Choose Verify or Reject')
+        check(review(submitted, 'verify')['status'] == 'in_progress', 'Registrar verifies ' + kind)
+        check(visible(submitted, office), 'Configured first signatory receives ' + kind)
+        review(submitted, 'reject', remarks='Stale review', error='no longer awaiting')
+        check(sql(f"select count(*) from public.clearance_approvals where request_id='{submitted}' and status='pending';") == '1',
+              'Only one configured signatory becomes pending')
+
+    rejected = rpc('submit_clearance_request', submit('REGISTRAR-REJECT'))['request_id']
+    review(rejected, 'reject', remarks='   ', error='requires remarks')
+    recovery_claim = "SET request.jwt.claims = '{\"amr\":[{\"method\":\"recovery\"}]}';"
+    sql(recovery_claim + f"select public.review_submitted_clearance_request('{rejected}', 'verify');",
+        role='authenticated', actor=uid('registrar'), error='active Registrar')
+    check(review(rejected, 'reject', remarks='Correct your email address')['status'] == 'rejected',
+          'Registrar rejection succeeds with a reason')
+    student_result = history('REGISTRAR-REJECT')['requests'][0]
+    check(student_result['rejection_stage'] == 'verification' and
+          student_result['rejection_remarks'] == 'Correct your email address',
+          'Student status receives Registrar rejection stage and exact reason')
+    event = student_result['history'][-1]
+    check(event['action'] == 'rejected' and event['step_order'] is None,
+          'Verification rejection history correctly identifies the Registrar')
+    check(sql(f"select actor_id from public.audit_log where request_id='{rejected}' and action='rejected';") == uid('registrar'),
+          'Audit records the Registrar identity')
+    check(resubmit(rejected, 'REGISTRAR-REJECT')['status'] == 'submitted',
+          'Rejected request resubmits into the Registrar queue')
+    check(review(rejected, 'verify')['status'] == 'in_progress', 'Resubmission can be verified')
+
+    racing = rpc('submit_clearance_request', submit('REGISTRAR-RACE'))['request_id']
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        def race_review(action):
+            try:
+                return review(racing, action, remarks='Concurrent rejection')
+            except AssertionError as error:
+                if 'no longer awaiting' not in str(error):
+                    raise
+                return None
+        outcomes = list(pool.map(race_review, ['verify', 'reject']))
+    check(sum(outcome is not None for outcome in outcomes) == 1,
+          'Concurrent Verify and Reject produce exactly one decision')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

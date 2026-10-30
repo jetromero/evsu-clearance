@@ -56,6 +56,7 @@ class AppTextField extends StatelessWidget {
       label: label,
       child: TextFormField(
         controller: controller,
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         enabled: enabled,
         validator: validator,
         onChanged: onChanged,

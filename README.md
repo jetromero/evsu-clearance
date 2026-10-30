@@ -131,6 +131,10 @@ with `flutter emulators --launch EMULATOR_NAME`.
 
 ## Check this phase
 
+Registrar verification setup and phone test steps are in
+[the Registrar guide](docs/registrar_verification.md). Apply its new migration
+before testing Verify or Reject against Supabase.
+
 ```powershell
 flutter analyze
 flutter test
