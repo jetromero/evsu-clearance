@@ -486,6 +486,87 @@ try:
         outcomes = list(pool.map(race_review, ['verify', 'reject']))
     check(sum(outcome is not None for outcome in outcomes) == 1,
           'Concurrent Verify and Reject produce exactly one decision')
+    sql((root / 'supabase/migrations/202610300006_staff_dashboard.sql').read_text(encoding='utf-8'))
+    check(True, 'Staff dashboard migration applies after all previous migrations')
+
+    def sign(request_id, step, action, actor='accountant', remarks=None, role='authenticated', error=None):
+        return rpc('review_signatory_clearance_request', dict(
+            p_request_id=request_id, p_step_order=step, p_action=action, p_remarks=remarks),
+            role=role, actor=uid(actor), error=error)
+
+    staff_request = rpc('submit_clearance_request', submit('STAFF-FLOW'))['request_id']
+    sign(staff_request, 1, 'approve', error='no longer pending')
+    review(staff_request, 'verify')
+    for actor in ('admin', 'registrar', 'disabled', 'password-required'):
+        sign(staff_request, 1, 'approve', actor=actor, error='active signatory')
+    sign(staff_request, 1, 'approve', role='anon', error='permission denied')
+    sign(staff_request, 1, 'confirm', error='Choose Approve or Reject')
+    sign(staff_request, 2, 'approve', error='no longer pending')
+    sign(staff_request, 1, 'reject', remarks='  ', error='requires remarks')
+    sign(staff_request, 1, 'approve', remarks='x' * 2001, error='2000')
+    sql(recovery_claim + f"select public.review_signatory_clearance_request('{staff_request}', 1, 'approve');",
+        role='authenticated', actor=uid('accountant'), error='active signatory')
+    check(sign(staff_request, 1, 'approve', remarks='  Account settled  ')['status'] == 'in_progress',
+          'First approval advances to the next configured signatory')
+    check(not visible(staff_request, 'accountant') and visible(staff_request, 'alumni_coordinator'),
+          'Previous office loses access and next office gains it')
+    sign(staff_request, 1, 'approve', error='no longer pending')
+    sign(staff_request, 2, 'approve', actor='wrong-head', error='no longer pending')
+    check(sign(staff_request, 2, 'reject', actor='alumni_coordinator', remarks='Return documents')['status'] == 'rejected',
+          'Current signatory can reject with remarks')
+    check(not visible(staff_request, 'alumni_coordinator'), 'Rejected requests leave the signatory queue')
+    result = history('STAFF-FLOW')['requests'][0]
+    check(result['rejection_remarks'] == 'Return documents' and result['rejection_stage'] == 'signatory',
+          'Student sees the rejecting signatory remarks')
+    check(result['steps'][0]['remarks'] == 'Account settled', 'Approval remarks saved and returned in student timeline')
+    check(resubmit(staff_request, 'STAFF-FLOW')['status'] == 'in_progress' and visible(staff_request, 'alumni_coordinator'),
+          'Resubmission returns to the rejecting step and preserves previous approvals')
+    sign(staff_request, 2, 'approve', actor='alumni_coordinator')
+    check(not visible(staff_request, 'wrong-head') and visible(staff_request, 'department_head'),
+          'Department Head queue is restricted to the correct department')
+    check(sign(staff_request, 3, 'approve', actor='department_head')['status'] == 'awaiting_final_confirmation',
+          'Last signatory approval awaits Registrar final confirmation')
+    result = history('STAFF-FLOW')['requests'][0]
+    check(result['status'] == 'awaiting_final_confirmation' and result['completed_at'] is None
+          and all(step['status'] == 'approved' for step in result['steps']),
+          'Last approval does not complete clearance and all signatory steps are approved')
+    check(sql(f"select count(*) from public.audit_log where request_id='{staff_request}' and action='approved';") == '3',
+          'Every successful signatory approval is audited exactly once')
+    sign(staff_request, 3, 'approve', actor='department_head', error='no longer pending')
+
+    # Deliberately inconsistent server-side fixture: pointer at step 2 while an
+    # earlier step is not approved. Both SELECT and action RPC must deny access.
+    blocked = rpc('submit_clearance_request', submit('STAFF-EARLIER'))['request_id']
+    review(blocked, 'verify')
+    sql(f"update public.clearance_requests set current_step_order=2 where id='{blocked}';")
+    sql(f"update public.clearance_approvals set status='pending' where request_id='{blocked}' and step_order=2;")
+    check(not visible(blocked, 'alumni_coordinator'), 'Unapproved earlier step hides the request even with a later current pointer')
+    sign(blocked, 2, 'approve', actor='alumni_coordinator', error='no longer pending')
+    act(blocked, 'approve', 'alumni_coordinator', error='unavailable')
+    check(sql(f"select count(*) from public.clearance_approvals where request_id='{blocked}';",
+              role='authenticated', actor=uid('alumni_coordinator')) == '0',
+          'Unapproved earlier steps also block direct access to approval rows')
+    sql(f"update public.clearance_approvals set status='approved', acted_at=now(), acted_by='{uid('accountant')}' where request_id='{blocked}' and step_order=1;")
+    check(visible(blocked, 'alumni_coordinator'), 'Request becomes visible after every earlier step is approved')
+
+    # Two staff with the same position must not both decide the same step.
+    sql(f"insert into auth.users values ('{uid('second-accountant')}');")
+    sql(f"insert into public.profiles(id,full_name,email,role,position_id,is_active,must_change_password) values ('{uid('second-accountant')}', 'Second Accountant', 'second@example.invalid', 'staff', '{positions['accountant']}', true, false);")
+    racing = rpc('submit_clearance_request', submit('STAFF-RACE'))['request_id']
+    review(racing, 'verify')
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        def race_sign(actor):
+            try:
+                return sign(racing, 1, 'approve', actor=actor)
+            except AssertionError as error:
+                if 'no longer pending' not in str(error):
+                    raise
+                return None
+        outcomes = list(pool.map(race_sign, ['accountant', 'second-accountant']))
+    check(sum(outcome is not None for outcome in outcomes) == 1,
+          'Concurrent signatories at the same position approve exactly once')
+    check(sql(f"select current_step_order from public.clearance_requests where id='{racing}';") == '2',
+          'Concurrent approvals never skip the next signatory')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

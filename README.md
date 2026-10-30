@@ -131,6 +131,10 @@ with `flutter emulators --launch EMULATOR_NAME`.
 
 ## Check this phase
 
+Staff dashboard setup and phone test steps are in
+[the staff dashboard guide](docs/staff_dashboard.md). Apply its new migration
+before testing staff approvals or rejections against Supabase.
+
 Registrar verification setup and phone test steps are in
 [the Registrar guide](docs/registrar_verification.md). Apply its new migration
 before testing Verify or Reject against Supabase.
