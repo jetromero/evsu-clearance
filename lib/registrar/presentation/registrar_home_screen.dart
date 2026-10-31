@@ -93,6 +93,14 @@ class _RegistrarHomeScreenState extends ConsumerState<RegistrarHomeScreen> {
                 padding: AppTheme.screenPadding,
                 children: [
                   SecondaryButton(
+                    label: 'Executive analytics',
+                    icon: Icons.bar_chart,
+                    onPressed: _busyId != null
+                        ? null
+                        : () => context.push('/analytics'),
+                  ),
+                  const SizedBox(height: 12),
+                  SecondaryButton(
                     label: 'Final confirmation',
                     icon: Icons.task_alt,
                     onPressed: _busyId != null

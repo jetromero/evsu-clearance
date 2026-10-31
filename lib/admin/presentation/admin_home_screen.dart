@@ -129,6 +129,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           padding: AppTheme.screenPadding,
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
+            SecondaryButton(
+              label: 'Executive analytics',
+              icon: Icons.bar_chart,
+              onPressed: () => context.push('/analytics'),
+            ),
+            const SizedBox(height: 24),
             const SectionHeader(
               title: 'Staff accounts',
               subtitle: 'Manage signatory and Registrar access.',

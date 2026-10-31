@@ -39,6 +39,19 @@ abstract final class AppTheme {
   static const screenPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
 
+  // Analytics series use muted editorial colors, separate from status colors.
+  static const chartColors = [
+    Color(0xFF617A83),
+    Color(0xFFAB8068),
+    Color(0xFF8B87A0),
+    Color(0xFF87977C),
+  ];
+  static const chartBarRadius = BorderRadius.vertical(top: Radius.circular(4));
+  static TextStyle get chartLabel => _ui(12, color: muted);
+  static TextStyle get chartValue => _ui(13, weight: FontWeight.w600);
+  static TextStyle get chartTooltip => _ui(13, color: surface);
+  static const chartTooltipColor = text;
+
   static final _cardShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
     side: const BorderSide(color: border),

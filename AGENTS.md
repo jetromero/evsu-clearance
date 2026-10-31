@@ -56,10 +56,20 @@ C. Graduated/Alumni:
 - Login alert (push + email) whenever a signatory account logs in
 - Daily reminder notification for pending requests
 
-## Executive analytics dashboard
+## Executive analytics dashboard (Admin, Registrar)
+Build ONLY what the clients listed:
 - Counts of shiftees and transferees by academic term and program
-- Charts of primary reasons for shifting/transferring
-- Destination course mapping
+- Primary reasons for shifting/transferring (charts)
+- Destination course/department mapping
+- Filter by academic term. Compact Claude-style layout, fl_chart, CSV export.
+- Show "Not enough data yet" when there are too few requests.
+Only Admin and Registrar can read analytics (RLS).
+
+Phase 2 (NOT now, only if the clients ask): totals by student type/status,
+office turnaround and bottleneck reports, trends, overdue alerts, AI summary.
+
+Data requirement now (for later use): clearance_approvals stores
+became_actionable_at and acted_at for every step.
 
 ## Selective enforcement
 Regular non-graduating FHE-covered students do NOT need term clearance. Mandatory

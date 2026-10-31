@@ -645,6 +645,163 @@ try:
           'Concurrent confirmation produces exactly one audit record')
     check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
           'Every table retains RLS after the final confirmation migration')
+    # Executive analytics use invoker views and return aggregates only.
+    sql((root / 'supabase/migrations/202610310008_executive_analytics.sql').read_text(encoding='utf-8'))
+    analytics_views = ['analytics_terms', 'analytics_program_counts', 'analytics_reasons', 'analytics_destinations']
+    for view in analytics_views:
+        sql(f'select * from public.{view};', role='anon', error='permission denied')
+        for actor in ('accountant', 'disabled', 'password-required'):
+            check(sql(f'select count(*) from public.{view};', role='authenticated', actor=uid(actor)) == '0',
+                  f'{view} hides all aggregates from {actor}')
+        for actor in ('admin', 'registrar'):
+            check(sql(recovery_claim + f'select count(*) from public.{view};', role='authenticated', actor=uid(actor)) == '0',
+                  f'{view} blocks {actor} password recovery sessions')
+        check(sql(f"select reloptions::text from pg_class where oid='public.{view}'::regclass;") == '{security_invoker=true,security_barrier=true}',
+              f'{view} preserves RLS with a security barrier')
+
+    sql(f"""insert into public.academic_terms(id,code,name,starts_on,ends_on,accepts_requests)
+      values ('{uid('analytics-term')}', 'ANALYTICS', 'Analytics Test Term', '2027-01-01', '2027-06-01', true);""")
+    analytics_shift = None
+    for index, category in enumerate(['shiftee', 'shiftee', 'transferee']):
+        result = rpc('submit_clearance_request', submit(f'ANALYTICS-{index}', 'undergraduate',
+            p_academic_term_id=uid('analytics-term'), p_undergraduate_category=category,
+            p_reason_id=reasons['financial'] if index < 2 else reasons['other'],
+            p_other_reason=None if index < 2 else 'Private survey answer',
+            p_destination_program_id=uid('program-b') if category == 'shiftee' else None))
+        if index == 0:
+            analytics_shift = result['request_id']
+    review(analytics_shift, 'reject', remarks='Correct details')
+    resubmit(analytics_shift, 'ANALYTICS-0', p_reason_id=reasons['financial'], p_destination_program_id=uid('program-b'))
+    for actor in ('admin', 'registrar'):
+        term_filter = f"where academic_term_id='{uid('analytics-term')}'"
+        check(sql(f'select shiftees || \'|\' || transferees from public.analytics_terms {term_filter};', role='authenticated', actor=uid(actor)) == '2|1',
+              f'{actor} sees exact term totals without double-counting resubmission')
+        check(sql(f'select shiftees || \'|\' || transferees from public.analytics_program_counts {term_filter};', role='authenticated', actor=uid(actor)) == '2|1',
+              f'{actor} sees program counts filtered to the selected term')
+        check(sql(f'select sum(request_count) from public.analytics_reasons {term_filter};', role='authenticated', actor=uid(actor)) == '3',
+              f'{actor} sees one reason per request')
+        check(sql(f'select source_code || \'|\' || destination_code || \'|\' || request_count from public.analytics_destinations {term_filter};', role='authenticated', actor=uid(actor)) == 'TEST-A1|TEST-B1|2',
+              f'{actor} sees only shiftee destination mappings')
+        check(sql(f"select shiftees + transferees from public.analytics_terms where academic_term_id='{uid('closed-term')}';", role='authenticated', actor=uid(actor)) == '0',
+              f'{actor} can select terms with no requests')
+    for column in ('is_active', 'must_change_password'):
+        disabled_value = 'false' if column == 'is_active' else 'true'
+        restored_value = 'true' if column == 'is_active' else 'false'
+        sql(f"update public.profiles set {column}={disabled_value} where id='{uid('admin')}';")
+        for view in analytics_views:
+            check(sql(f'select count(*) from public.{view};', role='authenticated', actor=uid('admin')) == '0',
+                  f'{view} blocks executive access when {column}={disabled_value}')
+        sql(f"update public.profiles set {column}={restored_value} where id='{uid('admin')}';")
+    # Legacy fixtures are created BEFORE applying the timestamp migration.
+    legacy_pending = rpc('submit_clearance_request', submit('TIME-OLD-PENDING'))['request_id']
+    review(legacy_pending, 'verify')
+    legacy_rejected = rpc('submit_clearance_request', submit('TIME-OLD-REJECTED'))['request_id']
+    review(legacy_rejected, 'verify')
+    sign(legacy_rejected, 1, 'reject', remarks='Correct test details')
+    legacy_reopened = rpc('submit_clearance_request', submit('TIME-OLD-REOPENED'))['request_id']
+    review(legacy_reopened, 'verify')
+    sign(legacy_reopened, 1, 'approve')
+    sign(legacy_reopened, 2, 'reject', actor='alumni_coordinator', remarks='Correct test details')
+    resubmit(legacy_reopened, 'TIME-OLD-REOPENED')
+
+    # Simulate legacy rows with no activation audit: one has a saved verification
+    # timestamp, the other has no reliable activation evidence at all.
+    legacy_fallback = rpc('submit_clearance_request', submit('TIME-OLD-FALLBACK'))['request_id']
+    sql(f"""update public.clearance_requests set status='in_progress',
+      registrar_verified_at='2026-01-02T00:00:00Z', registrar_verified_by='{uid('registrar')}'
+      where id='{legacy_fallback}';
+      update public.clearance_approvals set status='pending' where request_id='{legacy_fallback}' and step_order=1;""")
+    legacy_unknown = rpc('submit_clearance_request', submit('TIME-OLD-UNKNOWN'))['request_id']
+    sql(f"""update public.clearance_requests set status='rejected', rejection_stage='signatory',
+      rejection_remarks='Legacy missing activation history' where id='{legacy_unknown}';
+      update public.clearance_approvals set status='rejected', acted_at=now(), acted_by='{uid('accountant')}',
+      remarks='Legacy missing activation history' where request_id='{legacy_unknown}' and step_order=1;""")
+
+    def security_snapshot():
+        return sql("""select jsonb_build_object(
+          'policies', (select jsonb_agg(to_jsonb(p) order by schemaname, tablename, policyname)
+            from pg_policies p where schemaname in ('public','clearance_private')),
+          'tables', (select jsonb_agg(jsonb_build_array(oid, relrowsecurity, relforcerowsecurity, relacl) order by oid)
+            from pg_class where relnamespace in ('public'::regnamespace, 'clearance_private'::regnamespace) and relkind='r'),
+          'functions', (select jsonb_agg(jsonb_build_array(oid, proacl) order by oid)
+            from pg_proc where pronamespace in ('public'::regnamespace, 'clearance_private'::regnamespace))
+        );""")
+
+    def approval_snapshot():
+        return sql("select jsonb_agg(to_jsonb(a) - 'became_actionable_at' order by id) from public.clearance_approvals a;")
+
+    security_before = security_snapshot()
+    approvals_before = approval_snapshot()
+    audit_before = sql('select jsonb_agg(to_jsonb(l) order by id) from public.audit_log l;')
+    timestamp_migration = (root / 'supabase/migrations/202610310009_approval_timestamps.sql').read_text(encoding='utf-8')
+    sql(timestamp_migration)
+    check(security_snapshot() == security_before, 'Timestamp migration preserves every RLS policy, RLS flag, and table/function grant')
+    check(approval_snapshot() == approvals_before, 'Backfill preserves existing decisions, actors, remarks, and acted_at timestamps')
+    check(sql('select jsonb_agg(to_jsonb(l) order by id) from public.audit_log l;') == audit_before,
+          'Backfill leaves immutable audit history unchanged')
+
+    def timing(request_id, step):
+        return json.loads(sql(f"select json_build_object('status',status,'start',became_actionable_at,'end',acted_at) from public.clearance_approvals where request_id='{request_id}' and step_order={step};"))
+
+    for request_id in (legacy_pending, legacy_rejected):
+        check(sql(f"""select a.became_actionable_at = l.occurred_at
+          from public.clearance_approvals a join public.audit_log l on l.request_id=a.request_id and l.action='verified'
+          where a.request_id='{request_id}' and a.step_order=1;""") == 't',
+              'Backfill obtains first-step activation from verification audit')
+    check(sql(f"""select a.became_actionable_at = l.occurred_at
+      from public.clearance_approvals a join public.audit_log l on l.request_id=a.request_id and l.action='approved' and l.step_order=1
+      where a.request_id='{legacy_reopened}' and a.step_order=2;""") == 't',
+          'Backfill uses previous approval, not rejection or resubmission time')
+    check(timing(legacy_reopened, 2)['end'] is None, 'Backfill does not resurrect an old rejection as the pending step decision')
+    check(timing(legacy_fallback, 1)['start'] is not None, 'Backfill falls back to the saved verification timestamp when audit is absent')
+    check(timing(legacy_unknown, 1)['start'] is None, 'Backfill leaves genuinely unknown activation times NULL')
+    check(sql("select count(*) from public.clearance_approvals where status='not_reached' and became_actionable_at is not null;") == '0',
+          'Backfill leaves unreached steps without an activation timestamp')
+    check(sql("select count(*) from public.clearance_approvals where became_actionable_at > acted_at;") == '0',
+          'Backfill avoids negative durations from legacy transaction/audit clock differences')
+    completed_timing = sql(f"select jsonb_agg(to_jsonb(a) order by step_order) from public.clearance_approvals a where request_id='{final_race}';")
+    sql(timestamp_migration)
+    check(sql(f"select jsonb_agg(to_jsonb(a) order by step_order) from public.clearance_approvals a where request_id='{final_race}';") == completed_timing,
+          'Rerunning migration preserves completed request timestamps')
+
+    fresh_timing = rpc('submit_clearance_request', submit('TIME-NEW'))['request_id']
+    check(all(timing(fresh_timing, step)['start'] is None and timing(fresh_timing, step)['end'] is None for step in (1, 2, 3)),
+          'New unverified requests have no signatory timestamps')
+    review(fresh_timing, 'reject', remarks='Verify student details')
+    check(timing(fresh_timing, 1)['start'] is None and timing(fresh_timing, 1)['end'] is None,
+          'Registrar rejection before verification does not timestamp a signatory')
+    resubmit(fresh_timing, 'TIME-NEW')
+    review(fresh_timing, 'verify')
+    first = timing(fresh_timing, 1)
+    check(first['start'] is not None and first['end'] is None and timing(fresh_timing, 2)['start'] is None,
+          'Verification activates exactly the first signatory')
+    check(sql(f"""select a.became_actionable_at=r.registrar_verified_at and a.became_actionable_at=l.occurred_at
+      from public.clearance_approvals a join public.clearance_requests r on r.id=a.request_id
+      join public.audit_log l on l.request_id=r.id and l.action='verified'
+      where r.id='{fresh_timing}' and a.step_order=1;""") == 't',
+          'Verification, first activation, and audit share one server timestamp')
+    sign(fresh_timing, 1, 'approve')
+    first_approved, second = timing(fresh_timing, 1), timing(fresh_timing, 2)
+    check(first_approved['start'] == first['start'] and first_approved['end'] == second['start'] and second['end'] is None,
+          'Approval records acted_at and activates the next step at the exact same instant')
+    sign(fresh_timing, 2, 'reject', actor='alumni_coordinator', remarks='Correct your details')
+    rejected_timing = timing(fresh_timing, 2)
+    check(rejected_timing['start'] == second['start'] and rejected_timing['end'] is not None and timing(fresh_timing, 3)['start'] is None,
+          'Rejection records acted_at without activating the next step')
+    resubmit(fresh_timing, 'TIME-NEW')
+    check(timing(fresh_timing, 2)['start'] == second['start'] and timing(fresh_timing, 2)['end'] is None and timing(fresh_timing, 1) == first_approved,
+          'Resubmission preserves first activation and earlier decisions, clearing only the reopened decision')
+    sign(fresh_timing, 2, 'approve', actor='alumni_coordinator')
+    sign(fresh_timing, 3, 'approve', actor='department_head')
+    before_final = [timing(fresh_timing, step) for step in (1, 2, 3)]
+    act(fresh_timing, 'reject', 'registrar', 'Final correction')
+    resubmit(fresh_timing, 'TIME-NEW')
+    complete(fresh_timing)
+    check([timing(fresh_timing, step) for step in (1, 2, 3)] == before_final,
+          'Final rejection, resubmission, and completion preserve all signatory timestamps')
+    sql(f"update public.clearance_approvals set became_actionable_at=now() where request_id='{fresh_timing}';", role='anon', error='permission denied')
+    sql(f"update public.clearance_approvals set acted_at=now() where request_id='{fresh_timing}';", role='authenticated', actor=uid('admin'), error='permission denied')
+    check(security_snapshot() == security_before, 'Workflow testing and rerun leave access controls unchanged')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

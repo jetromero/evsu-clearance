@@ -131,6 +131,15 @@ with `flutter emulators --launch EMULATOR_NAME`.
 
 ## Check this phase
 
+Signatory timestamp setup and test steps are in
+[the timestamp guide](docs/approval_timestamps.md). Migration 009 adds and
+backfills `became_actionable_at`, preserves `acted_at`, and updates the shared
+workflow without changing RLS.
+
+Executive analytics setup and phone test steps are in
+[the analytics guide](docs/executive_analytics.md). Apply migration 008, then open
+**Executive analytics** from the Admin or Registrar home screen.
+
 Registrar final confirmation setup and phone test steps are in
 [the final confirmation guide](docs/registrar_final_confirmation.md). Apply
 migration 007 before testing final completion against Supabase.

@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import 'admin/presentation/admin_home_screen.dart';
 import 'admin/presentation/create_staff_screen.dart';
+import 'analytics/data/analytics_repository.dart';
+import 'analytics/presentation/analytics_screen.dart';
 import 'auth/application/auth_controller.dart';
 import 'auth/data/recovery_link_source.dart';
 import 'auth/domain/recovery_links.dart';
@@ -48,6 +50,10 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/analytics',
+        builder: (context, state) => const AnalyticsScreen(),
+      ),
       GoRoute(
         path: '/registrar/final',
         builder: (context, state) => const FinalConfirmationScreen(),
@@ -135,6 +141,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         ref.invalidate(registrarFinalQueueProvider);
         ref.invalidate(pendingRequestsProvider);
         ref.invalidate(staffRequestProvider);
+        ref.invalidate(analyticsTermsProvider);
+        ref.invalidate(analyticsDataProvider);
       }
       _router.refresh();
     });
