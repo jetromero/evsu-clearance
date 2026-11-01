@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "948038317105",
+    "project_id": "evsu-clearance-25315",
+    "storage_bucket": "evsu-clearance-25315.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948038317105:android:84eb2717fd7bb84bf25110",
+        "android_client_info": {
+          "package_name": "ph.edu.evsu.evsu_clearance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCiaUFkYNE9oOxOAysWITTtDtHGAxDuFLM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

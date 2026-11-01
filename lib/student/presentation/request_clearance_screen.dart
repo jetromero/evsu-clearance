@@ -337,7 +337,7 @@ class _RequestClearanceScreenState
                 Column(
                   children: [
                     const Text(
-                      'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. Contact the Registrar about corrections or privacy concerns.',
+                      'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.',
                     ),
                     FormField<bool>(
                       initialValue: _consent,

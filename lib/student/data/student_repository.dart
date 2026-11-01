@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_provider.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../core/utils/app_error.dart';
 import '../domain/student_clearance.dart';
 
@@ -24,8 +25,7 @@ final studentOptionsProvider = FutureProvider.autoDispose<StudentOptions>(
   (ref) => ref.watch(studentRepositoryProvider).loadOptions(),
 );
 
-// Firebase device registration is configured in the notification phase. Once
-// available, its provider supplies the real token here; never invent a token.
+// Tests may override this; production requests obtain the current Firebase token.
 final studentPushTokenProvider = Provider<String?>((ref) => null);
 
 class SupabaseStudentRepository implements StudentRepository {
@@ -86,11 +86,17 @@ class SupabaseStudentRepository implements StudentRepository {
   @override
   Future<String> submit(StudentSubmission submission) async {
     try {
+      final token =
+          pushToken ?? await NotificationService.instance.requestToken();
       final result = await _client.rpc(
         'submit_clearance_request',
-        params: submission.toRpc(pushToken: pushToken),
+        params: submission.toRpc(pushToken: token),
       );
       if (result is Map && result['reference_code'] is String) {
+        await NotificationService.instance.rememberStudent(
+          submission.studentId,
+          dateOnly(submission.birthdate),
+        );
         return result['reference_code'] as String;
       }
       throw const AppException(
@@ -125,6 +131,12 @@ class SupabaseStudentRepository implements StudentRepository {
     if (result['temporarily_unavailable'] == true) {
       throw const AppException(
         'Too many status checks. Wait 15 minutes before trying again.',
+      );
+    }
+    if ((result['requests'] as List).isNotEmpty) {
+      await NotificationService.instance.rememberStudent(
+        studentId,
+        dateOnly(birthdate),
       );
     }
     return (result['requests'] as List)

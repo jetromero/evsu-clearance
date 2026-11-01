@@ -51,3 +51,8 @@ app.*.map.json
 # Supabase CLI local state (project link/auth cache must not be committed).
 supabase/.temp/
 supabase/.branches/
+
+# Server credentials must never be committed or bundled with Flutter assets.
+*service-account*.json
+*firebase-adminsdk*.json
+supabase/secrets.env

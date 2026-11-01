@@ -66,7 +66,7 @@ class StudentSubmission {
     'p_student_type_code': kind.type,
     'p_undergraduate_category': kind.category,
     'p_privacy_consent': consent,
-    'p_privacy_notice_version': 'student-v1',
+    'p_privacy_notice_version': 'student-v2',
     'p_device_push_token': pushToken,
     'p_reason_id': kind.needsSurvey ? reasonId : null,
     'p_other_reason': kind.needsSurvey ? otherReason : null,

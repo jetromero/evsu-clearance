@@ -131,6 +131,10 @@ with `flutter emulators --launch EMULATOR_NAME`.
 
 ## Check this phase
 
+Push and email notification setup, including Firebase, Resend, Supabase secrets,
+the daily schedule, and phone tests, is in [the notification guide](docs/notifications_setup.md).
+Apply migration 010 and deploy its two workers before enabling the cron jobs.
+
 Signatory timestamp setup and test steps are in
 [the timestamp guide](docs/approval_timestamps.md). Migration 009 adds and
 backfills `became_actionable_at`, preserves `acted_at`, and updates the shared

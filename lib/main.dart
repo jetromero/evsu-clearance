@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/config/supabase_config.dart';
+import 'core/notifications/notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/session_loading_screen.dart';
 
@@ -19,7 +20,13 @@ class _AppStartup extends StatefulWidget {
 }
 
 class _AppStartupState extends State<_AppStartup> {
-  late final _initialization = SupabaseConfig.initialize();
+  late final _initialization = _initialize();
+
+  Future<String?> _initialize() async {
+    final message = await SupabaseConfig.initialize();
+    await NotificationService.instance.initialize(SupabaseConfig.client);
+    return message;
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<String?>(

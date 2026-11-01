@@ -17,6 +17,7 @@ import 'auth/presentation/forgot_password_screen.dart';
 import 'auth/presentation/login_screen.dart';
 import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
+import 'core/notifications/notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/session_loading_screen.dart';
 import 'admin/data/admin_repository.dart';
@@ -43,6 +44,9 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     with WidgetsBindingObserver {
   late final ProviderSubscription<AccessState> _authSubscription;
   StreamSubscription<Uri>? _linkSubscription;
+  StreamSubscription<String>? _notificationSubscription,
+      _notificationOpenSubscription;
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   Uri? _lastLink;
   late final GoRouter _router = GoRouter(
     initialLocation: '/',
@@ -128,6 +132,20 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final notifications = NotificationService.instance;
+    _notificationSubscription = notifications.messages.listen((title) {
+      _messenger.currentState?.showSnackBar(SnackBar(content: Text(title)));
+    });
+    _notificationOpenSubscription = notifications.opens.listen(
+      _openNotification,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final kind = notifications.initialKind;
+      notifications.initialKind = null;
+      if (kind != null) _openNotification(kind);
+      unawaited(notifications.refreshRegistration());
+    });
     _authSubscription = ref.listenManual(authControllerProvider, (
       previous,
       next,
@@ -168,10 +186,17 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     ref.read(authControllerProvider.notifier).handleRecoveryLink(uri);
   }
 
+  void _openNotification(String kind) {
+    if (!mounted) return;
+    // Push data never authenticates a user or bypasses the normal route guards.
+    _router.go(kind == 'request_status' ? '/student/status' : '/auth/login');
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(authControllerProvider.notifier).refresh();
+      unawaited(NotificationService.instance.refreshRegistration());
     }
   }
 
@@ -180,6 +205,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     WidgetsBinding.instance.removeObserver(this);
     _authSubscription.close();
     _linkSubscription?.cancel();
+    _notificationSubscription?.cancel();
+    _notificationOpenSubscription?.cancel();
     _router.dispose();
     super.dispose();
   }
@@ -187,6 +214,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   @override
   Widget build(BuildContext context) => MaterialApp.router(
     title: 'EVSU Ormoc Student Clearance',
+    scaffoldMessengerKey: _messenger,
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
     themeMode: ThemeMode.light,

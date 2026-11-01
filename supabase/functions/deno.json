@@ -2,7 +2,7 @@
   "compilerOptions": { "strict": true },
   "fmt": { "lineWidth": 100 },
   "tasks": {
-    "check": "deno check admin-create-staff/index.ts admin-set-staff-active/index.ts complete-password-change/index.ts admin-reset-staff-password/index.ts complete-password-recovery/index.ts",
-    "test": "deno test tests/"
+    "check": "deno check admin-create-staff/index.ts admin-set-staff-active/index.ts complete-password-change/index.ts admin-reset-staff-password/index.ts complete-password-recovery/index.ts login-alert/index.ts send-notifications/index.ts",
+    "test": "deno test --allow-env tests/"
   }
 }

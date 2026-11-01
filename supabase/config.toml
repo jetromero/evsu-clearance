@@ -20,3 +20,10 @@ verify_jwt = false
 
 [functions.complete-password-recovery]
 verify_jwt = false
+
+# Server-only workers authenticate a dedicated secret stored in Supabase Vault.
+[functions.login-alert]
+verify_jwt = false
+
+[functions.send-notifications]
+verify_jwt = false

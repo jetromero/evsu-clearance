@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_provider.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../core/utils/app_error.dart';
 import '../domain/staff_profile.dart';
 import '../domain/recovery_links.dart';
@@ -95,10 +96,12 @@ class SupabaseAuthRepository implements AuthRepository {
       email: email.trim(),
       password: password,
     );
+    await NotificationService.instance.registerStaff(newLogin: true);
   }
 
   @override
   Future<void> signOut() async {
+    await NotificationService.instance.unregisterStaff();
     await client?.auth.signOut(scope: SignOutScope.local);
   }
 

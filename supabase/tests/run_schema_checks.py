@@ -802,6 +802,121 @@ try:
     sql(f"update public.clearance_approvals set became_actionable_at=now() where request_id='{fresh_timing}';", role='anon', error='permission denied')
     sql(f"update public.clearance_approvals set acted_at=now() where request_id='{fresh_timing}';", role='authenticated', actor=uid('admin'), error='permission denied')
     check(security_snapshot() == security_before, 'Workflow testing and rerun leave access controls unchanged')
+    # Notification tests use an Auth session stub; no HTTP or real recipients.
+    sql('''create table auth.sessions (
+      id uuid primary key, user_id uuid not null references auth.users(id),
+      created_at timestamptz not null default now(), updated_at timestamptz default now());''')
+    sql((root / 'supabase/migrations/202611010010_notifications.sql').read_text(encoding='utf-8'))
+    check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
+          'Notification tables have RLS enabled')
+    for role in ('anon', 'authenticated'):
+        sql('select * from public.notification_log;', role=role, actor=uid('admin'), error='permission denied')
+        sql('select * from public.staff_push_tokens;', role=role, actor=uid('admin'), error='permission denied')
+        sql('select public.claim_notifications(true);', role=role, error='permission denied')
+        sql('select public.has_pending_clearance(null);', role=role, error='permission denied')
+        sql('select public.finish_notification(null,null,\'sent\');', role=role, error='permission denied')
+
+    session_id = uid('notification-session')
+    sql(f"insert into auth.sessions(id,user_id) values ('{session_id}','{uid('accountant')}');")
+    check(sql(f"select count(*) from public.notification_log where deduplication_key='login:{session_id}:email';") == '1',
+          'Real Auth session queues a login email before any device registration')
+    sql(f"update auth.sessions set updated_at=now() where id='{session_id}';")
+    check(sql("select count(*) from public.notification_log where notification_type='login_alert';") == '1',
+          'Session refresh does not create another login alert')
+
+    def register_device(token, actor='accountant', session=session_id, old=None):
+        sql(f"set request.jwt.claims = '{json.dumps({'session_id': session})}'; "
+            f"select public.register_staff_push_token({quote(token)},{quote(old)});",
+            role='authenticated', actor=uid(actor))
+
+    register_device('staff-token')
+    register_device('staff-token')
+    check(sql("select count(*) from public.notification_log where notification_type='login_alert' and channel='push';") == '1',
+          'First-device login push is backfilled exactly once')
+    sql("select public.register_staff_push_token('forged');", role='authenticated', actor=uid('accountant'), error='active staff session')
+    disabled_session = uid('disabled-session')
+    sql(f"insert into auth.sessions(id,user_id) values ('{disabled_session}','{uid('disabled')}');")
+    check(sql(f"select count(*) from public.notification_log where profile_id='{uid('disabled')}';") == '0',
+          'Inactive accounts never queue login messages')
+    register_device('rotated-token', old='staff-token')
+    check(sql("select count(*) from public.staff_push_tokens where token='staff-token';") == '0',
+          'Token refresh removes the old device registration')
+
+    notification_request = rpc('submit_clearance_request', submit('NOTIFY-NEW'))['request_id']
+    check(sql(f"select count(*) from public.notification_log where request_id='{notification_request}';") == '0',
+          'Submission itself does not send unsolicited extra status notifications')
+    review(notification_request, 'verify')
+    sign(notification_request, 1, 'approve')
+    sign(notification_request, 2, 'reject', actor='alumni_coordinator', remarks='Private rejection details')
+    check(sql(f"select count(*) from public.notification_log where request_id='{notification_request}';") == '6',
+          'Verification, intermediate approval, and rejection each queue email plus push')
+    check(sql(f"select count(*) from public.notification_log where request_id='{notification_request}' and body like '%Private rejection%';") == '0',
+          'Lock-screen payloads exclude private rejection remarks')
+    resubmit(notification_request, 'NOTIFY-NEW', p_device_push_token='replacement-student-token')
+    sign(notification_request, 2, 'approve', actor='alumni_coordinator')
+    sign(notification_request, 3, 'approve', actor='department_head')
+    complete(notification_request)
+    check(sql(f"select count(*) from public.notification_log where request_id='{notification_request}' and title='Clearance completed';") == '2',
+          'Final confirmation queues distinct completion email and push')
+    check(sql(f"select count(*) from public.notification_log where request_id='{notification_request}';") == '14',
+          'Resubmission resumes notifications without losing later approvals')
+    sql("select public.update_student_push_token('NOTIFY-NEW','1999-01-01','wrong-token');", role='anon')
+    check(sql(f"select device_push_token from public.clearance_requests where id='{notification_request}';") == 'replacement-student-token',
+          'Wrong student birthdate cannot replace a device token')
+    sql("select public.update_student_push_token('NOTIFY-NEW','2000-01-02','current-student-token');", role='anon')
+    check(sql(f"select device_push_token from public.clearance_requests where id='{notification_request}';") == 'current-student-token',
+          'Credential-checked student token refresh supports completed requests')
+
+    reminder_request = rpc('submit_clearance_request', submit('NOTIFY-DAILY'))['request_id']
+    review(reminder_request, 'verify')
+    sql('select clearance_private.queue_daily_reminders();')
+    first_daily_count = sql("select count(*) from public.notification_log where notification_type='pending_reminder';")
+    sql('select clearance_private.queue_daily_reminders();')
+    check(sql("select count(*) from public.notification_log where notification_type='pending_reminder';") == first_daily_count,
+          'Daily job rerun does not duplicate the same recipient/day/channel')
+    check(sql(f"select count(*) from public.notification_log where notification_type='pending_reminder' and profile_id='{uid('accountant')}';") == '2',
+          'Current signatory receives daily reminder by email and registered push')
+    check(sql(f"select public.has_pending_clearance('{uid('accountant')}');", role='service_role') == 't',
+          'Worker can recheck actionable requests before delivery')
+    check(sql(f"select public.has_pending_clearance('{uid('wrong-head')}');", role='service_role') == 'f',
+          'Worker recheck excludes a different department')
+    check(sql(f"select count(*) from public.notification_log where notification_type='pending_reminder' and profile_id in ('{uid('disabled')}','{uid('password-required')}','{uid('wrong-head')}','{uid('registrar')}');") == '0',
+          'Daily reminders exclude disabled, password-setup, wrong-department and Registrar accounts')
+    check(sql("""select count(*) from public.notification_log n where notification_type='pending_reminder'
+      and not exists (select 1 from public.profiles p join public.clearance_approvals a on a.position_id=p.position_id
+        join public.clearance_requests r on r.id=a.request_id where p.id=n.profile_id
+        and r.status='in_progress' and r.current_step_order=a.step_order and a.status='pending'
+        and (not a.is_department_scoped or p.department_id=r.department_id));""") == '0',
+          'Every reminded account actually has a current actionable step')
+
+    claimed = json.loads(sql('select coalesce(json_agg(n),\'[]\') from public.claim_notifications(true) n;', role='service_role'))
+    check(len(claimed) > 0 and all(row['notification_type'] == 'login_alert' for row in claimed),
+          'Login worker claims only login events')
+    check(sql('select count(*) from public.claim_notifications(true);', role='service_role') == '0',
+          'Overlapping worker cannot claim leased messages')
+    delivery = claimed[0]
+    sql(f"select public.finish_notification('{delivery['id']}','{uid('wrong-lease')}','sent');", role='service_role')
+    check(sql(f"select status from public.notification_log where id='{delivery['id']}';") == 'queued',
+          'Stale worker cannot finish another worker lease')
+    sql(f"select public.finish_notification('{delivery['id']}','{delivery['lease_id']}','retry','email_http_429');", role='service_role')
+    check(sql(f"select status='queued' and available_at>now() and lease_id is null from public.notification_log where id='{delivery['id']}';") == 't',
+          'Transient delivery error schedules a delayed retry')
+    sql(f"update public.notification_log set available_at=now()-interval '1 minute' where id='{delivery['id']}';")
+    retry = json.loads(sql('select json_agg(n) from public.claim_notifications(true) n;', role='service_role'))[0]
+    sql(f"select public.finish_notification('{retry['id']}','{retry['lease_id']}','sent');", role='service_role')
+    check(sql(f"select status='sent' and sent_at is not null from public.notification_log where id='{retry['id']}';") == 't',
+          'Successful retry records delivery without requeuing it')
+    sql("update public.notification_log set attempt_count=6,lease_until=now()-interval '1 minute' where status='queued' and notification_type='login_alert';")
+    sql('select public.claim_notifications(true);', role='service_role')
+    check(sql("select count(*) from public.notification_log where status='queued' and notification_type='login_alert';") == '0',
+          'Crashed final attempt becomes failed instead of remaining stuck forever')
+    sql(f"delete from auth.sessions where id='{session_id}';")
+    check(sql(f"select count(*) from public.staff_push_tokens where profile_id='{uid('accountant')}';") == '0',
+          'Auth session deletion removes device registration on sign-out')
+    sql("update public.notification_log set created_at=now()-interval '2 days' where notification_type='pending_reminder';")
+    sql('select public.claim_notifications(false);', role='service_role')
+    check(sql("select count(*) from public.notification_log where notification_type='pending_reminder' and status<>'failed';") == '0',
+          'Delayed daily reminders expire rather than sending again on a later day')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')
