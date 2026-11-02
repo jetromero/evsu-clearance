@@ -42,6 +42,11 @@ abstract class AdminRepository {
     String? positionId,
     String? departmentId,
   });
+  Future<void> reassignPosition(
+    String positionId,
+    String staffId,
+    String? departmentId,
+  );
   Future<void> setActive(String id, bool active);
   Future<void> sendPasswordReset(String id);
 }
@@ -160,6 +165,30 @@ class SupabaseAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<void> reassignPosition(
+    String positionId,
+    String staffId,
+    String? departmentId,
+  ) async {
+    try {
+      await _client.rpc(
+        'reassign_position',
+        params: {
+          'p_position_id': positionId,
+          'p_staff_id': staffId,
+          'p_department_id': departmentId,
+        },
+      );
+    } on PostgrestException catch (error) {
+      throw AppException(
+        error.code == 'P0001'
+            ? error.message
+            : 'Position change could not be confirmed. Refresh the staff list before retrying.',
+      );
+    }
+  }
+
+  @override
   Future<void> setActive(String id, bool active) async {
     final response = await _client.functions.invoke(
       'admin-set-staff-active',
@@ -172,3 +201,18 @@ class SupabaseAdminRepository implements AdminRepository {
     }
   }
 }
+
+final reassignmentStaffProvider =
+    FutureProvider.autoDispose<List<StaffProfile>>((ref) async {
+      if (ref.watch(authControllerProvider.select(_adminId)) == null) {
+        throw const AppException('Admin access is required.');
+      }
+      final repository = ref.watch(adminRepositoryProvider);
+      final staff = <StaffProfile>[];
+      // Fetch every page so staff beyond the first 25 can also be selected.
+      for (var page = 0; ; page++) {
+        final batch = await repository.listStaff(page);
+        staff.addAll(batch.where((p) => p.role == StaffRole.staff));
+        if (batch.length < staffPageSize) return staff;
+      }
+    });

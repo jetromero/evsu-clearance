@@ -5,6 +5,11 @@ Staff Login, complete required first-login password setup, and reach their own
 home screens. Admin can create, list, deactivate, and reactivate staff accounts.
 Students can request clearance and check status without an account.
 
+Rejected requests can now be corrected from Check Status, and Admins can
+reassign signatory positions. Apply migration 011 and follow the
+[request recovery and position handover guide](docs/request_recovery_and_reassignment.md)
+for setup and phone test steps.
+
 Phase 2 adds a single database migration at
 `supabase/migrations/202610280001_clearance_schema.sql`. See
 [the database guide](docs/database_schema.md) for applying it in Supabase,

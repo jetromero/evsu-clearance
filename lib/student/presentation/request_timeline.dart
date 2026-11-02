@@ -3,12 +3,14 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/reference_code_row.dart';
 import '../../core/widgets/status_badge.dart';
 import '../domain/student_clearance.dart';
 
 class RequestTimeline extends StatelessWidget {
-  const RequestTimeline({super.key, required this.request});
+  const RequestTimeline({super.key, required this.request, this.onResubmit});
+  final VoidCallback? onResubmit;
   final StudentRequest request;
 
   @override
@@ -80,6 +82,18 @@ class RequestTimeline extends StatelessWidget {
                 : ClearanceStatus.notReached,
             date: request.completedAt,
           ),
+          if (request.status == 'rejected' && onResubmit != null) ...[
+            const Text(
+              'Correct your details and resubmit to the step that rejected your request. Earlier approvals are kept.',
+            ),
+            const SizedBox(height: 12),
+            PrimaryButton(
+              label: 'Correct and resubmit',
+              icon: Icons.edit_outlined,
+              onPressed: onResubmit,
+            ),
+            const SizedBox(height: 24),
+          ],
           if (completed) ...[
             const SizedBox(height: 16),
             Text('Completion date: ${displayDate(request.completedAt)}'),
@@ -231,7 +245,10 @@ class _RequestHistoryState extends State<_RequestHistory> {
       'submitted' => 'Request submitted',
       'verified' => 'Registrar verified',
       'approved' => '$role approved',
-      'rejected' => '$role rejected',
+      'rejected' =>
+        event['actor_role'] == 'registrar'
+            ? 'Registrar rejected'
+            : '$role rejected',
       'confirmed' => 'Registrar final confirmation',
       'resubmitted' => 'Request resubmitted',
       _ => 'Request updated',

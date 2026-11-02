@@ -136,3 +136,11 @@ class StudentRequest {
     _ => 'Status unavailable',
   };
 }
+
+// Passed in memory only: never put student credentials into a route URL.
+class StudentResubmission {
+  const StudentResubmission(this.request, this.studentId, this.birthdate);
+  final StudentRequest request;
+  final String studentId;
+  final DateTime birthdate;
+}

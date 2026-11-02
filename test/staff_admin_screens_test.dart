@@ -47,6 +47,57 @@ Future<void> press(WidgetTester tester, String text) async {
 
 void main() {
   testWidgets(
+    'Admin hands over a department position only after confirmation',
+    (tester) async {
+      final admin = FakeAdminRepository();
+      await openApp(
+        tester,
+        FakeAuthRepository(
+          profile: testProfile(role: StaffRole.admin),
+          signedIn: true,
+        ),
+        admin: admin,
+      );
+      final link = find.text('Reassign a position');
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      Future<void> choose(String label, String option) async {
+        final field = find.byWidgetPredicate(
+          (w) => w is AppSelectField && w.label == label,
+        );
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(option).last);
+        await tester.pumpAndSettle();
+      }
+
+      await choose('Position', 'Department Head');
+      expect(find.text('Department'), findsOneWidget);
+      await choose('Department', 'Test Department');
+      await choose(
+        'New signatory',
+        'Test Staff \u00b7 staff@example.invalid \u00b7 Accountant Designate',
+      );
+      await press(tester, 'Reassign position');
+      expect(find.text('Reassign position?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(admin.reassignments, 0);
+      await press(tester, 'Reassign position');
+      await tester.tap(find.widgetWithText(FilledButton, 'Reassign'));
+      await tester.pumpAndSettle();
+      expect(admin.lastReassignment, ['head', 'test-user', 'department']);
+      expect(admin.reassignments, 1);
+      expect(find.textContaining('Position reassigned.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Invalid credentials show an error and do not open protected screens',
     (tester) async {
       final auth = FakeAuthRepository(profile: testProfile())..failLogin = true;

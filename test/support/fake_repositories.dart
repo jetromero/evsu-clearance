@@ -106,6 +106,18 @@ class FakeAuthRepository implements AuthRepository {
 
 class FakeAdminRepository implements AdminRepository {
   List<StaffProfile> staff = [testProfile()];
+  int reassignments = 0;
+  List<String?>? lastReassignment;
+  @override
+  Future<void> reassignPosition(
+    String positionId,
+    String staffId,
+    String? departmentId,
+  ) async {
+    reassignments++;
+    lastReassignment = [positionId, staffId, departmentId];
+  }
+
   int creations = 0;
   int toggles = 0;
   bool failCreate = false;

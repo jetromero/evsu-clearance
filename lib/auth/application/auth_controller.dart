@@ -198,6 +198,7 @@ String? accessRedirect(AccessState state, String path) {
               path == '/auth/login' ||
               path == '/auth/forgot-password' ||
               path == '/student/request' ||
+              path == '/student/resubmit' ||
               path == '/student/status'
           ? null
           : state.returnHomeAfterLogout
@@ -227,7 +228,8 @@ String? accessRedirect(AccessState state, String path) {
           (profile.role == StaffRole.registrar &&
               (path == '/registrar/final' ||
                   RegExp(r'^/registrar/reject/[^/]+$').hasMatch(path))) ||
-          (profile.role == StaffRole.admin && path == '/admin/create');
+          (profile.role == StaffRole.admin &&
+              (path == '/admin/create' || path == '/admin/reassign'));
       return allowed ? null : home;
   }
 }

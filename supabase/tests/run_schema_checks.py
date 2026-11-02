@@ -917,6 +917,85 @@ try:
     sql('select public.claim_notifications(false);', role='service_role')
     check(sql("select count(*) from public.notification_log where notification_type='pending_reminder' and status<>'failed';") == '0',
           'Delayed daily reminders expire rather than sending again on a later day')
+    # Request recovery and position handover: exercise the final installed API.
+    recovery_migration = (root / 'supabase/migrations/202611020011_request_recovery_and_reassignment.sql').read_text(encoding='utf-8')
+    sql(recovery_migration)
+    sql(recovery_migration)
+    check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
+          'Recovery and reassignment retain RLS on every table')
+    sql("select public.reassign_position(null,null,null);", role='anon', error='permission denied')
+    for actor in ('registrar', 'accountant', 'disabled', 'password-required'):
+        rpc('reassign_position', dict(p_position_id=positions['accountant'], p_staff_id=uid('saso')),
+            role='authenticated', actor=uid(actor), error='active Admin')
+    sql(f"update public.profiles set position_id=null where id='{uid('accountant')}';",
+        role='authenticated', actor=uid('admin'), error='permission denied')
+
+    for method in ('recovery', 'invite'):
+        claim = "SET request.jwt.claims = " + quote(json.dumps({'amr': [{'method': method}]})) + ';'
+        sql(claim + f"select public.reassign_position('{positions['accountant']}','{uid('saso')}',null);",
+            role='authenticated', actor=uid('admin'), error='active Admin')
+
+    def handover(position, staff, department=None, error=None):
+        return sql(f"select public.reassign_position('{positions[position]}','{uid(staff)}',{quote(uid(department) if department else None)});",
+                   role='authenticated', actor=uid('admin'), error=error)
+
+    handover('department_head', 'saso', error='active department')
+    handover('accountant', 'saso', 'dept-a', error='whole campus')
+    for target in ('admin', 'registrar', 'disabled', 'password-required'):
+        handover('accountant', target, error='active signatory')
+    recovery = rpc('submit_clearance_request', submit('RECOVERY-FINAL'))['request_id']
+    review(recovery, 'reject', remarks='Correct name')
+    check(not resubmit(recovery, 'RECOVERY-FINAL', p_birthdate='1999-01-01')['accepted'],
+          'Wrong birthdate cannot resubmit an existing request')
+    rpc('submit_clearance_request', submit('RECOVERY-FINAL'), error='Submission could not be accepted')
+    check(resubmit(recovery, 'RECOVERY-FINAL')['status'] == 'submitted', 'Verification resubmission returns to Registrar')
+    check(not resubmit(recovery, 'RECOVERY-FINAL')['accepted'], 'Repeated resubmission cannot reopen a pending request')
+    review(recovery, 'verify')
+    audit_count = sql(f"select count(*) from public.audit_log where request_id='{recovery}';")
+    handover('accountant', 'saso')
+    check(visible(recovery, 'saso') and not visible(recovery, 'accountant') and not visible(recovery, 'second-accountant'),
+          'Handover removes every previous campus holder and immediately routes pending work to replacement')
+    act(recovery, 'approve', 'accountant', error='Request unavailable')
+    check(sql(f"select count(*) from public.audit_log where request_id='{recovery}';") == audit_count,
+          'Handover and denied actions do not invent clearance decisions')
+    sign(recovery, 1, 'approve', actor='saso', remarks='Office checked')
+    sign(recovery, 2, 'reject', actor='alumni_coordinator', remarks='Return book')
+    earlier = sql(f"select to_jsonb(a) from public.clearance_approvals a where request_id='{recovery}' and step_order=1;")
+    check(resubmit(recovery, 'RECOVERY-FINAL')['status'] == 'in_progress', 'Signatory resubmission reopens rejecting step')
+    check(sql(f"select to_jsonb(a) from public.clearance_approvals a where request_id='{recovery}' and step_order=1;") == earlier,
+          'Resubmission preserves earlier actor, remarks, and timestamps exactly')
+    sign(recovery, 2, 'approve', actor='alumni_coordinator')
+    handover('department_head', 'librarian', 'dept-a')
+    check(sql(f"select position_id from public.profiles where id='{uid('wrong-head')}';") == positions['department_head'],
+          'Department handover preserves the other department head')
+    check(visible(recovery, 'librarian') and not visible(recovery, 'department_head') and not visible(recovery, 'wrong-head'),
+          'Department handover gives access only to the selected department replacement')
+    sign(recovery, 3, 'approve', actor='librarian')
+    act(recovery, 'reject', 'registrar', 'Final correction')
+    check(resubmit(recovery, 'RECOVERY-FINAL')['status'] == 'awaiting_final_confirmation', 'Final resubmission preserves all signatory approvals')
+
+    # Force an audit failure: the decision must roll back in the same transaction.
+    sql("""create function clearance_private.test_fail_audit() returns trigger language plpgsql as $$
+      begin raise exception 'Test audit unavailable'; end; $$;
+      create trigger test_fail_audit before insert on public.audit_log
+      for each row execute function clearance_private.test_fail_audit();""")
+    complete(recovery, error='Test audit unavailable')
+    check(sql(f"select status from public.clearance_requests where id='{recovery}';") == 'awaiting_final_confirmation',
+          'Audit failure rolls back clearance confirmation')
+    sql('drop trigger test_fail_audit on public.audit_log; drop function clearance_private.test_fail_audit();')
+    complete(recovery)
+    events = json.loads(sql(f"select json_agg(l order by occurred_at) from public.audit_log l where request_id='{recovery}' and actor_id is not null;"))
+    check([e['action'] for e in events] == ['rejected','verified','approved','rejected','approved','approved','rejected','confirmed'],
+          'Every successful verify/approve/reject/confirm writes exactly one audit row')
+    check(all(e['actor_id'] and e['actor_role'] in ('staff','registrar') and e['occurred_at'] for e in events)
+          and events[0]['remarks'] == 'Correct name' and events[2]['remarks'] == 'Office checked',
+          'Audit rows retain who, what, when, and supplied remarks')
+    saved = history('RECOVERY-FINAL')['requests'][0]
+    check(saved['program_id'] == uid('program-a') and all('actor_role' in e for e in saved['history']),
+          'Student history includes fixed origin program and role labels, without staff names')
+    check(not resubmit(recovery, 'RECOVERY-FINAL')['accepted'], 'Completed requests cannot be resubmitted')
+    check(sql(f"select acted_by from public.clearance_approvals where request_id='{recovery}' and step_order=1;") == uid('saso'),
+          'Historical approval retains its original actor after position handovers')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

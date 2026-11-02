@@ -27,6 +27,7 @@ class AppTextField extends StatelessWidget {
     this.validator,
     this.onChanged,
     this.keyboardType,
+    this.textInputAction,
     this.autocorrect = true,
     this.enableSuggestions = true,
     this.obscureText = false,
@@ -43,6 +44,7 @@ class AppTextField extends StatelessWidget {
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
   final int? maxLength;
   final int maxLines;
   final TextCapitalization textCapitalization;
@@ -61,6 +63,7 @@ class AppTextField extends StatelessWidget {
         validator: validator,
         onChanged: onChanged,
         keyboardType: keyboardType,
+        textInputAction: textInputAction,
         autocorrect: autocorrect,
         enableSuggestions: enableSuggestions,
         obscureText: obscureText,

@@ -29,6 +29,8 @@ import 'staff/presentation/staff_home_screen.dart';
 import 'staff/presentation/staff_request_screen.dart';
 import 'staff/data/staff_repository.dart';
 import 'student/presentation/check_status_screen.dart';
+import 'student/domain/student_clearance.dart';
+import 'admin/presentation/reassign_position_screen.dart';
 import 'student/presentation/request_clearance_screen.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
@@ -71,6 +73,18 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         path: '/registrar/reject/:id',
         builder: (context, state) =>
             RejectRequestScreen(requestId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/student/resubmit',
+        builder: (context, state) => state.extra is StudentResubmission
+            ? RequestClearanceScreen(
+                resubmission: state.extra as StudentResubmission,
+              )
+            : const CheckStatusScreen(),
+      ),
+      GoRoute(
+        path: '/admin/reassign',
+        builder: (context, state) => const ReassignPositionScreen(),
       ),
       GoRoute(
         path: '/student/request',
@@ -154,6 +168,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
           previous?.status != AccessStatus.signedOut) {
         ref.invalidate(staffPageProvider);
         ref.invalidate(accountOptionsProvider);
+        ref.invalidate(reassignmentStaffProvider);
         ref.invalidate(registrarQueueProvider);
         ref.invalidate(registrarRequestProvider);
         ref.invalidate(registrarFinalQueueProvider);

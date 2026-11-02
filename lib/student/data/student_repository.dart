@@ -9,6 +9,7 @@ import '../domain/student_clearance.dart';
 abstract class StudentRepository {
   Future<StudentOptions> loadOptions();
   Future<String> submit(StudentSubmission submission);
+  Future<String> resubmit(String requestId, StudentSubmission submission);
   Future<List<StudentRequest>> checkStatus(
     String studentId,
     DateTime birthdate,
@@ -109,6 +110,45 @@ class SupabaseStudentRepository implements StudentRepository {
       }
       throw const AppException(
         'Submission could not be confirmed. Check your details or use Check Status before trying again.',
+      );
+    }
+  }
+
+  @override
+  Future<String> resubmit(
+    String requestId,
+    StudentSubmission submission,
+  ) async {
+    try {
+      final token =
+          pushToken ?? await NotificationService.instance.requestToken();
+      final params = submission.toRpc(pushToken: token)
+        ..remove('p_program_id')
+        ..remove('p_academic_term_id')
+        ..remove('p_student_type_code')
+        ..remove('p_undergraduate_category')
+        ..['p_request_id'] = requestId;
+      final result = await _client.rpc(
+        'resubmit_clearance_request',
+        params: params,
+      );
+      if (result is Map &&
+          result['accepted'] == true &&
+          result['reference_code'] is String) {
+        await NotificationService.instance.rememberStudent(
+          submission.studentId,
+          dateOnly(submission.birthdate),
+        );
+        return result['reference_code'] as String;
+      }
+      throw const AppException(
+        'This request cannot be resubmitted right now. Return to Check Status and refresh before trying again.',
+      );
+    } on PostgrestException catch (error) {
+      throw AppException(
+        error.code == 'P0001'
+            ? error.message
+            : 'Resubmission could not be confirmed. Check Status before trying again.',
       );
     }
   }

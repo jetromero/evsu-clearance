@@ -40,6 +40,7 @@ StudentRequest requestFixture({
   'status': status,
   'student_type': 'undergraduate',
   'undergraduate_category': 'shiftee',
+  'program_id': 'program-a',
   'program': 'Information Technology',
   'academic_term': 'AY 2026-2027, First semester',
   'submitted_at': '2026-10-20T08:00:00Z',
@@ -92,6 +93,19 @@ StudentRequest requestFixture({
 
 class FakeStudentRepository implements StudentRepository {
   StudentOptions configuredOptions = options;
+  final resubmissions = <StudentSubmission>[];
+  String? resubmittedId;
+  @override
+  Future<String> resubmit(
+    String requestId,
+    StudentSubmission submission,
+  ) async {
+    if (failSubmit) throw const AppException('Resubmission unavailable.');
+    resubmittedId = requestId;
+    resubmissions.add(submission);
+    return 'EVSU-7K3M9Q2X';
+  }
+
   final submissions = <StudentSubmission>[];
   final lookups = <String>[];
   List<StudentRequest> requests = [requestFixture()];
@@ -194,6 +208,85 @@ Future<void> fillIdentity(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Rejected request resubmits with fixed identity and same reference, then refreshes status',
+    (tester) async {
+      final repository = FakeStudentRepository()
+        ..requests = [
+          requestFixture(status: 'rejected', rejectionStage: 'signatory'),
+        ];
+      // Resubmission works even when the original term no longer accepts new requests.
+      repository.configuredOptions = StudentOptions(
+        programs: options.programs,
+        terms: [],
+        reasons: options.reasons,
+        activeTypes: options.activeTypes,
+      );
+      await open(tester, repository);
+      await tap(tester, find.text('Check Status'));
+      await tester.enterText(field('Student ID'), '2026-001');
+      await birthdate(tester);
+      await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+      await tap(tester, find.text('Correct and resubmit'));
+      expect(find.text('Return your library book.'), findsOneWidget);
+      expect(field('Student ID'), findsNothing);
+      expect(find.byType(BirthdateField), findsNothing);
+      expect(find.text('Program'), findsNothing);
+      await tester.enterText(field('Full name'), 'Corrected Student');
+      await tester.enterText(field('Email'), 'corrected@example.invalid');
+      await select(tester, 'Reason', 'Financial Difficulties');
+      await select(tester, 'Destination course', 'BSED - Education');
+      await tap(tester, find.text('Resubmit request'));
+      expect(repository.resubmissions, isEmpty);
+      await tap(tester, find.byType(CheckboxListTile));
+      repository.failSubmit = true;
+      await tap(tester, find.text('Resubmit request'));
+      expect(find.text('Resubmission unavailable.'), findsOneWidget);
+      expect(
+        tester.widget<TextFormField>(field('Full name')).controller!.text,
+        'Corrected Student',
+      );
+      repository.failSubmit = false;
+      await tap(tester, find.text('Resubmit request'));
+      expect(repository.resubmittedId, 'request');
+      expect(repository.resubmissions.single.studentId, '2026-001');
+      expect(repository.resubmissions.single.programId, 'program-a');
+      expect(repository.resubmissions.single.kind, StudentKind.shiftee);
+      expect(repository.submissions, isEmpty);
+      expect(find.text('Request resubmitted'), findsOneWidget);
+      expect(find.text('EVSU-7K3M9Q2X'), findsOneWidget);
+      repository.requests = [requestFixture()];
+      await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+      expect(repository.lookups.length, 2);
+      expect(find.text('Correct and resubmit'), findsNothing);
+      expect(find.text('Clearance in progress'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Resubmission asks before discarding corrections', (
+    tester,
+  ) async {
+    final repository = FakeStudentRepository()
+      ..requests = [
+        requestFixture(status: 'rejected', rejectionStage: 'verification'),
+      ];
+    await open(tester, repository);
+    await tap(tester, find.text('Check Status'));
+    await tester.enterText(field('Student ID'), '2026-001');
+    await birthdate(tester);
+    await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
+    await tap(tester, find.text('Correct and resubmit'));
+    await tester.enterText(field('Full name'), 'Correction');
+    await tap(tester, find.byTooltip('Back'));
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    expect(
+      tester.widget<TextFormField>(field('Full name')).controller!.text,
+      'Correction',
+    );
+    expect(repository.resubmissions, isEmpty);
+  });
+
+  testWidgets(
     'Submission errors retain the form and pending submits cannot be repeated',
     (tester) async {
       final repository = FakeStudentRepository()..failSubmit = true;
@@ -210,7 +303,11 @@ void main() {
       expect(find.text('Request submitted'), findsNothing);
       repository.failSubmit = false;
       repository.pendingSubmit = Completer<String>();
-      await tap(tester, find.text('Submit request'));
+      await tester.ensureVisible(find.text('Submit request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit request'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       expect(repository.submissions.length, 2);
       final button = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Submitting...'),

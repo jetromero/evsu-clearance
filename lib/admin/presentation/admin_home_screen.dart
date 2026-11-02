@@ -135,6 +135,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               onPressed: () => context.push('/analytics'),
             ),
             const SizedBox(height: 24),
+            SecondaryButton(
+              label: 'Reassign a position',
+              icon: Icons.swap_horiz,
+              onPressed: () => context.push('/admin/reassign'),
+            ),
+            const SizedBox(height: 24),
             const SectionHeader(
               title: 'Staff accounts',
               subtitle: 'Manage signatory and Registrar access.',
@@ -228,7 +234,8 @@ class _StaffCard extends StatelessWidget {
           Text(profile.email),
           const SizedBox(height: 8),
           Text(profile.role.label),
-          if (profile.positionName != null) Text(profile.positionName!),
+          if (profile.role == StaffRole.staff)
+            Text(profile.positionName ?? 'No position assigned'),
           if (profile.departmentName != null) Text(profile.departmentName!),
           const SizedBox(height: 12),
           Wrap(

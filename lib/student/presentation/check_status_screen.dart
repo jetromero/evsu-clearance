@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -175,7 +176,22 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                           'Status is shown as of your last check. Pull down or tap Check Status to refresh. Close this screen when finished on a shared phone.',
                         ),
                         for (final request in _requests!) ...[
-                          RequestTimeline(request: request),
+                          RequestTimeline(
+                            request: request,
+                            onResubmit: request.status == 'rejected'
+                                ? () async {
+                                    await context.push<bool>(
+                                      '/student/resubmit',
+                                      extra: StudentResubmission(
+                                        request,
+                                        _studentId.text,
+                                        _birthdate!,
+                                      ),
+                                    );
+                                    if (mounted) await _lookup();
+                                  }
+                                : null,
+                          ),
                           const SizedBox(height: 24),
                         ],
                       ],

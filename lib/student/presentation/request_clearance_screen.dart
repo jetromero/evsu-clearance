@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +12,7 @@ import '../../core/widgets/app_select_field.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
+import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
@@ -18,7 +20,8 @@ import '../domain/student_clearance.dart';
 import 'student_fields.dart';
 
 class RequestClearanceScreen extends ConsumerStatefulWidget {
-  const RequestClearanceScreen({super.key});
+  const RequestClearanceScreen({super.key, this.resubmission});
+  final StudentResubmission? resubmission;
   @override
   ConsumerState<RequestClearanceScreen> createState() =>
       _RequestClearanceScreenState();
@@ -38,6 +41,24 @@ class _RequestClearanceScreenState
   bool _busy = false;
   String? _error, _reference;
 
+  bool get _resubmitting => widget.resubmission != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = widget.resubmission;
+    if (saved != null) {
+      _studentId.text = saved.studentId;
+      _birthdate = saved.birthdate;
+      _program = saved.request.data['program_id'] as String?;
+      _kind = StudentKind.values.firstWhere(
+        (k) =>
+            k.type == saved.request.data['student_type'] &&
+            k.category == saved.request.data['undergraduate_category'],
+      );
+    }
+  }
+
   @override
   void dispose() {
     for (final controller in [_studentId, _name, _email, _other]) {
@@ -47,7 +68,13 @@ class _RequestClearanceScreenState
   }
 
   Future<void> _submit(StudentOptions options) async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      await Scrollable.ensureVisible(invalid.first.context);
+      return;
+    }
+    HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -57,23 +84,26 @@ class _RequestClearanceScreenState
       final other = options.reasons.any(
         (r) => r.id == _reason && r.requiresOther,
       );
-      final reference = await ref
-          .read(studentRepositoryProvider)
-          .submit(
-            StudentSubmission(
-              studentId: _studentId.text,
-              name: _name.text,
-              birthdate: _birthdate!,
-              email: _email.text,
-              programId: _program!,
-              termId: _term!,
-              kind: _kind!,
-              consent: _consent,
-              reasonId: _reason,
-              otherReason: other ? _other.text.trim() : null,
-              destinationId: _destination,
-            ),
-          );
+      final submission = StudentSubmission(
+        studentId: _studentId.text,
+        name: _name.text,
+        birthdate: _birthdate!,
+        email: _email.text,
+        programId: _program ?? '',
+        termId: _term ?? '',
+        kind: _kind!,
+        consent: _consent,
+        reasonId: _reason,
+        otherReason: other ? _other.text.trim() : null,
+        destinationId: _destination,
+      );
+      final repository = ref.read(studentRepositoryProvider);
+      final reference = _resubmitting
+          ? await repository.resubmit(
+              widget.resubmission!.request.id,
+              submission,
+            )
+          : await repository.submit(submission);
       if (mounted) setState(() => _reference = reference);
     } catch (error) {
       if (mounted) {
@@ -92,66 +122,78 @@ class _RequestClearanceScreenState
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AccountScaffold(
-      title: 'Request clearance',
+      title: _resubmitting ? 'Resubmit clearance' : 'Request clearance',
+      alwaysShowBack: true,
       busy: _busy,
       hasUnsavedChanges: () =>
           _reference == null &&
-          ([_studentId, _name, _email, _other].any((c) => c.text.isNotEmpty) ||
-              _birthdate != null ||
-              _kind != null ||
-              _program != null ||
-              _term != null ||
+          ([_name, _email, _other].any((c) => c.text.isNotEmpty) ||
+              (!_resubmitting &&
+                  (_studentId.text.isNotEmpty ||
+                      _birthdate != null ||
+                      _kind != null ||
+                      _program != null ||
+                      _term != null)) ||
               _reason != null ||
               _destination != null ||
               _consent),
       showSignOut: false,
       actions: [
-        TextButton(
-          onPressed: _busy ? null : () => context.push('/student/status'),
-          child: const Text('Check Status'),
-        ),
-      ],
-      child: SingleChildScrollView(
-        padding: AppTheme.screenPadding,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: _reference != null
-                ? _receipt()
-                : ref
-                      .watch(studentOptionsProvider)
-                      .when(
-                        loading: () => const LoadingSkeleton(
-                          label: 'Loading student options',
-                        ),
-                        error: (error, _) => AppCard(
-                          child: Column(
-                            children: [
-                              InlineMessage(
-                                error is AppException
-                                    ? error.message
-                                    : 'Could not load student options. Check your connection and try again.',
-                                isError: true,
-                              ),
-                              PrimaryButton(
-                                label: 'Try again',
-                                icon: Icons.refresh,
-                                onPressed: () =>
-                                    ref.invalidate(studentOptionsProvider),
-                              ),
-                            ],
-                          ),
-                        ),
-                        data: _requestForm,
-                      ),
+        if (!_resubmitting)
+          TextButton(
+            onPressed: _busy ? null : () => context.push('/student/status'),
+            child: const Text('Check Status'),
           ),
-        ),
+      ],
+      child: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: AppTheme.screenPadding,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: _reference != null
+                      ? _receipt()
+                      : ref
+                            .watch(studentOptionsProvider)
+                            .when(
+                              loading: () => const LoadingSkeleton(
+                                label: 'Loading student options',
+                              ),
+                              error: (error, _) => AppCard(
+                                child: Column(
+                                  children: [
+                                    InlineMessage(
+                                      error is AppException
+                                          ? error.message
+                                          : 'Could not load student options. Check your connection and try again.',
+                                      isError: true,
+                                    ),
+                                    PrimaryButton(
+                                      label: 'Try again',
+                                      icon: Icons.refresh,
+                                      onPressed: () => ref.invalidate(
+                                        studentOptionsProvider,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              data: _requestForm,
+                            ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );
 
   Widget _receipt() => AppCard(
-    title: 'Request submitted',
+    title: _resubmitting ? 'Request resubmitted' : 'Request submitted',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -164,14 +206,17 @@ class _RequestClearanceScreenState
         const Text('Your reference code'),
         const SizedBox(height: 8),
         ReferenceCodeRow(code: _reference!),
-        const Text(
-          'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using your Student ID and birthdate.',
+        Text(
+          _resubmitting
+              ? 'Your reference code is unchanged. Your request resumes at the step that rejected it. Earlier approvals are kept.'
+              : 'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using your Student ID and birthdate.',
         ),
         const SizedBox(height: 24),
         PrimaryButton(
           label: 'Check Status',
           icon: Icons.fact_check_outlined,
-          onPressed: () => context.go('/student/status'),
+          onPressed: () =>
+              _resubmitting ? context.pop(true) : context.go('/student/status'),
         ),
         TextButton(
           onPressed: () => context.go('/'),
@@ -185,36 +230,55 @@ class _RequestClearanceScreenState
     final kinds = StudentKind.values
         .where((k) => options.activeTypes.contains(k.type))
         .toList();
-    final available = options.programs.isNotEmpty && options.terms.isNotEmpty;
+    final available =
+        _resubmitting ||
+        (options.programs.isNotEmpty && options.terms.isNotEmpty);
     return Form(
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(title: 'Request student clearance'),
+          SectionHeader(
+            title: _resubmitting
+                ? 'Correct your request'
+                : 'Request student clearance',
+          ),
           const SizedBox(height: 8),
           const Text(
-            'No account is needed. Enter your details as they appear in your school records.',
+            'No account is needed. Enter your details as they appear in your school records. Only one active request is allowed per student per academic term. If a request was rejected, use Check Status to correct and resubmit it.',
           ),
           const SizedBox(height: 24),
-          AppSelectField<StudentKind>(
-            initialValue: _kind,
-            label: 'Student status',
-            options: kinds
-                .map((k) => AppSelectOption(value: k, label: k.label))
-                .toList(),
-            onChanged: _busy
-                ? null
-                : (kind) => setState(() {
-                    _kind = kind;
-                    _reason = null;
-                    _destination = null;
-                    _other.clear();
-                    _error = null;
-                  }),
-            validator: (kind) =>
-                kind == null ? 'Choose your student status.' : null,
-          ),
+          if (_resubmitting) ...[
+            ReferenceCodeRow(code: widget.resubmission!.request.reference),
+            Text(
+              '${widget.resubmission!.request.program}\n${widget.resubmission!.request.term}\n${_kind!.label}',
+            ),
+            InlineMessage(
+              widget.resubmission!.request.rejection ?? 'Review your details.',
+              isError: true,
+            ),
+            const Text(
+              'Re-enter your name, email, and any required survey answers. Earlier approvals are kept. Your identity, program, term, and student status stay the same; contact the Registrar if those need correction.',
+            ),
+          ] else
+            AppSelectField<StudentKind>(
+              initialValue: _kind,
+              label: 'Student status',
+              options: kinds
+                  .map((k) => AppSelectOption(value: k, label: k.label))
+                  .toList(),
+              onChanged: _busy
+                  ? null
+                  : (kind) => setState(() {
+                      _kind = kind;
+                      _reason = null;
+                      _destination = null;
+                      _other.clear();
+                      _error = null;
+                    }),
+              validator: (kind) =>
+                  kind == null ? 'Choose your student status.' : null,
+            ),
           if (_kind == StudentKind.exempt) ...[
             const InlineMessage(
               'Clearance not required. Regular non-graduating FHE-covered students do not need term clearance.',
@@ -226,15 +290,17 @@ class _RequestClearanceScreenState
                 isError: true,
               ),
             const SizedBox(height: 12),
-            AppTextField(
-              controller: _studentId,
-              enabled: !_busy,
-              maxLength: 40,
-              textCapitalization: TextCapitalization.characters,
-              autocorrect: false,
-              label: 'Student ID',
-              validator: validateStudentId,
-            ),
+            if (!_resubmitting)
+              AppTextField(
+                controller: _studentId,
+                enabled: !_busy,
+                maxLength: 40,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                label: 'Student ID',
+                textInputAction: TextInputAction.next,
+                validator: validateStudentId,
+              ),
             const SizedBox(height: 12),
             AppTextField(
               controller: _name,
@@ -242,16 +308,18 @@ class _RequestClearanceScreenState
               maxLength: 150,
               textCapitalization: TextCapitalization.words,
               label: 'Full name',
+              textInputAction: TextInputAction.next,
               validator: (value) => (value?.trim().isEmpty ?? true)
                   ? 'Enter your full name.'
                   : null,
             ),
             const SizedBox(height: 12),
-            BirthdateField(
-              value: _birthdate,
-              enabled: !_busy,
-              onChanged: (date) => setState(() => _birthdate = date),
-            ),
+            if (!_resubmitting)
+              BirthdateField(
+                value: _birthdate,
+                enabled: !_busy,
+                onChanged: (date) => setState(() => _birthdate = date),
+              ),
             const SizedBox(height: 12),
             AppTextField(
               controller: _email,
@@ -260,6 +328,7 @@ class _RequestClearanceScreenState
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
               label: 'Email',
+              textInputAction: TextInputAction.done,
               validator: (value) =>
                   RegExp(
                     r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
@@ -268,24 +337,26 @@ class _RequestClearanceScreenState
                   : 'Enter a valid email address.',
             ),
             const SizedBox(height: 12),
-            StudentSelectField(
-              label: 'Program',
-              value: _program,
-              options: options.programs,
-              enabled: !_busy,
-              onChanged: (value) => setState(() {
-                _program = value;
-                if (_destination == value) _destination = null;
-              }),
-            ),
+            if (!_resubmitting)
+              StudentSelectField(
+                label: 'Program',
+                value: _program,
+                options: options.programs,
+                enabled: !_busy,
+                onChanged: (value) => setState(() {
+                  _program = value;
+                  if (_destination == value) _destination = null;
+                }),
+              ),
             const SizedBox(height: 12),
-            StudentSelectField(
-              label: 'Academic term',
-              value: _term,
-              options: options.terms,
-              enabled: !_busy,
-              onChanged: (value) => setState(() => _term = value),
-            ),
+            if (!_resubmitting)
+              StudentSelectField(
+                label: 'Academic term',
+                value: _term,
+                options: options.terms,
+                enabled: !_busy,
+                onChanged: (value) => setState(() => _term = value),
+              ),
             if (_kind?.needsSurvey ?? false) ...[
               const SizedBox(height: 24),
               Column(
@@ -375,16 +446,22 @@ class _RequestClearanceScreenState
             if (_error != null) InlineMessage(_error!, isError: true),
             const SizedBox(height: 24),
             PrimaryButton(
-              label: _busy ? 'Submitting...' : 'Submit request',
+              label: _busy
+                  ? 'Submitting...'
+                  : _resubmitting
+                  ? 'Resubmit request'
+                  : 'Submit request',
+              isLoading: _busy,
               icon: Icons.send_outlined,
               onPressed: _busy || !available ? null : () => _submit(options),
             ),
           ],
           const SizedBox(height: 12),
-          TextButton(
-            onPressed: _busy ? null : () => context.push('/student/status'),
-            child: const Text('Already submitted? Check Status'),
-          ),
+          if (!_resubmitting)
+            TextButton(
+              onPressed: _busy ? null : () => context.push('/student/status'),
+              child: const Text('Already submitted? Check Status'),
+            ),
         ],
       ),
     );
