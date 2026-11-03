@@ -220,7 +220,7 @@ String? accessRedirect(AccessState state, String path) {
       final home = profile.role.homePath;
       final allowed =
           path == home ||
-          (path == '/analytics' &&
+          ((path == '/analytics' || path == '/requests') &&
               (profile.role == StaffRole.admin ||
                   profile.role == StaffRole.registrar)) ||
           (profile.role == StaffRole.staff &&

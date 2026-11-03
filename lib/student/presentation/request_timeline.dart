@@ -101,7 +101,8 @@ class RequestTimeline extends StatelessWidget {
             Center(
               child: QrImageView(
                 data: request.reference,
-                size: 200,
+                size: AppTheme.referenceQrSize,
+                padding: AppTheme.referenceQrPadding,
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 eyeStyle: QrEyeStyle(
                   color: Theme.of(context).colorScheme.onSurface,
@@ -109,7 +110,8 @@ class RequestTimeline extends StatelessWidget {
                 dataModuleStyle: QrDataModuleStyle(
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
-                semanticsLabel: 'Completed clearance reference code',
+                semanticsLabel:
+                    'Completed clearance reference code: ${request.reference}',
               ),
             ),
             const Text(

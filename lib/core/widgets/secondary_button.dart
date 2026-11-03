@@ -8,21 +8,30 @@ class SecondaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.isLoading = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
     child: OutlinedButton(
-      onPressed: onPressed,
+      onPressed: isLoading ? null : onPressed,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon != null) ...[
+          if (isLoading) ...[
+            const SizedBox(
+              width: AppTheme.buttonIconSize,
+              height: AppTheme.buttonIconSize,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+          ] else if (icon != null) ...[
             Icon(icon, size: AppTheme.buttonIconSize),
             const SizedBox(width: 8),
           ],

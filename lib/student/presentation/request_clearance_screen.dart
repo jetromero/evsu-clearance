@@ -412,7 +412,8 @@ class _RequestClearanceScreenState
                     ),
                     FormField<bool>(
                       initialValue: _consent,
-                      validator: (_) => _consent
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      validator: (value) => value == true
                           ? null
                           : 'Your consent is required to submit.',
                       builder: (field) => Column(
@@ -427,7 +428,7 @@ class _RequestClearanceScreenState
                             onChanged: _busy
                                 ? null
                                 : (value) {
-                                    field.didChange(value);
+                                    field.didChange(value ?? false);
                                     setState(() => _consent = value ?? false);
                                   },
                           ),

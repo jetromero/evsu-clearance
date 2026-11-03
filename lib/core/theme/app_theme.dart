@@ -37,6 +37,9 @@ abstract final class AppTheme {
   static const buttonRadius = 999.0;
   static const motion = Duration(milliseconds: 200);
   static const screenPadding = EdgeInsets.all(16);
+  static const referenceQrSize = 200.0;
+  // A clear margin around the QR helps phone cameras recognize its edges.
+  static const referenceQrPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
 
   // Analytics series use muted editorial colors, separate from status colors.

@@ -393,6 +393,7 @@ void main() {
       expect(find.text('Your consent is required to submit.'), findsOneWidget);
       await fillIdentity(tester);
       await tap(tester, find.byType(CheckboxListTile));
+      expect(find.text('Your consent is required to submit.'), findsNothing);
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions.single.kind, StudentKind.graduating);
       expect(repository.submissions.single.consent, isTrue);
@@ -558,6 +559,10 @@ void main() {
       expect(find.byType(RequestTimeline), findsNWidgets(2));
       expect(find.text('Completion date: Oct 28, 2026'), findsOneWidget);
       expect(find.byType(QrImageView), findsOneWidget);
+      expect(
+        tester.widget<QrImageView>(find.byType(QrImageView)).semanticsLabel,
+        'Completed clearance reference code: EVSU-7K3M9Q2X',
+      );
       expect(find.text('EVSU-7K3M9Q2X'), findsNWidgets(2));
       expect(find.text('Return your library book.'), findsOneWidget);
       expect(find.byType(Chip), findsNothing);

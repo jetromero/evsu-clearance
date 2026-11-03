@@ -32,6 +32,8 @@ import 'student/presentation/check_status_screen.dart';
 import 'student/domain/student_clearance.dart';
 import 'admin/presentation/reassign_position_screen.dart';
 import 'student/presentation/request_clearance_screen.dart';
+import 'requests/presentation/request_list_screen.dart';
+import 'requests/data/request_list_repository.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
   const ClearanceApp({super.key, this.setupMessage});
@@ -56,6 +58,10 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/requests',
+        builder: (context, state) => const RequestListScreen(),
+      ),
       GoRoute(
         path: '/analytics',
         builder: (context, state) => const AnalyticsScreen(),
@@ -176,6 +182,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         ref.invalidate(staffRequestProvider);
         ref.invalidate(analyticsTermsProvider);
         ref.invalidate(analyticsDataProvider);
+        ref.invalidate(requestListProvider);
       }
       _router.refresh();
     });

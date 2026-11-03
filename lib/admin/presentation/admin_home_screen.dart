@@ -134,6 +134,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               icon: Icons.bar_chart,
               onPressed: () => context.push('/analytics'),
             ),
+            const SizedBox(height: 12),
+            SecondaryButton(
+              label: 'Request lists & CSV',
+              icon: Icons.list_alt_outlined,
+              onPressed: () => context.push('/requests'),
+            ),
             const SizedBox(height: 24),
             SecondaryButton(
               label: 'Reassign a position',

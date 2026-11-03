@@ -101,6 +101,14 @@ class _RegistrarHomeScreenState extends ConsumerState<RegistrarHomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   SecondaryButton(
+                    label: 'Request lists & CSV',
+                    icon: Icons.list_alt_outlined,
+                    onPressed: _busyId != null
+                        ? null
+                        : () => context.push('/requests'),
+                  ),
+                  const SizedBox(height: 12),
+                  SecondaryButton(
                     label: 'Final confirmation',
                     icon: Icons.task_alt,
                     onPressed: _busyId != null

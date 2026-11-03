@@ -19,6 +19,8 @@ import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/analytics_repository.dart';
+import '../data/analytics_csv.dart';
+import '../../core/widgets/csv_export_button.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
@@ -140,6 +142,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
+                                        CsvExportButton(
+                                          key: ValueKey(id),
+                                          filename:
+                                              'clearance-analytics-$id.csv',
+                                          load: () async =>
+                                              analyticsCsv(term, data),
+                                        ),
+                                        const SizedBox(height: 12),
                                         AppCard(
                                           title: term['term_name'] as String,
                                           child: Wrap(
