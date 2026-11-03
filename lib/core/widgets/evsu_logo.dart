@@ -10,6 +10,6 @@ class EvsuLogo extends StatelessWidget {
     'assets/images/evsu_logo.png',
     width: size,
     height: size,
-    semanticLabel: 'EVSU logo placeholder',
+    semanticLabel: 'EVSU logo',
   );
 }

@@ -56,3 +56,9 @@ supabase/.branches/
 *service-account*.json
 *firebase-adminsdk*.json
 supabase/secrets.env
+
+# Private Android release signing material (never Flutter assets).
+**/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12

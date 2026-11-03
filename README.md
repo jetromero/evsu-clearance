@@ -5,6 +5,11 @@ Staff Login, complete required first-login password setup, and reach their own
 home screens. Admin can create, list, deactivate, and reactivate staff accounts.
 Students can request clearance and check status without an account.
 
+For an installable Android release, follow the
+[step-by-step APK and private signing guide](docs/android_release.md).
+Release identity: **EVSU Clearance**, `ph.edu.evsu.evsu_clearance`, **1.0.0+1**.
+The supplied EVSU seal is used for launcher icons.
+
 Rejected requests can now be corrected from Check Status, and Admins can
 reassign signatory positions. Apply migration 011 and follow the
 [request recovery and position handover guide](docs/request_recovery_and_reassignment.md)
@@ -50,17 +55,17 @@ lib/
   admin/                 # Account list, creation, activation/deactivation
   analytics/
   core/
-    config/              # Supabase .env loading
+    config/              # Validated public Supabase build settings
     presentation/        # Home screen
     theme/app_theme.dart # Material 3, colors, Lora/Inter, shared styles
     widgets/             # AppCard, StatusBadge, buttons, fields, empty states, headers
 assets/
-  images/evsu_logo.png   # Clearly marked placeholder; replace with official PNG
+  images/evsu_logo.png   # Supplied EVSU seal, also used for launcher icons
   fonts/                # Bundled Inter/Lora and their open-source licenses
 ```
 
 The provisional palette is maroon #800000, gold #C9A227, warm background
-#FAF9F5, white cards, borders #E8E6DC, and text #1F1E1D (muted #6B6A65). Confirm exact brand colors when the real logo is supplied.
+#FAF9F5, white cards, borders #E8E6DC, and text #1F1E1D (muted #6B6A65). Confirm exact brand colors with the school.
 Status chips pair green/amber/red/gray with a label and icon. Cards have 16px
 rounded corners. Inputs and pill buttons are 44px visually; buttons retain a
 48px touch target. Form fields sit directly on the page and hide character
@@ -89,12 +94,21 @@ SUPABASE_ANON_KEY=YOUR_PUBLIC_PUBLISHABLE_OR_ANON_KEY
 
 The variable keeps the name `SUPABASE_ANON_KEY` for either public key format.
 Never put a service-role key, Supabase secret key, or database password here.
-Flutter assets, including `.env`, can be read from an installed app; this file
-is for public client configuration, not secrets. Git ignores `.env`.
-Server-only secrets belong in Supabase Edge Function secrets in later phases.
+The raw `.env` file is not bundled. Generate an allowlisted build file containing
+only the two public settings; secret/service-role/user keys are rejected:
 
-With blank values the home screen still opens and displays a preview notice.
-After changing `.env`, stop the running app and run it again. Initialization
+```powershell
+flutter pub get
+dart run tool/prepare_public_config.dart
+```
+
+Pass `--dart-define-from-file=.dart_tool/public_config.json` to every `flutter run`
+or build command, including commands in older feature guides. Regenerate after
+changing `.env` or running `flutter clean`. Git ignores `.env` and `.dart_tool`.
+Server-only secrets belong in Supabase Edge Function secrets.
+
+Without public settings a development run still opens, but student services and
+sign-in are disabled. Release builds require the settings. Initialization
 configures the client; it does not verify the credentials with a database query.
 Flutter submits clearance requests and checks history through guarded database
 functions. The Phase 2 migration creates these functions and tables when applied to
@@ -113,8 +127,9 @@ Auth now; account management also requires the deployed Phase 3 Edge Functions.
 
 ```powershell
 flutter pub get
+dart run tool/prepare_public_config.dart
 flutter devices
-flutter run -d DEVICE_ID
+flutter run -d DEVICE_ID --dart-define-from-file=.dart_tool/public_config.json
 ```
 
 Replace `DEVICE_ID` with the Android device ID printed by `flutter devices`.
@@ -127,7 +142,7 @@ and press its play button. Once it has started, run:
 
 ```powershell
 flutter devices
-flutter run -d EMULATOR_ID
+flutter run -d EMULATOR_ID --dart-define-from-file=.dart_tool/public_config.json
 ```
 
 Replace `EMULATOR_ID` with the emulator ID from the first command.
@@ -166,12 +181,12 @@ flutter analyze
 flutter test
 ```
 
-On your device, confirm the placeholder logo appears in the app bar and home
+On your device, confirm the EVSU logo appears in the app bar and home
 screen and the heading reads "EVSU Ormoc Student Clearance". The Student button
 opens the request form, Check Status opens the Student ID/birthdate lookup,
 and Staff Login opens the email/password form.
-Scroll if needed on a small phone. Blank `.env` values should show the preview
-notice and disable sign-in rather than prevent startup. Follow the Phase 3 guide
+Scroll if needed on a small phone. Missing public build settings should show a
+setup notice and disable sign-in rather than prevent startup. Follow the Phase 3 guide
 for account creation and password-change tests against your deployed project.
 
 ## iPhone / iOS simulator
@@ -179,4 +194,5 @@ for account creation and password-change tests against your deployed project.
 iOS source files are included. Building or running iOS requires a Mac with
 Xcode and the Flutter iOS toolchain; Windows cannot build the iPhone app.
 On a Mac, run `flutter doctor`, `flutter pub get`, start an iOS simulator or
-connect a signed iPhone, then use `flutter devices` and `flutter run -d DEVICE_ID`.
+connect a signed iPhone, prepare the public settings, then use `flutter devices`
+and `flutter run -d DEVICE_ID --dart-define-from-file=.dart_tool/public_config.json`.

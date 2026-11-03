@@ -34,6 +34,7 @@ class _AppStartupState extends State<_AppStartup> {
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return MaterialApp(
+          title: 'EVSU Clearance',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           home: const SessionLoadingScreen(),
