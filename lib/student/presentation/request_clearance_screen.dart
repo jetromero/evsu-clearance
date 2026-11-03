@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_card.dart';
@@ -12,7 +13,6 @@ import '../../core/widgets/app_select_field.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
@@ -61,6 +61,7 @@ class _RequestClearanceScreenState
 
   @override
   void dispose() {
+    NotificationService.instance.clearStudentCredentials();
     for (final controller in [_studentId, _name, _email, _other]) {
       controller.dispose();
     }
@@ -147,7 +148,6 @@ class _RequestClearanceScreenState
       ],
       child: Column(
         children: [
-          const OfflineBanner(),
           Expanded(
             child: SingleChildScrollView(
               padding: AppTheme.screenPadding,

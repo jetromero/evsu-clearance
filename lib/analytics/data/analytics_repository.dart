@@ -8,6 +8,10 @@ import '../../core/utils/app_error.dart';
 
 typedef AnalyticsRow = Map<String, dynamic>;
 
+// A small display threshold avoids presenting charts from one or two requests.
+// Counts and CSV remain available to authorized executives.
+const minimumAnalyticsRequests = 3;
+
 class AnalyticsData {
   const AnalyticsData({
     required this.programs,
@@ -15,6 +19,13 @@ class AnalyticsData {
     required this.destinations,
   });
   final List<AnalyticsRow> programs, reasons, destinations;
+  int get requestCount => programs.fold(
+    0,
+    (total, row) =>
+        total +
+        (row['shiftees'] as num).toInt() +
+        (row['transferees'] as num).toInt(),
+  );
 }
 
 abstract class AnalyticsRepository {

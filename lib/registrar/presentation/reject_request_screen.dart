@@ -11,15 +11,21 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/registrar_repository.dart';
 
 class RejectRequestScreen extends ConsumerStatefulWidget {
-  const RejectRequestScreen({super.key, required this.requestId});
+  const RejectRequestScreen({
+    super.key,
+    required this.requestId,
+    this.status = 'submitted',
+    this.step,
+  });
   final String requestId;
+  final String status;
+  final int? step;
   @override
   ConsumerState<RejectRequestScreen> createState() =>
       _RejectRequestScreenState();
@@ -31,6 +37,13 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
   final _reasonKey = GlobalKey();
   bool _busy = false, _confirming = false;
   String? _error;
+  String get _backFallback => widget.status == 'awaiting_final_confirmation'
+      ? '/registrar/final'
+      : widget.status == 'in_progress'
+      ? '/requests'
+      : '/registrar';
+  ({String id, String status, int? step}) get _target =>
+      (id: widget.requestId, status: widget.status, step: widget.step);
 
   @override
   void dispose() {
@@ -65,9 +78,15 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
     try {
       await ref
           .read(registrarRepositoryProvider)
-          .reject(request.id, _reason.text);
+          .reject(
+            request.id,
+            _reason.text,
+            status: widget.status,
+            step: widget.step,
+          );
       if (!mounted) return;
       ref.invalidate(registrarQueueProvider);
+      ref.invalidate(registrarFinalQueueProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Request rejected. The student can see your reason.'),
@@ -78,7 +97,7 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
       setState(() => _busy = false);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          context.canPop() ? context.pop(true) : context.go('/registrar');
+          context.canPop() ? context.pop(true) : context.go(_backFallback);
         }
       });
     } catch (error) {
@@ -92,19 +111,18 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Reject request',
     alwaysShowBack: true,
-    backFallback: '/registrar',
+    backFallback: _backFallback,
     showSignOut: false,
     busy: _busy || _confirming,
     hasUnsavedChanges: () => _reason.text.isNotEmpty,
     child: Column(
       children: [
-        const OfflineBanner(),
         Expanded(
           child: SingleChildScrollView(
             padding: AppTheme.screenPadding,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: ref
-                .watch(registrarRequestProvider(widget.requestId))
+                .watch(registrarRequestProvider(_target))
                 .when(
                   loading: () =>
                       const LoadingSkeleton(label: 'Loading request'),
@@ -113,15 +131,14 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
                       InlineMessage(userMessage(error), isError: true),
                       SecondaryButton(
                         label: 'Retry',
-                        onPressed: () => ref.invalidate(
-                          registrarRequestProvider(widget.requestId),
-                        ),
+                        onPressed: () =>
+                            ref.invalidate(registrarRequestProvider(_target)),
                       ),
                     ],
                   ),
                   data: (request) => request == null
                       ? const EmptyState(
-                          title: 'Request no longer awaiting verification',
+                          title: 'Request no longer awaiting this review',
                           message: 'Go back and refresh the request list.',
                         )
                       : Form(

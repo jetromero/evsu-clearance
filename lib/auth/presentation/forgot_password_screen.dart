@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/form_validation.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -38,7 +39,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy || !validateAppForm(_form)) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;

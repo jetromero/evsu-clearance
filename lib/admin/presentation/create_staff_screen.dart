@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../auth/domain/staff_profile.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/form_validation.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_select_field.dart';
@@ -39,7 +40,8 @@ class _CreateStaffScreenState extends ConsumerState<CreateStaffScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy || !validateAppForm(_form)) return;
+    HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;

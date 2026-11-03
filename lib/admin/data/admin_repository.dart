@@ -60,6 +60,7 @@ String? _adminId(AccessState state) =>
     state.status == AccessStatus.ready &&
         !state.isRecovery &&
         state.profile?.role == StaffRole.admin &&
+        state.profile!.isActive &&
         !state.profile!.mustChangePassword
     ? state.profile!.id
     : null;

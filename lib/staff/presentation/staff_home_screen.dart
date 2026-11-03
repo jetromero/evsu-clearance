@@ -9,7 +9,6 @@ import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/staff_repository.dart';
@@ -52,7 +51,6 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       title: 'Staff home',
       child: Column(
         children: [
-          const OfflineBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,

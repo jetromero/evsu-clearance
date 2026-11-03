@@ -17,6 +17,7 @@ class NotificationService {
   String? _token;
   SupabaseClient? _client;
   String? _studentId, _birthdate;
+  String? _savedStudentRegistration;
   final _messages = StreamController<String>.broadcast();
   final _opens = StreamController<String>.broadcast();
   Stream<String> get messages => _messages.stream;
@@ -95,8 +96,7 @@ class NotificationService {
   Future<void> registerStaff({bool newLogin = false}) async {
     if (newLogin) _signingOut = false;
     if (_signingOut) return;
-    _studentId = null;
-    _birthdate = null;
+    clearStudentCredentials();
     if (_client?.auth.currentUser == null) return;
     final token = await requestToken();
     if (token != null) await _saveToken(token);
@@ -111,11 +111,21 @@ class NotificationService {
     if (token != null) await _saveToken(token);
   }
 
+  /// Closing a student screen on a shared phone must clear lookup credentials.
+  /// The saved device token still receives updates; no credentials are persisted.
+  void clearStudentCredentials() {
+    _studentId = null;
+    _birthdate = null;
+    _savedStudentRegistration = null;
+  }
+
   Future<void> _saveToken(String token, {String? oldToken}) async {
     final client = _client;
     if (client == null || _signingOut) return;
     try {
       if (_studentId != null && _birthdate != null) {
+        final registration = '$_studentId:$_birthdate:$token';
+        if (_savedStudentRegistration == registration) return;
         await client
             .rpc(
               'update_student_push_token',
@@ -126,6 +136,11 @@ class NotificationService {
               },
             )
             .timeout(const Duration(seconds: 8));
+        if (registration == '$_studentId:$_birthdate:$token') {
+          // Repeated status checks need no extra token RPC. This also avoids
+          // spending the student's lookup allowance on an unchanged token.
+          _savedStudentRegistration = registration;
+        }
       } else if (client.auth.currentUser != null) {
         await client
             .rpc(
@@ -151,8 +166,7 @@ class NotificationService {
   Future<void> unregisterStaff() async {
     _signingOut = true;
     final token = _token;
-    _studentId = null;
-    _birthdate = null;
+    clearStudentCredentials();
     try {
       if (token != null) {
         await _client

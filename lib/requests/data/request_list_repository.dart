@@ -68,7 +68,7 @@ class SupabaseRequestListRepository implements RequestListRepository {
         .from('clearance_requests')
         .select(
           'id,reference_code,student_id,student_name,student_type_code,'
-          'undergraduate_category,status,submitted_at,completed_at,programs(name)',
+          'undergraduate_category,status,current_step_order,submitted_at,completed_at,programs(name)',
         )
         .eq('academic_term_id', termId)
         .order('submitted_at')

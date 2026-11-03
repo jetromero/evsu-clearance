@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -34,7 +35,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      await Scrollable.ensureVisible(invalid.first.context);
+      return;
+    }
+    HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -91,6 +98,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           controller: _email,
                           enabled: !_busy && configured,
                           keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
                           autocorrect: false,
                           autofillHints: const [AutofillHints.username],
                           label: 'Email',

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../auth/domain/staff_profile.dart';
 
 import '../../analytics/data/analytics_repository.dart';
 import '../../auth/application/auth_controller.dart';
@@ -12,7 +14,6 @@ import '../../core/widgets/csv_export_button.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
@@ -71,7 +72,6 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
         ref.watch(authControllerProvider).profile?.role.homePath ?? '/',
     child: Column(
       children: [
-        const OfflineBanner(),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,
@@ -180,6 +180,45 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                                 },
                                                 label: row.status,
                                               ),
+                                              if (ref
+                                                          .watch(
+                                                            authControllerProvider,
+                                                          )
+                                                          .profile
+                                                          ?.role ==
+                                                      StaffRole.registrar &&
+                                                  [
+                                                    'submitted',
+                                                    'in_progress',
+                                                    'awaiting_final_confirmation',
+                                                  ].contains(
+                                                    row.data['status'],
+                                                  ))
+                                                TextButton.icon(
+                                                  icon: const Icon(Icons.close),
+                                                  label: const Text(
+                                                    'Review rejection',
+                                                  ),
+                                                  onPressed: () async {
+                                                    final query = Uri(
+                                                      queryParameters: {
+                                                        'status':
+                                                            row.data['status']
+                                                                as String,
+                                                        if (row.data['current_step_order'] !=
+                                                            null)
+                                                          'step':
+                                                              '${row.data['current_step_order']}',
+                                                      },
+                                                    ).query;
+                                                    await context.push<bool>(
+                                                      '/registrar/reject/${row.data['id']}?$query',
+                                                    );
+                                                    if (mounted) {
+                                                      await _refresh();
+                                                    }
+                                                  },
+                                                ),
                                             ],
                                           ),
                                         ),

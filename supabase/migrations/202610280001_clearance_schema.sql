@@ -289,7 +289,7 @@ create trigger validate_profile before insert or update on public.profiles
 for each row execute function clearance_private.validate_profile();
 
 -- Check the final state of all flow edits at COMMIT, allowing atomic reorders.
--- Alumni intentionally has no Campus Director (confirmed by the project owner).
+-- Alumni has no Campus Director; confirm this routing with the school.
 create function clearance_private.validate_flows()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/form_validation.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
@@ -34,7 +35,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy || !validateAppForm(_form)) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -114,6 +115,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             const SizedBox(height: 24),
                             PasswordField(
                               controller: _password,
+                              textInputAction: TextInputAction.next,
                               label: 'New password',
                               enabled: !_busy,
                               isNewPassword: true,

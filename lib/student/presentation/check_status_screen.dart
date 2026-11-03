@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/form_validation.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -11,7 +13,6 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
 import '../domain/student_clearance.dart';
@@ -34,21 +35,27 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
 
   @override
   void dispose() {
+    NotificationService.instance.clearStudentCredentials();
     _studentId.dispose();
     super.dispose();
   }
 
-  void _clearResults() => setState(() {
-    _requests = null;
-    _error = null;
-  });
+  void _clearResults({bool changedCredentials = true}) {
+    if (changedCredentials) {
+      NotificationService.instance.clearStudentCredentials();
+    }
+    setState(() {
+      _requests = null;
+      _error = null;
+    });
+  }
 
   Future<void> _lookup() async {
     if (_busy) return;
     HapticFeedback.lightImpact();
     // Clear earlier private results even when the next credentials are invalid.
-    _clearResults();
-    if (!_form.currentState!.validate()) return;
+    _clearResults(changedCredentials: false);
+    if (!validateAppForm(_form)) return;
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
     try {
@@ -77,7 +84,6 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     showSignOut: false,
     child: Column(
       children: [
-        const OfflineBanner(),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async {

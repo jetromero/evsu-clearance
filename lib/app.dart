@@ -77,8 +77,11 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       ),
       GoRoute(
         path: '/registrar/reject/:id',
-        builder: (context, state) =>
-            RejectRequestScreen(requestId: state.pathParameters['id']!),
+        builder: (context, state) => RejectRequestScreen(
+          requestId: state.pathParameters['id']!,
+          status: state.uri.queryParameters['status'] ?? 'submitted',
+          step: int.tryParse(state.uri.queryParameters['step'] ?? ''),
+        ),
       ),
       GoRoute(
         path: '/student/resubmit',

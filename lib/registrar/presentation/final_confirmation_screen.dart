@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
@@ -9,7 +10,6 @@ import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/reference_code_row.dart';
 import '../../core/widgets/secondary_button.dart';
@@ -98,7 +98,6 @@ class _FinalConfirmationScreenState
       busy: _busyId != null,
       child: Column(
         children: [
-          const OfflineBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _busyId == null ? _refresh : () async {},
@@ -180,6 +179,19 @@ class _FinalConfirmationScreenState
                                   style: AppTheme.requestTerm,
                                 ),
                                 const SizedBox(height: 16),
+                                SecondaryButton(
+                                  label: 'Reject',
+                                  icon: Icons.close,
+                                  onPressed: _busyId != null
+                                      ? null
+                                      : () async {
+                                          await context.push<bool>(
+                                            '/registrar/reject/${request.id}?status=awaiting_final_confirmation',
+                                          );
+                                          if (mounted) await _refresh();
+                                        },
+                                ),
+                                const SizedBox(height: 8),
                                 PrimaryButton(
                                   label: _saving && _busyId == request.id
                                       ? 'Confirming...'

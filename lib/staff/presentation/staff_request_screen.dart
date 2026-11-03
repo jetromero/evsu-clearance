@@ -11,7 +11,6 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/reference_code_row.dart';
 import '../../core/widgets/secondary_button.dart';
@@ -138,7 +137,6 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
     hasUnsavedChanges: () => _remarks.text.isNotEmpty,
     child: Column(
       children: [
-        const OfflineBanner(),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,

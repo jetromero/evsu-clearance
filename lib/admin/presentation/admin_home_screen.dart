@@ -26,9 +26,14 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   int _page = 0;
   final _busyIds = <String>{};
+  final _resettingIds = <String>{};
+  bool _confirming = false;
 
   Future<void> _sendReset(StaffProfile profile) async {
-    if (_busyIds.contains(profile.id) || !profile.isActive) return;
+    if (_confirming || _busyIds.contains(profile.id) || !profile.isActive) {
+      return;
+    }
+    _confirming = true;
     final accepted = await showAppConfirmDialog(
       context,
       title: 'Send password setup email?',
@@ -36,8 +41,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           'Send a fresh reset link to ${profile.email}? Their password changes only after they set a new one.',
       confirmLabel: 'Send email',
     );
-    if (accepted != true || !mounted) return;
-    setState(() => _busyIds.add(profile.id));
+    _confirming = false;
+    if (!accepted || !mounted) return;
+    setState(() {
+      _busyIds.add(profile.id);
+      _resettingIds.add(profile.id);
+    });
     try {
       await ref.read(adminRepositoryProvider).sendPasswordReset(profile.id);
       if (mounted) {
@@ -56,7 +65,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         ).showSnackBar(SnackBar(content: Text(userMessage(error))));
       }
     } finally {
-      if (mounted) setState(() => _busyIds.remove(profile.id));
+      if (mounted) {
+        setState(() {
+          _busyIds.remove(profile.id);
+          _resettingIds.remove(profile.id);
+        });
+      }
     }
   }
 
@@ -65,8 +79,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     bool active, {
     bool confirm = true,
   }) async {
-    if (_busyIds.contains(profile.id)) return;
+    if (_confirming || _busyIds.contains(profile.id)) return;
     if (confirm) {
+      _confirming = true;
       final accepted = await showAppConfirmDialog(
         context,
         title: '${active ? 'Reactivate' : 'Deactivate'} account?',
@@ -76,7 +91,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         confirmLabel: active ? 'Reactivate' : 'Deactivate',
         destructive: !active,
       );
-      if (accepted != true || !mounted) return;
+      _confirming = false;
+      if (!accepted || !mounted) return;
     }
     setState(() => _busyIds.add(profile.id));
     try {
@@ -113,6 +129,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final accounts = ref.watch(staffPageProvider(_page));
     return AccountScaffold(
       title: 'Admin home',
+      busy: _busyIds.isNotEmpty,
       actions: [
         IconButton(
           tooltip: 'Refresh staff list',
@@ -123,7 +140,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       child: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(staffPageProvider(_page));
-          await ref.read(staffPageProvider(_page).future);
+          try {
+            await ref.read(staffPageProvider(_page).future);
+          } catch (_) {
+            // The list displays the error and retry action.
+          }
         },
         child: ListView(
           padding: AppTheme.screenPadding,
@@ -159,6 +180,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ),
             const SizedBox(height: 24),
             accounts.when(
+              skipLoadingOnRefresh: false,
               loading: () =>
                   const LoadingSkeleton(label: 'Loading staff accounts'),
               error: (error, _) => Column(
@@ -182,6 +204,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     _StaffCard(
                       profile: profile,
                       busy: _busyIds.contains(profile.id),
+                      resetting: _resettingIds.contains(profile.id),
                       onToggle: () => _setActive(profile, !profile.isActive),
                       onReset: () => _sendReset(profile),
                     ),
@@ -222,11 +245,13 @@ class _StaffCard extends StatelessWidget {
   const _StaffCard({
     required this.profile,
     required this.busy,
+    required this.resetting,
     required this.onToggle,
     required this.onReset,
   });
   final StaffProfile profile;
   final bool busy;
+  final bool resetting;
   final VoidCallback onToggle;
   final VoidCallback onReset;
 
@@ -265,7 +290,8 @@ class _StaffCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           PrimaryButton(
-            label: busy
+            isLoading: busy && !resetting,
+            label: busy && !resetting
                 ? 'Updating…'
                 : profile.isActive
                 ? 'Deactivate'
@@ -279,7 +305,10 @@ class _StaffCard extends StatelessWidget {
           SecondaryButton(
             onPressed: busy || !profile.isActive ? null : onReset,
             icon: Icons.mark_email_read_outlined,
-            label: 'Reset password / resend invite',
+            isLoading: resetting,
+            label: resetting
+                ? 'Sending email...'
+                : 'Reset password / resend invite',
           ),
           if (!profile.isActive)
             const Text('Reactivate this account before sending a reset email.'),

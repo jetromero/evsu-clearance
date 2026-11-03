@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/form_validation.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
@@ -35,7 +36,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy || !validateAppForm(_form)) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -91,6 +92,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     const SizedBox(height: 24),
                     PasswordField(
                       controller: _current,
+                      textInputAction: TextInputAction.next,
                       label: 'Current / temporary password',
                       enabled: !_busy,
                       validator: (value) => value == null || value.isEmpty
@@ -100,6 +102,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     const SizedBox(height: 12),
                     PasswordField(
                       controller: _next,
+                      textInputAction: TextInputAction.next,
                       label: 'New password',
                       enabled: !_busy,
                       isNewPassword: true,

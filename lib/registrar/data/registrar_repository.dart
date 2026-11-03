@@ -32,9 +32,18 @@ class RegistrarRequest {
 
 abstract class RegistrarRepository {
   Future<List<RegistrarRequest>> listSubmitted(int page);
-  Future<RegistrarRequest?> loadSubmitted(String id);
+  Future<RegistrarRequest?> loadSubmitted(
+    String id, {
+    String status = 'submitted',
+    int? step,
+  });
   Future<void> verify(String id);
-  Future<void> reject(String id, String reason);
+  Future<void> reject(
+    String id,
+    String reason, {
+    String status = 'submitted',
+    int? step,
+  });
 }
 
 final registrarRepositoryProvider = Provider<RegistrarRepository>(
@@ -60,11 +69,16 @@ final registrarQueueProvider = FutureProvider.autoDispose
     });
 
 final registrarRequestProvider = FutureProvider.autoDispose
-    .family<RegistrarRequest?, String>((ref, id) {
+    .family<RegistrarRequest?, ({String id, String status, int? step})>((
+      ref,
+      target,
+    ) {
       if (ref.watch(authControllerProvider.select(_registrarId)) == null) {
         throw const AppException('Registrar access is required.');
       }
-      return ref.watch(registrarRepositoryProvider).loadSubmitted(id);
+      return ref
+          .watch(registrarRepositoryProvider)
+          .loadSubmitted(target.id, status: target.status, step: target.step);
     });
 
 class FinalConfirmationRequest extends RegistrarRequest {
@@ -161,44 +175,82 @@ class SupabaseRegistrarRepository implements RegistrarRepository {
   SupabaseClient get _client =>
       client ?? (throw const AppException('Supabase is not configured.'));
 
-  // RLS independently requires an active authenticated staff account.
-  static const _columns =
-      'id,reference_code,student_name,student_id,birthdate,'
-      'email,submitted_at,student_type_code,undergraduate_category,'
-      'programs(name),academic_terms(name)';
-
   @override
   Future<List<RegistrarRequest>> listSubmitted(int page) async {
-    final rows = await _client
-        .from('clearance_requests')
-        .select(_columns)
-        .eq('status', 'submitted')
-        .order('submitted_at')
-        .order('id')
-        .range(page * registrarPageSize, (page + 1) * registrarPageSize - 1);
-    return rows.map(RegistrarRequest.new).toList();
+    // Only the Registrar can retrieve birthdates/contact details for review.
+    // Direct table queries cannot expose those columns to signatories.
+    final rows = await _client.rpc(
+      'list_registrar_verification_requests',
+      params: {'p_page': page},
+    );
+    if (rows is! List) {
+      throw const AppException(
+        'Verification requests could not be loaded. Please retry.',
+      );
+    }
+    return rows
+        .map((row) => RegistrarRequest(Map<String, dynamic>.from(row as Map)))
+        .toList();
   }
 
   @override
-  Future<RegistrarRequest?> loadSubmitted(String id) async {
-    final row = await _client
-        .from('clearance_requests')
-        .select(_columns)
-        .eq('id', id)
-        .eq('status', 'submitted')
-        .maybeSingle();
-    return row == null ? null : RegistrarRequest(row);
+  Future<RegistrarRequest?> loadSubmitted(
+    String id, {
+    String status = 'submitted',
+    int? step,
+  }) async {
+    if (![
+      'submitted',
+      'in_progress',
+      'awaiting_final_confirmation',
+    ].contains(status)) {
+      return null;
+    }
+    final row = await _client.rpc(
+      'get_registrar_review_request',
+      params: {
+        'p_request_id': id,
+        'p_expected_status': status,
+        'p_expected_step': step,
+      },
+    );
+    return row == null
+        ? null
+        : RegistrarRequest(Map<String, dynamic>.from(row as Map));
   }
 
   @override
   Future<void> verify(String id) => _act(id, 'verify');
 
   @override
-  Future<void> reject(String id, String reason) {
+  Future<void> reject(
+    String id,
+    String reason, {
+    String status = 'submitted',
+    int? step,
+  }) async {
     if (reason.trim().isEmpty || reason.trim().length > 2000) {
       throw const AppException('Enter a reason of up to 2000 characters.');
     }
-    return _act(id, 'reject', reason.trim());
+    try {
+      final result = await _client.rpc(
+        'reject_reviewed_clearance_request',
+        params: {
+          'p_request_id': id,
+          'p_expected_status': status,
+          'p_expected_step': step,
+          'p_remarks': reason.trim(),
+        },
+      );
+      if (result is! Map || result['status'] != 'rejected') {
+        throw const AppException(
+          'Rejection could not be confirmed. Refresh the list before trying again.',
+        );
+      }
+    } on PostgrestException catch (error) {
+      if (error.code == 'P0001') throw AppException(error.message);
+      rethrow;
+    }
   }
 
   Future<void> _act(String id, String action, [String? reason]) async {

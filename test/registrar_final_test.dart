@@ -60,6 +60,36 @@ class FakeFinalRepository implements RegistrarFinalRepository {
   }
 }
 
+class FakeFinalRejectionRepository implements RegistrarRepository {
+  FakeFinalRejectionRepository(this.finalReview);
+  final FakeFinalRepository finalReview;
+  String? reason, expectedStatus;
+  @override
+  Future<List<RegistrarRequest>> listSubmitted(int page) async => [];
+  @override
+  Future<RegistrarRequest?> loadSubmitted(
+    String id, {
+    String status = 'submitted',
+    int? step,
+  }) async => status == 'awaiting_final_confirmation' && finalReview.ready
+      ? finalReview.request
+      : null;
+  @override
+  Future<void> verify(String id) async =>
+      throw StateError('Not awaiting verification');
+  @override
+  Future<void> reject(
+    String id,
+    String reason, {
+    String status = 'submitted',
+    int? step,
+  }) async {
+    expectedStatus = status;
+    this.reason = reason;
+    finalReview.ready = false;
+  }
+}
+
 Future<void> press(WidgetTester tester, String label) async {
   final buttons = find.ancestor(
     of: find.text(label),
@@ -81,8 +111,9 @@ Future<void> press(WidgetTester tester, String label) async {
 
 Future<void> openFinal(
   WidgetTester tester,
-  FakeFinalRepository repository,
-) async {
+  FakeFinalRepository repository, {
+  RegistrarRepository? rejections,
+}) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -99,6 +130,8 @@ Future<void> openFinal(
         authRepositoryProvider.overrideWithValue(auth),
         registrarQueueProvider(0).overrideWith((ref) async => []),
         registrarFinalRepositoryProvider.overrideWithValue(repository),
+        if (rejections != null)
+          registrarRepositoryProvider.overrideWithValue(rejections),
       ],
       child: const ClearanceApp(),
     ),
@@ -108,6 +141,35 @@ Future<void> openFinal(
 }
 
 void main() {
+  testWidgets(
+    'Final rejection requires remarks and confirmation and returns to the queue',
+    (tester) async {
+      final finalReview = FakeFinalRepository();
+      final rejections = FakeFinalRejectionRepository(finalReview);
+      await openFinal(tester, finalReview, rejections: rejections);
+      await press(tester, 'Reject');
+      expect(find.text('Reason for rejection'), findsOneWidget);
+      await press(tester, 'Reject request');
+      expect(
+        find.text('Enter a reason so the student knows what to correct.'),
+        findsOneWidget,
+      );
+      expect(rejections.reason, isNull);
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Correct the final document.',
+      );
+      await press(tester, 'Reject request');
+      await press(tester, 'Cancel');
+      expect(rejections.reason, isNull);
+      await press(tester, 'Reject request');
+      await press(tester, 'Reject');
+      expect(rejections.expectedStatus, 'awaiting_final_confirmation');
+      expect(rejections.reason, 'Correct the final document.');
+      expect(find.text('No requests ready to complete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   test('Final confirmation is restricted to a ready Registrar', () {
     for (final role in StaffRole.values) {
       expect(

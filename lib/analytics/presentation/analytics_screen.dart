@@ -15,7 +15,6 @@ import '../../core/widgets/app_select_field.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/offline_banner.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/analytics_repository.dart';
@@ -64,7 +63,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       backFallback: role == StaffRole.admin ? '/admin' : '/registrar',
       child: Column(
         children: [
-          const OfflineBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,
@@ -168,11 +166,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                           ),
                                         ),
                                         const SizedBox(height: 24),
-                                        if (data.programs.isEmpty)
+                                        if (data.requestCount <
+                                            minimumAnalyticsRequests)
                                           const EmptyState(
-                                            title: 'No requests for this term',
+                                            title: 'Not enough data yet',
                                             message:
-                                                'Shiftee and transferee requests will appear here when submitted.',
+                                                'Charts appear after at least 3 shifting or transfer requests for this term. Counts and CSV are still available.',
                                           )
                                         else ...[
                                           _ProgramChart(rows: data.programs),

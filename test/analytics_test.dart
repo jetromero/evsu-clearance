@@ -18,6 +18,7 @@ import 'support/fake_repositories.dart';
 class FakeAnalyticsRepository implements AnalyticsRepository {
   final loaded = <String>[];
   bool fail = false;
+  int shiftees = 2;
   Completer<AnalyticsData>? pending;
 
   @override
@@ -44,12 +45,12 @@ class FakeAnalyticsRepository implements AnalyticsRepository {
     if (termId == 'old') {
       return const AnalyticsData(programs: [], reasons: [], destinations: []);
     }
-    return const AnalyticsData(
+    return AnalyticsData(
       programs: [
         {
           'program_code': 'BSIT',
           'program_name': 'Information Technology',
-          'shiftees': 2,
+          'shiftees': shiftees,
           'transferees': 1,
         },
       ],
@@ -101,6 +102,16 @@ Future<void> openDashboard(
 }
 
 void main() {
+  testWidgets('Two requests show the small-sample message instead of charts', (
+    tester,
+  ) async {
+    final repo = FakeAnalyticsRepository()..shiftees = 1;
+    await openDashboard(tester, repo);
+    expect(find.text('Not enough data yet'), findsOneWidget);
+    expect(find.byType(BarChart), findsNothing);
+    expect(find.byType(PieChart), findsNothing);
+    expect(find.text('Export CSV'), findsOneWidget);
+  });
   test(
     'Only Admin and Registrar routes allow analytics, with password gates',
     () {
@@ -169,7 +180,7 @@ void main() {
       await tester.tap(find.text('Old term'));
       await tester.pumpAndSettle();
       expect(repo.loaded.last, 'old');
-      expect(find.text('No requests for this term'), findsOneWidget);
+      expect(find.text('Not enough data yet'), findsOneWidget);
       expect(find.byType(BarChart), findsNothing);
       expect(tester.takeException(), isNull);
     },

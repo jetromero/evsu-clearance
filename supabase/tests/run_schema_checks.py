@@ -996,6 +996,108 @@ try:
     check(not resubmit(recovery, 'RECOVERY-FINAL')['accepted'], 'Completed requests cannot be resubmitted')
     check(sql(f"select acted_by from public.clearance_approvals where request_id='{recovery}' and step_order=1;") == uid('saso'),
           'Historical approval retains its original actor after position handovers')
+    # Audit regression: RLS allowed a whole pending row, including the token.
+    check(sql(f"select coalesce(device_push_token, 'readable-null') from public.clearance_requests where id='{recovery}';",
+              role='authenticated', actor=uid('registrar')) != '',
+          'Reproduced pre-fix access to a student device token')
+    hardening = (root / 'supabase/migrations/202611030012_audit_hardening.sql').read_text(encoding='utf-8')
+    sql(hardening)
+    sql(hardening)
+    for actor in ('admin', 'registrar', 'saso'):
+        for private_column in ('device_push_token', 'birthdate', 'email'):
+            sql(f'select {private_column} from public.clearance_requests;',
+                role='authenticated', actor=uid(actor), error='permission denied')
+        act(recovery, 'confirm', actor, error='permission denied')
+    for actor in ('admin', 'saso', 'disabled', 'password-required'):
+        sql('select public.list_registrar_verification_requests(0);',
+            role='authenticated', actor=uid(actor), error='active Registrar')
+    check(sql("select count(*) from pg_tables where schemaname in ('public','clearance_private') and not rowsecurity;") == '0',
+          'All application tables still have RLS after hardening')
+    check(sql('select count(*) from public.analytics_program_counts;', role='authenticated', actor=uid('admin')) != '0',
+          'Column protection preserves authorized analytics views')
+    sql('select * from public.clearance_requests;', role='anon', error='permission denied')
+    sql('select public.reject_reviewed_clearance_request(null,null,null,null);', role='anon', error='permission denied')
+    sql("select public.reject_reviewed_clearance_request(null,'submitted',null,'No');",
+        role='authenticated', actor=uid('admin'), error='active Registrar')
+    sql("set request.jwt.claims = '{\"amr\":[{\"method\":\"recovery\"}]}'; "
+        "select public.reject_reviewed_clearance_request(null,'submitted',null,'No');",
+        role='authenticated', actor=uid('registrar'), error='active Registrar')
+
+    # Restore the original test directory after earlier reassignment tests.
+    for name, role, position, department, active, password_required in users:
+        sql(f"update public.profiles set position_id={quote(position)}, department_id={quote(department)}, "
+            f"is_active={quote(active)},must_change_password={quote(password_required)} where id='{uid(name)}';")
+
+    def review_verification(request_id, action='verify', remarks=None, error=None):
+        return rpc('review_submitted_clearance_request',
+                   dict(p_request_id=request_id, p_action=action, p_remarks=remarks),
+                   role='authenticated', actor=uid('registrar'), error=error)
+
+    def registrar_reject(request_id, status, step=None, remarks='Correct your request', error=None):
+        return rpc('reject_reviewed_clearance_request',
+                   dict(p_request_id=request_id, p_expected_status=status,
+                        p_expected_step=step, p_remarks=remarks),
+                   role='authenticated', actor=uid('registrar'), error=error)
+
+    # Full end-to-end DATABASE flows on the final schema, using the same public
+    # RPCs as Flutter. No owner privileges are used for any lifecycle action.
+    for kind, category in [('graduating', None), ('alumni', None),
+                           ('undergraduate', 'shiftee'), ('undergraduate', 'transferee'),
+                           ('undergraduate', 'returnee')]:
+        student = 'AUDIT-' + (category or kind).upper()
+        extra = dict(p_undergraduate_category=category)
+        if category in ('shiftee', 'transferee'):
+            extra['p_reason_id'] = reasons['financial']
+        if category == 'shiftee':
+            extra['p_destination_program_id'] = uid('program-b')
+        result = rpc('submit_clearance_request', submit(student, kind, **extra))
+        request_id = result['request_id']
+        reviewed = rpc('get_registrar_review_request',
+                       dict(p_request_id=request_id, p_expected_status='submitted'),
+                       role='authenticated', actor=uid('registrar'))
+        check(reviewed['birthdate'] == '2000-01-02' and reviewed['email'] == 'student@example.invalid'
+              and 'device_push_token' not in reviewed,
+              f'{student}: only Registrar review receives necessary identity/contact details')
+        steps = json.loads(sql(f"select json_agg(json_build_object('step',a.step_order,'office',p.code) order by a.step_order) "
+                              f"from public.clearance_approvals a join public.positions p on p.id=a.position_id where a.request_id='{request_id}';"))
+        check(len(steps) == (8 if kind == 'graduating' else 3 if kind == 'alumni' else 6),
+              f'{student}: expected number of configurable signatories')
+        complete(request_id, error='not ready')
+        if kind == 'alumni':
+            registrar_reject(request_id, 'submitted', remarks='', error='requires remarks')
+            registrar_reject(request_id, 'submitted')
+            check(resubmit(request_id, student)['status'] == 'submitted', 'Final schema: verification rejection resumes correctly')
+        review_verification(request_id)
+        registrar_reject(request_id, 'submitted', error='has changed')
+        for entry in steps:
+            step, office = entry['step'], entry['office']
+            check(visible(request_id, office), f'{student}: {office} receives its turn')
+            if kind == 'alumni' and step == 2:
+                sign(request_id, step, 'reject', actor=office, remarks='Return documents')
+                check(resubmit(request_id, student)['status'] == 'in_progress', 'Final schema: signatory rejection resumes at same step')
+                check(sql(f"select status from public.clearance_approvals where request_id='{request_id}' and step_order=1;") == 'approved',
+                      'Final schema: earlier approval survives resubmission')
+                registrar_reject(request_id, 'in_progress', step=step + 1, error='has changed')
+                registrar_reject(request_id, 'in_progress', step=step)
+                check(resubmit(request_id, student)['status'] == 'in_progress', 'Registrar rejection during signatories resumes at that step')
+            sign(request_id, step, 'approve', actor=office)
+            sign(request_id, step, 'approve', actor=office, error='no longer pending')
+        if kind == 'alumni':
+            registrar_reject(request_id, 'awaiting_final_confirmation')
+            check(resubmit(request_id, student)['status'] == 'awaiting_final_confirmation', 'Final schema: final rejection returns to final review')
+        complete(request_id)
+        complete(request_id, error='not ready')
+        registrar_reject(request_id, 'awaiting_final_confirmation', error='has changed')
+        saved = history(student)['requests'][0]
+        check(saved['status'] == 'completed' and saved['reference_code'] == result['reference_code'] and saved['completed_at'],
+              f'{student}: completed reference/date/history remain available')
+        check(all(step['status'] == 'approved' and step['acted_at'] for step in saved['steps']),
+              f'{student}: every saved step has an approval timestamp')
+        check(sql(f"select count(*) from public.clearance_approvals where request_id='{request_id}' and became_actionable_at is null;") == '0',
+              f'{student}: every step has an activation timestamp')
+        check(not resubmit(request_id, student)['accepted'], f'{student}: completion cannot be reopened')
+    check(rpc('submit_clearance_request', submit('AUDIT-EXEMPT', 'regular_fhe'))['status'] == 'not_required',
+          'Final schema: regular FHE-covered student remains exempt')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

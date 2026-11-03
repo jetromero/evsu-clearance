@@ -86,11 +86,40 @@ export async function requireActor(
 }
 
 export async function readBody(req: Request): Promise<Record<string, unknown>> {
-  // Bound request bodies before parsing passwords or profile data.
-  const text = await req.text();
-  if (text.length > 16384) throw new HttpError(413, "Request is too large.");
+  // Enforce the byte limit WHILE reading, including chunked/multibyte bodies.
+  // req.text() would allocate the entire attacker-controlled body first.
+  const limit = 16384;
+  if (Number(req.headers.get("Content-Length")) > limit) {
+    await req.body?.cancel();
+    throw new HttpError(413, "Request is too large.");
+  }
+  const reader = req.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  if (reader) {
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        length += chunk.value.byteLength;
+        if (length > limit) {
+          await reader.cancel();
+          throw new HttpError(413, "Request is too large.");
+        }
+        chunks.push(chunk.value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   try {
-    const body = JSON.parse(text);
+    const body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
     return body;
   } catch {

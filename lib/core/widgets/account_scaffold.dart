@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../utils/app_error.dart';
 import 'app_confirm_dialog.dart';
 import 'evsu_logo.dart';
+import 'offline_banner.dart';
 
 class AccountScaffold extends ConsumerStatefulWidget {
   const AccountScaffold({
@@ -157,7 +158,14 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
               ),
           ],
         ),
-        body: SafeArea(child: widget.child),
+        body: SafeArea(
+          child: Column(
+            children: [
+              const OfflineBanner(),
+              Expanded(child: widget.child),
+            ],
+          ),
+        ),
       ),
     );
   }

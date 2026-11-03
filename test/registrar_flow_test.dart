@@ -38,8 +38,11 @@ class FakeRegistrarRepository implements RegistrarRepository {
   Future<List<RegistrarRequest>> listSubmitted(int page) async =>
       pending && page == 0 ? [request] : [];
   @override
-  Future<RegistrarRequest?> loadSubmitted(String id) async =>
-      pending ? request : null;
+  Future<RegistrarRequest?> loadSubmitted(
+    String id, {
+    String status = 'submitted',
+    int? step,
+  }) async => pending ? request : null;
   @override
   Future<void> verify(String id) async {
     verifications++;
@@ -49,7 +52,12 @@ class FakeRegistrarRepository implements RegistrarRepository {
   }
 
   @override
-  Future<void> reject(String id, String reason) async {
+  Future<void> reject(
+    String id,
+    String reason, {
+    String status = 'submitted',
+    int? step,
+  }) async {
     rejections++;
     if (fail) throw const AppException('Check your connection and retry.');
     rejection = reason.trim();
