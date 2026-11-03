@@ -238,7 +238,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: 'EVSU Ormoc Student Clearance',
+    title: 'EVSU Clearance',
     scaffoldMessengerKey: _messenger,
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,

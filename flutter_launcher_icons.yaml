@@ -1,0 +1,9 @@
+flutter_launcher_icons:
+  android: true
+  # The iOS seal assets are checked in; this Android command leaves Xcode alone.
+  ios: false
+  image_path: assets/images/evsu_logo.png
+  # Keep the seal and its lettering inside Android's adaptive icon safe area.
+  adaptive_icon_foreground: assets/images/evsu_logo.png
+  adaptive_icon_foreground_inset: 22
+  adaptive_icon_background: "#FFFFFF"

@@ -1,0 +1,6 @@
+# Copy to android/key.properties and fill in your own values.
+# Use forward slashes for Windows paths. Never commit the real file or keystore.
+storeFile=C:/Users/YOUR_WINDOWS_NAME/evsu-clearance-release.jks
+storePassword=REPLACE_WITH_YOUR_KEYSTORE_PASSWORD
+keyAlias=evsu-clearance
+keyPassword=REPLACE_WITH_YOUR_KEY_PASSWORD
