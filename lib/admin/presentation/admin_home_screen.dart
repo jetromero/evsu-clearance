@@ -8,15 +8,18 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
-import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/compact_list_row.dart';
+import '../../core/widgets/initials_avatar.dart';
+import '../../core/widgets/list_filter_chips.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
-import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
 import '../data/admin_repository.dart';
+import 'staff_directory.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -26,6 +29,130 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   int _page = 0;
+  final _search = TextEditingController();
+  StaffFilter _filter = StaffFilter.all;
+  bool _sheetOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Keep the directory fresh while a create screen covers this tab. This
+    // avoids refreshing paused dependencies during the return transition.
+    ref.listenManual(staffDirectoryProvider, (_, _) {});
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(staffPageProvider);
+    try {
+      await ref.read(staffDirectoryProvider.future);
+    } catch (_) {
+      // The list keeps its inline error and Retry action.
+    }
+  }
+
+  Future<void> _showActions(StaffProfile profile) async {
+    if (_sheetOpen || _confirming || _busyIds.isNotEmpty) return;
+    _sheetOpen = true;
+    final action = await showModalBottomSheet<_StaffAction>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: AppTheme.screenPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  InitialsAvatar(name: profile.fullName),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      profile.fullName,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(profile.email),
+              Text(profile.role.label, style: AppTheme.requestProgram),
+              if (profile.role == StaffRole.staff)
+                Text(
+                  profile.positionName ?? 'No position assigned',
+                  style: AppTheme.requestProgram,
+                ),
+              if (profile.departmentName != null)
+                Text(profile.departmentName!, style: AppTheme.requestProgram),
+              if (profile.mustChangePassword)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Password setup required'),
+                ),
+              const SizedBox(height: 24),
+              ListTile(
+                leading: Icon(
+                  profile.isActive
+                      ? Icons.person_off_outlined
+                      : Icons.person_outline,
+                  color: profile.isActive ? AppTheme.destructive : null,
+                ),
+                title: Text(
+                  profile.isActive ? 'Deactivate' : 'Reactivate',
+                  style: profile.isActive ? AppTheme.destructiveAction : null,
+                ),
+                onTap: () => Navigator.pop(context, _StaffAction.toggle),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.mark_email_read_outlined),
+                title: const Text('Reset password / resend invite'),
+                enabled: profile.isActive,
+                onTap: profile.isActive
+                    ? () => Navigator.pop(context, _StaffAction.reset)
+                    : null,
+              ),
+              if (!profile.isActive)
+                Text(
+                  'Reactivate this account before sending a reset email.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('Reassign position'),
+                enabled: profile.role == StaffRole.staff,
+                onTap: profile.role == StaffRole.staff
+                    ? () => Navigator.pop(context, _StaffAction.reassign)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    _sheetOpen = false;
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _StaffAction.toggle:
+        await _setActive(profile, !profile.isActive);
+      case _StaffAction.reset:
+        await _sendReset(profile);
+      case _StaffAction.reassign:
+        context.go('/admin/reassign');
+    }
+  }
+
   final _busyIds = <String>{};
   final _resettingIds = <String>{};
   bool _confirming = false;
@@ -120,7 +247,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       }
     } finally {
       if (mounted) {
-        ref.invalidate(staffPageProvider(_page));
+        ref.invalidate(staffPageProvider);
         setState(() => _busyIds.remove(profile.id));
       }
     }
@@ -128,7 +255,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(staffPageProvider(_page));
+    final accounts = ref.watch(staffDirectoryProvider);
     return AccountScaffold(
       title: 'Staff',
       isRoleTab: true,
@@ -153,14 +280,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           return false;
         },
         child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(staffPageProvider(_page));
-            try {
-              await ref.read(staffPageProvider(_page).future);
-            } catch (_) {
-              // The list displays the error and retry action.
-            }
-          },
+          onRefresh: _refresh,
           child: ListView(
             padding: AppTheme.screenPadding,
             physics: const AlwaysScrollableScrollPhysics(),
@@ -170,6 +290,28 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                 subtitle: 'Manage signatory and Registrar access.',
               ),
               const SizedBox(height: 24),
+              AppTextField(
+                label: 'Search staff',
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                suffixIcon: const Icon(Icons.search),
+                onChanged: (_) => setState(() => _page = 0),
+              ),
+              const SizedBox(height: 12),
+              ListFilterChips(
+                options: const {
+                  StaffFilter.all: 'All',
+                  StaffFilter.signatories: 'Signatories',
+                  StaffFilter.registrar: 'Registrar',
+                  StaffFilter.inactive: 'Inactive',
+                },
+                value: _filter,
+                onChanged: (value) => setState(() {
+                  _filter = value;
+                  _page = 0;
+                }),
+              ),
+              const SizedBox(height: 12),
               accounts.when(
                 skipLoadingOnRefresh: false,
                 loading: () =>
@@ -177,53 +319,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                 error: (error, _) => Column(
                   children: [
                     InlineMessage(userMessage(error), isError: true),
-                    PrimaryButton(
-                      label: 'Try again',
-                      onPressed: () => ref.invalidate(staffPageProvider(_page)),
-                    ),
+                    SecondaryButton(label: 'Try again', onPressed: _refresh),
                   ],
                 ),
-                data: (staff) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (staff.isEmpty)
-                      const EmptyState(
-                        title: 'No staff accounts on this page.',
-                        icon: Icons.people_outline,
-                      ),
-                    for (final profile in staff) ...[
-                      _StaffCard(
-                        profile: profile,
-                        busy: _busyIds.contains(profile.id),
-                        resetting: _resettingIds.contains(profile.id),
-                        onToggle: () => _setActive(profile, !profile.isActive),
-                        onReset: () => _sendReset(profile),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextButton(
-                            onPressed: _page == 0
-                                ? null
-                                : () => setState(() => _page--),
-                            child: const Text('Previous'),
-                          ),
-                        ),
-                        Text('Page ${_page + 1}'),
-                        Expanded(
-                          child: TextButton(
-                            onPressed: staff.length < staffPageSize
-                                ? null
-                                : () => setState(() => _page++),
-                            child: const Text('Next'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                data: _staffList,
               ),
               // Leave room for the floating create action above the last row.
               const SizedBox(height: 80),
@@ -233,81 +332,105 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       ),
     );
   }
-}
 
-class _StaffCard extends StatelessWidget {
-  const _StaffCard({
-    required this.profile,
-    required this.busy,
-    required this.resetting,
-    required this.onToggle,
-    required this.onReset,
-  });
-  final StaffProfile profile;
-  final bool busy;
-  final bool resetting;
-  final VoidCallback onToggle;
-  final VoidCallback onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      title: profile.fullName,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(profile.email),
-          const SizedBox(height: 8),
-          Text(profile.role.label),
-          if (profile.role == StaffRole.staff)
-            Text(profile.positionName ?? 'No position assigned'),
-          if (profile.departmentName != null) Text(profile.departmentName!),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              StatusBadge(
-                status: profile.isActive
-                    ? ClearanceStatus.approved
-                    : ClearanceStatus.notReached,
-                icon: profile.isActive
-                    ? Icons.check_circle_outline
-                    : Icons.block,
-                label: profile.isActive ? 'Active' : 'Inactive',
-              ),
-              if (profile.mustChangePassword)
-                const Chip(
-                  avatar: Icon(Icons.lock_outline),
-                  label: Text('Password setup required'),
+  Widget _staffList(List<StaffProfile> staff) {
+    final filtered = filterStaff(staff, _search.text, _filter);
+    final lastPage = filtered.isEmpty
+        ? 0
+        : (filtered.length - 1) ~/ staffPageSize;
+    final page = _page.clamp(0, lastPage);
+    final visible = filtered.skip(page * staffPageSize).take(staffPageSize);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (filtered.isEmpty) ...[
+          EmptyState(
+            title: staff.isEmpty
+                ? 'No staff accounts yet'
+                : 'No matching staff',
+            message: staff.isEmpty
+                ? 'Create an account to get started.'
+                : 'Try a different name, email, position, or filter.',
+            icon: Icons.people_outline,
+          ),
+          if (staff.isNotEmpty)
+            SecondaryButton(
+              label: 'Clear search and filters',
+              onPressed: () => setState(() {
+                _search.clear();
+                _filter = StaffFilter.all;
+                _page = 0;
+              }),
+            ),
+        ],
+        for (final profile in visible) ...[
+          CompactListRow(
+            name: profile.fullName,
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  profile.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
+                Text(
+                  profile.role == StaffRole.staff
+                      ? profile.positionName ?? 'No position assigned'
+                      : profile.role.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+            trailing: _busyIds.contains(profile.id)
+                ? SizedBox.square(
+                    dimension: AppTheme.buttonIconSize,
+                    child: Semantics(
+                      label: _resettingIds.contains(profile.id)
+                          ? 'Sending email...'
+                          : 'Updating account...',
+                      child: const CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : StatusBadge(
+                    status: profile.isActive
+                        ? ClearanceStatus.approved
+                        : ClearanceStatus.notReached,
+                    icon: profile.isActive
+                        ? Icons.check_circle_outline
+                        : Icons.block,
+                    label: profile.isActive ? 'Active' : 'Inactive',
+                  ),
+            onTap: _busyIds.isNotEmpty ? null : () => _showActions(profile),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (lastPage > 0)
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: page == 0
+                      ? null
+                      : () => setState(() => _page = page - 1),
+                  child: const Text('Previous'),
+                ),
+              ),
+              Text('Page ${page + 1}'),
+              Expanded(
+                child: TextButton(
+                  onPressed: page == lastPage
+                      ? null
+                      : () => setState(() => _page = page + 1),
+                  child: const Text('Next'),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          PrimaryButton(
-            isLoading: busy && !resetting,
-            label: busy && !resetting
-                ? 'Updating…'
-                : profile.isActive
-                ? 'Deactivate'
-                : 'Reactivate',
-            icon: profile.isActive
-                ? Icons.person_off_outlined
-                : Icons.person_outline,
-            onPressed: busy ? null : onToggle,
-          ),
-          const SizedBox(height: 8),
-          SecondaryButton(
-            onPressed: busy || !profile.isActive ? null : onReset,
-            icon: Icons.mark_email_read_outlined,
-            isLoading: resetting,
-            label: resetting
-                ? 'Sending email...'
-                : 'Reset password / resend invite',
-          ),
-          if (!profile.isActive)
-            const Text('Reactivate this account before sending a reset email.'),
-        ],
-      ),
+      ],
     );
   }
 }
+
+enum _StaffAction { toggle, reset, reassign }

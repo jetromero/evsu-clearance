@@ -18,6 +18,7 @@ import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../student/domain/student_clearance.dart';
 import '../data/staff_repository.dart';
+import '../data/staff_history_repository.dart';
 
 class StaffRequestScreen extends ConsumerStatefulWidget {
   const StaffRequestScreen({super.key, required this.requestId});
@@ -57,20 +58,19 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
       Scrollable.ensureVisible(_remarksKey.currentContext!);
       return;
     }
-    if (!approve) {
-      setState(() => _confirming = true);
-      final accepted = await showAppConfirmDialog(
-        context,
-        title: 'Reject request?',
-        message:
-            '${request.name} will see your remarks and can correct their request before resubmitting to your step.',
-        confirmLabel: 'Reject',
-        destructive: true,
-      );
-      if (!mounted) return;
-      setState(() => _confirming = false);
-      if (!accepted) return;
-    }
+    setState(() => _confirming = true);
+    final accepted = await showAppConfirmDialog(
+      context,
+      title: approve ? 'Approve request?' : 'Reject request?',
+      message: approve
+          ? 'Approve ${request.reference} for ${request.name}? This records your decision and sends the request to the next step.'
+          : '${request.name} will see your remarks and can correct their request before resubmitting to your step.',
+      confirmLabel: approve ? 'Approve' : 'Reject',
+      destructive: !approve,
+    );
+    if (!mounted) return;
+    setState(() => _confirming = false);
+    if (!accepted) return;
     HapticFeedback.lightImpact();
     setState(() {
       _busy = true;
@@ -87,6 +87,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
           );
       if (!mounted) return;
       ref.invalidate(pendingRequestsProvider);
+      ref.invalidate(staffHistoryProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -119,6 +120,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
 
   Future<void> _refreshAfterFailure() async {
     ref.invalidate(pendingRequestsProvider);
+    ref.invalidate(staffHistoryProvider);
     ref.invalidate(staffRequestProvider(widget.requestId));
     try {
       await ref.read(staffRequestProvider(widget.requestId).future);
@@ -135,6 +137,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
     showSignOut: false,
     busy: _busy || _confirming,
     hasUnsavedChanges: () => _remarks.text.isNotEmpty,
+    bottomBar: _actionBar(ref.watch(staffRequestProvider(widget.requestId))),
     child: Column(
       children: [
         Expanded(
@@ -232,46 +235,6 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
                                   ),
                                 ],
                                 const SizedBox(height: 24),
-                                if (_busy && _rejecting)
-                                  PrimaryButton(
-                                    label: 'Rejecting...',
-                                    isLoading: true,
-                                    onPressed: null,
-                                  )
-                                else
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: SecondaryButton(
-                                          label: 'Reject',
-                                          icon: Icons.close,
-                                          onPressed: _busy || _confirming
-                                              ? null
-                                              : () => _decide(
-                                                  request,
-                                                  approve: false,
-                                                ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: PrimaryButton(
-                                          label: _busy
-                                              ? 'Approving...'
-                                              : 'Approve',
-                                          isLoading: _busy,
-                                          icon: Icons.check,
-                                          onPressed: _busy || _confirming
-                                              ? null
-                                              : () => _decide(
-                                                  request,
-                                                  approve: true,
-                                                ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                const SizedBox(height: 24),
                                 const SectionHeader(
                                   title: 'Signatory sequence',
                                   compact: true,
@@ -318,4 +281,41 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
       ],
     ),
   );
+  Widget? _actionBar(AsyncValue<StaffRequest?> state) {
+    final request = state.asData?.value;
+    if (request == null || state.isLoading || state.hasError) return null;
+    return DecoratedBox(
+      key: const ValueKey('review-action-bar'),
+      decoration: AppTheme.fixedActionBarDecoration,
+      child: Padding(
+        padding: AppTheme.screenPadding,
+        child: Row(
+          children: [
+            Expanded(
+              child: SecondaryButton(
+                label: _busy && _rejecting ? 'Rejecting...' : 'Reject',
+                icon: Icons.close,
+                outlined: true,
+                isLoading: _busy && _rejecting,
+                onPressed: _busy || _confirming
+                    ? null
+                    : () => _decide(request, approve: false),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: PrimaryButton(
+                label: _busy && !_rejecting ? 'Approving...' : 'Approve',
+                icon: Icons.check,
+                isLoading: _busy && !_rejecting,
+                onPressed: _busy || _confirming
+                    ? null
+                    : () => _decide(request, approve: true),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

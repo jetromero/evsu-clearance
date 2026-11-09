@@ -80,6 +80,14 @@ void main() {
       final requests = await repository.listPending(0);
       expect(queries.single.path, '/rest/v1/clearance_requests');
       expect(queries.single.queryParameters['status'], 'eq.in_progress');
+      expect(
+        queries.single.queryParameters['select'],
+        contains('became_actionable_at'),
+      );
+      expect(
+        queries.single.queryParameters['select'],
+        isNot(contains('birthdate')),
+      );
       expect(requests.single.name, 'Test Student');
       expect(requests.single.program, 'Test Program');
       expect(requests.single.position, 'Accountant Designate');

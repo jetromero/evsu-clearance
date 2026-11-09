@@ -107,7 +107,7 @@ class SupabaseStaffRepository implements StaffRepository {
       // current_step_exists. Name the request_id relationship so Supabase
       // returns the whole sequence without an ambiguous-relationship error.
       'clearance_approvals!clearance_approvals_request_id_fkey'
-      '(step_order,position_name,status,acted_at,remarks)';
+      '(step_order,position_name,status,became_actionable_at,acted_at,remarks)';
 
   @override
   Future<List<StaffRequest>> listPending(int page) async {

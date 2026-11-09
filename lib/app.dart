@@ -23,6 +23,7 @@ import 'core/navigation/role_shell.dart';
 import 'core/navigation/queue_counts.dart';
 import 'auth/domain/staff_profile.dart';
 import 'staff/presentation/staff_history_screen.dart';
+import 'staff/data/staff_history_repository.dart';
 import 'core/widgets/session_loading_screen.dart';
 import 'admin/data/admin_repository.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
@@ -281,6 +282,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         ref.invalidate(verifyCountProvider);
         ref.invalidate(confirmCountProvider);
         ref.invalidate(pendingCountProvider);
+        ref.invalidate(staffHistoryProvider);
+        ref.invalidate(doneTodayProvider);
       }
       _router.refresh();
     });

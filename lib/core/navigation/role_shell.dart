@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/domain/staff_profile.dart';
+import '../../staff/data/staff_history_repository.dart';
 import 'queue_counts.dart';
 
 /// Each branch has its own Navigator. Switching tabs preserves forms, filters,
@@ -40,6 +41,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
         setState(() => _confirm = next);
       }, fireImmediately: true);
     } else if (widget.role == StaffRole.staff) {
+      ref.listenManual(doneTodayProvider, (_, _) {});
       ref.listenManual(pendingCountProvider, (_, next) {
         setState(() => _pending = next);
       }, fireImmediately: true);

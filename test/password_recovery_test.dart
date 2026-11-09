@@ -241,6 +241,7 @@ void main() {
       FakeLinks(),
       admin: admin,
     );
+    await tapText(tester, 'Test Staff');
     await tapText(tester, 'Reset password / resend invite');
     await tapText(tester, 'Send email');
     expect(admin.resetEmails, 1);
@@ -259,13 +260,12 @@ void main() {
       FakeLinks(),
       admin: admin,
     );
-    final button = tester.widget<OutlinedButton>(
-      find.ancestor(
-        of: find.text('Reset password / resend invite'),
-        matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
-      ),
+    await tapText(tester, 'Test Staff');
+    final action = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Reset password / resend invite'),
     );
-    expect(button.onPressed, isNull);
+    expect(action.enabled, isFalse);
+    expect(action.onTap, isNull);
     expect(admin.resetEmails, 0);
   });
 }

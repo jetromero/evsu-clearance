@@ -35,7 +35,8 @@ Future<void> press(WidgetTester tester, String text) async {
       (widget) =>
           widget is FilledButton ||
           widget is OutlinedButton ||
-          widget is FloatingActionButton,
+          widget is FloatingActionButton ||
+          widget is ListTile,
     ),
   );
   await tester.ensureVisible(button);
@@ -230,6 +231,7 @@ void main() {
       ),
       admin: admin,
     );
+    await press(tester, 'Test Staff');
     await press(tester, 'Deactivate');
     await tester.tap(
       find.descendant(
@@ -239,7 +241,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(admin.toggles, 1);
-    expect(find.text('Inactive'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Inactive'), findsOneWidget);
+    await press(tester, 'Test Staff');
     await press(tester, 'Reactivate');
     await tester.tap(
       find.descendant(

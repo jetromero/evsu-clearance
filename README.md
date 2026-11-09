@@ -6,8 +6,11 @@ home screens. Admin can create, list, deactivate, and reactivate staff accounts.
 Students can request clearance and check status without an account.
 
 Role tabs, account menus, and phone test steps are described in the
-[navigation guide](docs/role_navigation.md). This layout update needs no new
-database migration or Edge Function deployment.
+[navigation guide](docs/role_navigation.md).
+
+Compact staff lists, the five-day signatory queue, and private signatory History
+are covered in the [staff lists and History guide](docs/staff_lists_and_history.md).
+Apply migration 013 to enable History and its Philippine-date daily total.
 
 For an installable Android release, follow the
 [step-by-step APK and private signing guide](docs/android_release.md).

@@ -42,6 +42,20 @@ abstract final class AppTheme {
   static const referenceQrPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
   static const accountAvatarRadius = 16.0;
+  static const listAvatarRadius = 18.0;
+  static const compactRowHeight = 64.0;
+  static const compactRowVerticalPadding = 4.0;
+  static TextStyle get listRowTitle => _ui(15, weight: FontWeight.w500);
+  static TextStyle get listRowSubtitle =>
+      _ui(12, color: muted).copyWith(height: 1.25);
+  static TextStyle get listInitials =>
+      _ui(12, weight: FontWeight.w600, color: maroon);
+  static TextStyle get destructiveAction =>
+      _ui(15, weight: FontWeight.w500, color: destructive);
+  static BoxDecoration get fixedActionBarDecoration => const BoxDecoration(
+    color: surface,
+    border: Border(top: BorderSide(color: border)),
+  );
 
   // Analytics series use muted editorial colors, separate from status colors.
   static const chartColors = [

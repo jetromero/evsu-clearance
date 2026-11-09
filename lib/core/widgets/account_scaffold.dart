@@ -21,6 +21,7 @@ class AccountScaffold extends ConsumerStatefulWidget {
     this.busy = false,
     this.isRoleTab = false,
     this.floatingActionButton,
+    this.bottomBar,
   });
   final String title;
   final Widget child;
@@ -32,6 +33,7 @@ class AccountScaffold extends ConsumerStatefulWidget {
   final bool busy;
   final bool isRoleTab;
   final Widget? floatingActionButton;
+  final Widget? bottomBar;
 
   @override
   ConsumerState<AccountScaffold> createState() => _AccountScaffoldState();
@@ -221,6 +223,7 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
             children: [
               const OfflineBanner(),
               Expanded(child: widget.child),
+              if (widget.bottomBar != null) widget.bottomBar!,
             ],
           ),
         ),

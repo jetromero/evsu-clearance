@@ -4,87 +4,13 @@ import 'package:evsu_clearance/app.dart';
 import 'package:evsu_clearance/auth/application/auth_controller.dart';
 import 'package:evsu_clearance/auth/data/auth_repository.dart';
 import 'package:evsu_clearance/auth/domain/staff_profile.dart';
-import 'package:evsu_clearance/core/utils/app_error.dart';
 import 'package:evsu_clearance/staff/data/staff_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_repositories.dart';
-
-class FakeStaffRepository implements StaffRepository {
-  final request = StaffRequest({
-    'id': 'request-1',
-    'reference_code': 'EVSU-ABC23456',
-    'student_name': 'Test Student',
-    'student_id': '2026-001',
-    'submitted_at': '2026-10-28T02:00:00Z',
-    'current_step_order': 2,
-    'student_type_code': 'alumni',
-    'undergraduate_category': null,
-    'programs': {'name': 'Test Program'},
-    'academic_terms': {'name': 'Test Term'},
-    'clearance_approvals': [
-      {
-        'step_order': 1,
-        'position_name': 'First office',
-        'status': 'approved',
-        'acted_at': '2026-10-29',
-      },
-      {
-        'step_order': 2,
-        'position_name': 'Accountant Designate',
-        'status': 'pending',
-      },
-      {
-        'step_order': 3,
-        'position_name': 'Last office',
-        'status': 'not_reached',
-      },
-    ],
-  });
-  bool pending = true, fail = false, failLoad = false;
-  bool loseResponse = false;
-  String outcome = 'in_progress';
-  int decisions = 0, loads = 0, lists = 0;
-  int? step;
-  bool? approved;
-  String? remarks;
-  Completer<void>? decision;
-
-  @override
-  Future<List<StaffRequest>> listPending(int page) async {
-    lists++;
-    if (failLoad) throw const AppException('Could not load requests.');
-    return pending && page == 0 ? [request] : [];
-  }
-
-  @override
-  Future<StaffRequest?> loadPending(String id) async {
-    loads++;
-    return pending ? request : null;
-  }
-
-  @override
-  Future<String> decide(
-    String id,
-    int step, {
-    required bool approve,
-    required String remarks,
-  }) async {
-    decisions++;
-    this.step = step;
-    approved = approve;
-    this.remarks = remarks.trim();
-    if (decision != null) await decision!.future;
-    if (loseResponse) pending = false;
-    if (fail || loseResponse) {
-      throw const AppException('Connection lost. Refresh before retrying.');
-    }
-    pending = false;
-    return approve ? outcome : 'rejected';
-  }
-}
+import 'support/fake_staff_repository.dart';
 
 Future<void> openStaff(WidgetTester tester, FakeStaffRepository repo) async {
   tester.view.physicalSize = const Size(360, 800);
@@ -126,6 +52,33 @@ Future<void> press(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'Review bar stays fixed while scrolling; approval can be cancelled',
+    (tester) async {
+      final repo = FakeStaffRepository();
+      await openStaff(tester, repo);
+      await press(tester, 'Test Student');
+      final bar = find.byKey(const ValueKey('review-action-bar'));
+      final originalY = tester.getTopLeft(bar).dy;
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(bar).dy, originalY);
+      await press(tester, 'Approve');
+      expect(find.text('Approve request?'), findsOneWidget);
+      expect(repo.decisions, 0);
+      await press(tester, 'Cancel');
+      expect(repo.decisions, 0);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(bar).dy, lessThanOrEqualTo(520));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('Only ready staff can open a request detail route', () {
     for (final role in StaffRole.values) {
       final state = AccessState(
@@ -169,6 +122,7 @@ void main() {
           'Documents checked.',
         );
         await press(tester, 'Approve');
+        await press(tester, 'Approve');
         expect(repo.decisions, 1);
         expect(repo.approved, isTrue);
         expect(repo.step, 2);
@@ -197,6 +151,14 @@ void main() {
       await tester.ensureVisible(find.text('Approve'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+      expect(repo.decisions, 0);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.widgetWithText(FilledButton, 'Approve'),
+        ),
+      );
       await tester.pump();
       expect(find.text('Approving...'), findsOneWidget);
       await tester.tap(find.text('Approving...'));
@@ -247,6 +209,7 @@ void main() {
       await press(tester, 'Test Student');
       await tester.enterText(find.byType(TextFormField), 'Keep these remarks.');
       await press(tester, 'Approve');
+      await press(tester, 'Approve');
       expect(
         find.text('Connection lost. Refresh before retrying.'),
         findsOneWidget,
@@ -254,6 +217,7 @@ void main() {
       expect(find.text('Keep these remarks.'), findsOneWidget);
       expect(repo.loads, greaterThan(1));
       repo.fail = false;
+      await press(tester, 'Approve');
       await press(tester, 'Approve');
       expect(repo.decisions, 2);
       expect(find.text('No pending requests'), findsOneWidget);
@@ -266,6 +230,7 @@ void main() {
       final repo = FakeStaffRepository()..loseResponse = true;
       await openStaff(tester, repo);
       await press(tester, 'Test Student');
+      await press(tester, 'Approve');
       await press(tester, 'Approve');
       expect(find.text('Request no longer pending'), findsOneWidget);
       expect(find.text('Approve'), findsNothing);

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../registrar/data/registrar_repository.dart';
-import '../../staff/data/staff_repository.dart';
+import '../../staff/presentation/pending_queue.dart';
 
 // Reuse the guarded queue providers and their existing server calls. Watching
 // each page also updates the badge after an action or pull-to-refresh.
@@ -36,9 +36,5 @@ final confirmCountProvider = FutureProvider.autoDispose<int>(
 );
 
 final pendingCountProvider = FutureProvider.autoDispose<int>(
-  (ref) => _countPages(
-    ref,
-    pendingRequestPageSize,
-    (page) => ref.watch(pendingRequestsProvider(page).future),
-  ),
+  (ref) async => (await ref.watch(pendingQueueProvider.future)).length,
 );

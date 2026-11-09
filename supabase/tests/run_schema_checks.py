@@ -1098,6 +1098,64 @@ try:
         check(not resubmit(request_id, student)['accepted'], f'{student}: completion cannot be reopened')
     check(rpc('submit_clearance_request', submit('AUDIT-EXEMPT', 'regular_fhe'))['status'] == 'not_required',
           'Final schema: regular FHE-covered student remains exempt')
+    # Signatories can read only their OWN historical decisions through this RPC.
+    # Request/table RLS stays restricted to their current actionable queue.
+    migration = root / 'supabase/migrations/202611090013_signatory_history.sql'
+    sql(migration.read_text(encoding='utf-8'))
+    sql(migration.read_text(encoding='utf-8'))
+    check(True, 'Signatory history migration applies and can be rerun')
+
+    def signatory_history(actor='accountant', **params):
+        return rpc('get_signatory_history', params, role='authenticated', actor=uid(actor))
+
+    rpc('get_signatory_history', {}, role='anon', error='permission denied')
+    for actor in ('admin', 'registrar', 'disabled', 'password-required', 'unprovisioned'):
+        rpc('get_signatory_history', {}, role='authenticated', actor=uid(actor), error='active signatory')
+    for method in ('recovery', 'invite'):
+        claims = "SET request.jwt.claims = " + quote(json.dumps({'amr': [{'method': method}]})) + ';'
+        sql(claims + 'select public.get_signatory_history();', role='authenticated',
+            actor=uid('accountant'), error='active signatory')
+    rpc('get_signatory_history', dict(p_page=-1), role='authenticated', actor=uid('accountant'), error='valid history page')
+    rpc('get_signatory_history', dict(p_page=None), role='authenticated', actor=uid('accountant'), error='valid history page')
+    rpc('get_signatory_history', dict(p_action='confirmed'), role='authenticated', actor=uid('accountant'), error='filter')
+    rpc('get_signatory_history', dict(p_search='x' * 201), role='authenticated', actor=uid('accountant'), error='200 characters')
+    check(True, 'History rejects anonymous, wrong-role, blocked, recovery and invalid requests')
+
+    result = signatory_history()
+    expected = int(sql(f"select count(*) from public.audit_log where actor_id='{uid('accountant')}' "
+                       "and actor_role='staff' and action in ('approved','rejected') and step_order is not null;"))
+    expected_today = int(sql(f"select count(*) from public.audit_log where actor_id='{uid('accountant')}' "
+                             "and actor_role='staff' and action in ('approved','rejected') and step_order is not null "
+                             "and occurred_at >= (date_trunc('day', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila') "
+                             "and occurred_at < (date_trunc('day', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila') + interval '1 day';"))
+    check(result['total_count'] == expected and result['done_today'] == expected_today,
+          'History total and Manila daily count match immutable own audit decisions')
+    entries = list(result['items'])
+    for page in range(1, (expected + 24) // 25):
+        entries.extend(signatory_history(p_page=page)['items'])
+    expected_ids = set(json.loads(sql(f"select coalesce(json_agg(id), '[]'::json) from public.audit_log "
+                                     f"where actor_id='{uid('accountant')}' and actor_role='staff' "
+                                     "and action in ('approved','rejected') and step_order is not null;")))
+    check(len(entries) == expected and {row['id'] for row in entries} == expected_ids,
+          'Paginated history includes own saved decisions after request completion and reassignment')
+    check(all(not ({'birthdate', 'email', 'device_push_token', 'actor_id'} & row.keys()) for row in entries),
+          'History never returns lookup credentials, contact details, tokens or staff identities')
+    check(all(row['action'] == 'approved' for row in signatory_history(p_action='approved')['items']),
+          'History approval filter is applied on the server')
+    check(signatory_history(p_search='no-matching-student-xxxxx')['total_count'] == 0
+          and signatory_history(p_search='no-matching-student-xxxxx')['done_today'] == expected_today,
+          'Search filters history without filtering the daily total')
+    check(signatory_history(p_search="'%_")['total_count'] == 0,
+          'Search treats SQL punctuation and wildcard characters as literal text')
+    if entries:
+        scoped = signatory_history(p_search=entries[0]['reference_code'])
+        check(all(row['request_id'] == entries[0]['request_id'] for row in scoped['items']),
+              'Reference search returns only the matching request history')
+    completed_request = sql(f"select request_id from public.audit_log where actor_id='{uid('accountant')}' "
+                            "and action='approved' and request_id in (select id from public.clearance_requests where status='completed') limit 1;")
+    check(completed_request and not visible(completed_request, 'accountant'),
+          'Own history does not broaden direct access to completed requests')
+
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

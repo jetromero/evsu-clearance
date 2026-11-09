@@ -1,8 +1,9 @@
 # Role tabs and account menu
 
-This update changes navigation and layout only. Existing Supabase repositories,
-database functions, permissions, and clearance decisions are unchanged. No new
-migration or Edge Function deployment is required.
+Role tabs preserve the existing clearance decisions and account-management
+actions. The current Staff and Signatory layouts also use the protected History
+read from migration 013; see the [staff lists and History guide](staff_lists_and_history.md)
+for its setup. No Edge Function deployment is required.
 
 The bottom tabs are:
 
@@ -22,9 +23,9 @@ They reload after decisions and pull-to-refresh; they are not realtime counters.
 No badge appears while loading, after a load error, or when the queue is empty.
 Counting uses the existing paginated calls, so larger queues take more calls.
 
-There was no existing signatory history screen or repository query to move.
-History therefore displays an availability message. It does not claim that past
-decisions are empty, and this update does not add a new history backend.
+The later [staff lists and History update](staff_lists_and_history.md) adds a
+protected own-decision History read and daily totals with migration 013. It also
+adds compact staff actions, search/filter chips, queue timing and overdue badges.
 
 ## Run the checks
 
@@ -62,7 +63,8 @@ public Supabase settings in `.env` and existing test accounts for all three role
    decreases. Test cancelling the completion and rejection confirmation dialogs.
 5. Signatory: check Pending and History. Open a pending request, confirm that its
    app bar has only Back and a title, then return. Approve or reject a test request
-   and check the Pending badge. History should show its availability message.
+   and check the Pending badge. With migration 013 applied, History shows only
+   that account's own saved decisions.
 6. On each role tab, tap the avatar: check the account name and role. Choose Log
    out, cancel once, then confirm. Check the blocking "Signing out..." message,
    return to Home, and working Staff Login back arrow after logout. Sign in with
