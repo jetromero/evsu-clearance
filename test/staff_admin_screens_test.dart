@@ -32,7 +32,10 @@ Future<void> press(WidgetTester tester, String text) async {
   final button = find.ancestor(
     of: find.text(text),
     matching: find.byWidgetPredicate(
-      (widget) => widget is FilledButton || widget is OutlinedButton,
+      (widget) =>
+          widget is FilledButton ||
+          widget is OutlinedButton ||
+          widget is FloatingActionButton,
     ),
   );
   await tester.ensureVisible(button);
@@ -58,7 +61,10 @@ void main() {
         ),
         admin: admin,
       );
-      final link = find.text('Reassign a position');
+      final link = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Positions'),
+      );
       await tester.ensureVisible(link);
       await tester.pumpAndSettle();
       await tester.tap(link);
@@ -113,7 +119,7 @@ void main() {
       );
       await press(tester, 'Sign in');
       expect(find.text('Email or password is incorrect.'), findsOneWidget);
-      expect(find.text('Staff home'), findsNothing);
+      expect(find.text('Pending requests'), findsNothing);
       expect(find.text('Sign up'), findsNothing);
     },
   );
@@ -127,7 +133,11 @@ void main() {
           FakeAuthRepository(profile: testProfile(role: role), signedIn: true),
           admin: FakeAdminRepository(),
         );
-        final title = '${role == StaffRole.staff ? 'Staff' : role.label} home';
+        final title = switch (role) {
+          StaffRole.admin => 'Staff accounts',
+          StaffRole.registrar => 'Verify requests',
+          StaffRole.staff => 'Pending requests',
+        };
         expect(find.text(title), findsOneWidget);
         final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
         router.go(role == StaffRole.admin ? '/staff' : '/admin/create');
@@ -179,7 +189,7 @@ void main() {
         'MyNewPassword123!',
       );
       await press(tester, 'Sign in');
-      expect(find.text('Staff home'), findsOneWidget);
+      expect(find.text('Pending requests'), findsOneWidget);
     },
   );
 
@@ -205,7 +215,7 @@ void main() {
     );
     await press(tester, 'Set password');
     expect(find.text('Password could not be changed.'), findsOneWidget);
-    expect(find.text('Staff home'), findsNothing);
+    expect(find.text('Pending requests'), findsNothing);
   });
 
   testWidgets('Admin deactivates and reactivates a listed account', (
@@ -297,7 +307,7 @@ void main() {
       expect(find.text('TemporaryTestPassword123!'), findsOneWidget);
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
-      expect(find.text('Admin home'), findsOneWidget);
+      expect(find.text('Staff accounts'), findsOneWidget);
       expect(find.text('TemporaryTestPassword123!'), findsNothing);
       expect(tester.takeException(), isNull);
     },

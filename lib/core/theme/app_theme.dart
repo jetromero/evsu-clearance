@@ -41,6 +41,7 @@ abstract final class AppTheme {
   // A clear margin around the QR helps phone cameras recognize its edges.
   static const referenceQrPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
+  static const accountAvatarRadius = 16.0;
 
   // Analytics series use muted editorial colors, separate from status colors.
   static const chartColors = [
@@ -148,6 +149,35 @@ abstract final class AppTheme {
         );
     return ThemeData(
       useMaterial3: true,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: maroon,
+        foregroundColor: surface,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: _buttonShape,
+        extendedTextStyle: type.labelLarge,
+        iconSize: buttonIconSize,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: surface,
+        elevation: 0,
+        indicatorColor: scheme.primaryContainer,
+        labelTextStyle: WidgetStatePropertyAll(type.labelMedium),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 20,
+            color: states.contains(WidgetState.selected) ? maroon : muted,
+          ),
+        ),
+      ),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: maroon,
+        textColor: surface,
+        textStyle: type.labelSmall,
+      ),
       brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,

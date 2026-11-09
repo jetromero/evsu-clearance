@@ -5,6 +5,10 @@ Staff Login, complete required first-login password setup, and reach their own
 home screens. Admin can create, list, deactivate, and reactivate staff accounts.
 Students can request clearance and check status without an account.
 
+Role tabs, account menus, and phone test steps are described in the
+[navigation guide](docs/role_navigation.md). This layout update needs no new
+database migration or Edge Function deployment.
+
 For an installable Android release, follow the
 [step-by-step APK and private signing guide](docs/android_release.md).
 Release identity: **EVSU Clearance**, `ph.edu.evsu.evsu_clearance`, **1.0.0+1**.

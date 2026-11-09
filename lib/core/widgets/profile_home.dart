@@ -15,30 +15,27 @@ class ProfileHome extends ConsumerWidget {
     final profile = ref.watch(authControllerProvider).profile;
     return AccountScaffold(
       title: title,
-      actions: [
-        IconButton(
-          tooltip: 'Refresh account',
-          icon: const Icon(Icons.refresh),
-          onPressed: () => ref.read(authControllerProvider.notifier).refresh(),
-        ),
-      ],
-      child: SingleChildScrollView(
-        padding: AppTheme.screenPadding,
-        child: AppCard(
-          title: profile == null ? 'Welcome' : 'Welcome, ${profile.fullName}',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Signed in as ${profile?.role.label ?? 'staff'}.'),
-              if (profile?.positionName != null) ...[
-                const SizedBox(height: 12),
-                Text('Position: ${profile!.positionName}'),
+      child: RefreshIndicator(
+        onRefresh: () => ref.read(authControllerProvider.notifier).refresh(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppTheme.screenPadding,
+          child: AppCard(
+            title: profile == null ? 'Welcome' : 'Welcome, ${profile.fullName}',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Signed in as ${profile?.role.label ?? 'staff'}.'),
+                if (profile?.positionName != null) ...[
+                  const SizedBox(height: 12),
+                  Text('Position: ${profile!.positionName}'),
+                ],
+                if (profile?.departmentName != null) ...[
+                  const SizedBox(height: 12),
+                  Text('Department: ${profile!.departmentName}'),
+                ],
               ],
-              if (profile?.departmentName != null) ...[
-                const SizedBox(height: 12),
-                Text('Department: ${profile!.departmentName}'),
-              ],
-            ],
+            ),
           ),
         ),
       ),

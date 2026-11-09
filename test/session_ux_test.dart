@@ -81,11 +81,13 @@ void main() {
     (tester) async {
       final auth = SlowLogoutRepository();
       await open(tester, auth);
-      await tap(tester, find.byTooltip('Log out'));
+      await tap(tester, find.byTooltip('Account'));
+      await tap(tester, find.widgetWithText(ListTile, 'Log out'));
       expect(find.text('Are you sure you want to log out?'), findsOneWidget);
       await tap(tester, find.text('Cancel'));
       expect(auth.logouts, 0);
-      await tap(tester, find.byTooltip('Log out'));
+      await tap(tester, find.byTooltip('Account'));
+      await tap(tester, find.widgetWithText(ListTile, 'Log out'));
       await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -127,6 +129,6 @@ void main() {
     expect(find.text('Loading your account...'), findsOneWidget);
     auth.pendingProfile!.complete(testProfile());
     await tester.pumpAndSettle();
-    expect(find.text('Staff home'), findsOneWidget);
+    expect(find.text('Pending requests'), findsOneWidget);
   });
 }

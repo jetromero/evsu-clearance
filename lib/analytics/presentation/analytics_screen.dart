@@ -22,7 +22,8 @@ import '../data/analytics_csv.dart';
 import '../../core/widgets/csv_export_button.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
-  const AnalyticsScreen({super.key});
+  const AnalyticsScreen({super.key, this.isRoleTab = false});
+  final bool isRoleTab;
 
   @override
   ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
@@ -59,6 +60,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final role = ref.watch(authControllerProvider).profile?.role;
     return AccountScaffold(
       title: 'Analytics',
+      isRoleTab: widget.isRoleTab,
       alwaysShowBack: true,
       backFallback: role == StaffRole.admin ? '/admin' : '/registrar',
       child: Column(

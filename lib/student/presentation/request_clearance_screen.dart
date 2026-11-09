@@ -139,13 +139,6 @@ class _RequestClearanceScreenState
               _destination != null ||
               _consent),
       showSignOut: false,
-      actions: [
-        if (!_resubmitting)
-          TextButton(
-            onPressed: _busy ? null : () => context.push('/student/status'),
-            child: const Text('Check Status'),
-          ),
-      ],
       child: Column(
         children: [
           Expanded(
@@ -154,35 +147,50 @@ class _RequestClearanceScreenState
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
-                  child: _reference != null
-                      ? _receipt()
-                      : ref
-                            .watch(studentOptionsProvider)
-                            .when(
-                              loading: () => const LoadingSkeleton(
-                                label: 'Loading student options',
-                              ),
-                              error: (error, _) => AppCard(
-                                child: Column(
-                                  children: [
-                                    InlineMessage(
-                                      error is AppException
-                                          ? error.message
-                                          : 'Could not load student options. Check your connection and try again.',
-                                      isError: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!_resubmitting && _reference == null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => context.push('/student/status'),
+                            child: const Text('Check Status'),
+                          ),
+                        ),
+                      _reference != null
+                          ? _receipt()
+                          : ref
+                                .watch(studentOptionsProvider)
+                                .when(
+                                  loading: () => const LoadingSkeleton(
+                                    label: 'Loading student options',
+                                  ),
+                                  error: (error, _) => AppCard(
+                                    child: Column(
+                                      children: [
+                                        InlineMessage(
+                                          error is AppException
+                                              ? error.message
+                                              : 'Could not load student options. Check your connection and try again.',
+                                          isError: true,
+                                        ),
+                                        PrimaryButton(
+                                          label: 'Try again',
+                                          icon: Icons.refresh,
+                                          onPressed: () => ref.invalidate(
+                                            studentOptionsProvider,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    PrimaryButton(
-                                      label: 'Try again',
-                                      icon: Icons.refresh,
-                                      onPressed: () => ref.invalidate(
-                                        studentOptionsProvider,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                                  data: _requestForm,
                                 ),
-                              ),
-                              data: _requestForm,
-                            ),
+                    ],
+                  ),
                 ),
               ),
             ),

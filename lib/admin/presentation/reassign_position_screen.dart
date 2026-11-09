@@ -16,7 +16,8 @@ import '../../core/widgets/section_header.dart';
 import '../data/admin_repository.dart';
 
 class ReassignPositionScreen extends ConsumerStatefulWidget {
-  const ReassignPositionScreen({super.key});
+  const ReassignPositionScreen({super.key, this.isRoleTab = false});
+  final bool isRoleTab;
 
   @override
   ConsumerState<ReassignPositionScreen> createState() =>
@@ -110,6 +111,7 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Reassign position',
+    isRoleTab: widget.isRoleTab,
     alwaysShowBack: true,
     backFallback: '/admin',
     busy: _blocked,

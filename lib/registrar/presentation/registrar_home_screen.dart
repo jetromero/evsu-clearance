@@ -79,7 +79,8 @@ class _RegistrarHomeScreenState extends ConsumerState<RegistrarHomeScreen> {
   Widget build(BuildContext context) {
     final requests = ref.watch(registrarQueueProvider(_page));
     return AccountScaffold(
-      title: 'Registrar home',
+      title: 'Verify',
+      isRoleTab: true,
       busy: _busyId != null,
       child: Column(
         children: [
@@ -90,30 +91,6 @@ class _RegistrarHomeScreenState extends ConsumerState<RegistrarHomeScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: AppTheme.screenPadding,
                 children: [
-                  SecondaryButton(
-                    label: 'Executive analytics',
-                    icon: Icons.bar_chart,
-                    onPressed: _busyId != null
-                        ? null
-                        : () => context.push('/analytics'),
-                  ),
-                  const SizedBox(height: 12),
-                  SecondaryButton(
-                    label: 'Request lists & CSV',
-                    icon: Icons.list_alt_outlined,
-                    onPressed: _busyId != null
-                        ? null
-                        : () => context.push('/requests'),
-                  ),
-                  const SizedBox(height: 12),
-                  SecondaryButton(
-                    label: 'Final confirmation',
-                    icon: Icons.task_alt,
-                    onPressed: _busyId != null
-                        ? null
-                        : () => context.push('/registrar/final'),
-                  ),
-                  const SizedBox(height: 24),
                   const SectionHeader(
                     title: 'Verify requests',
                     subtitle:

@@ -19,6 +19,10 @@ import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/navigation/role_shell.dart';
+import 'core/navigation/queue_counts.dart';
+import 'auth/domain/staff_profile.dart';
+import 'staff/presentation/staff_history_screen.dart';
 import 'core/widgets/session_loading_screen.dart';
 import 'admin/data/admin_repository.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
@@ -52,7 +56,9 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       _notificationOpenSubscription;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   Uri? _lastLink;
+  final _rootNavigatorKey = GlobalKey<NavigatorState>();
   late final GoRouter _router = GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/',
     overridePlatformDefaultLocation: true,
     redirect: (context, state) =>
@@ -60,15 +66,13 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     routes: [
       GoRoute(
         path: '/requests',
-        builder: (context, state) => const RequestListScreen(),
+        redirect: (context, state) =>
+            '${ref.read(authControllerProvider).profile!.role.homePath}/requests',
       ),
       GoRoute(
         path: '/analytics',
-        builder: (context, state) => const AnalyticsScreen(),
-      ),
-      GoRoute(
-        path: '/registrar/final',
-        builder: (context, state) => const FinalConfirmationScreen(),
+        redirect: (context, state) =>
+            '${ref.read(authControllerProvider).profile!.role.homePath}/analytics',
       ),
       GoRoute(
         path: '/staff/request/:id',
@@ -90,10 +94,6 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
                 resubmission: state.extra as StudentResubmission,
               )
             : const CheckStatusScreen(),
-      ),
-      GoRoute(
-        path: '/admin/reassign',
-        builder: (context, state) => const ReassignPositionScreen(),
       ),
       GoRoute(
         path: '/student/request',
@@ -132,17 +132,109 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         path: '/auth/change-password',
         builder: (context, state) => const ChangePasswordScreen(),
       ),
-      GoRoute(
-        path: '/staff',
-        builder: (context, state) => const StaffHomeScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) =>
+            RoleShell(role: StaffRole.admin, navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin',
+                builder: (context, state) => const AdminHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/requests',
+                builder: (context, state) =>
+                    const RequestListScreen(isRoleTab: true),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/analytics',
+                builder: (context, state) =>
+                    const AnalyticsScreen(isRoleTab: true),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/reassign',
+                builder: (context, state) =>
+                    const ReassignPositionScreen(isRoleTab: true),
+              ),
+            ],
+          ),
+        ],
       ),
-      GoRoute(
-        path: '/registrar',
-        builder: (context, state) => const RegistrarHomeScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) =>
+            RoleShell(role: StaffRole.registrar, navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/registrar',
+                builder: (context, state) => const RegistrarHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/registrar/final',
+                builder: (context, state) =>
+                    const FinalConfirmationScreen(isRoleTab: true),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/registrar/requests',
+                builder: (context, state) =>
+                    const RequestListScreen(isRoleTab: true),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/registrar/analytics',
+                builder: (context, state) =>
+                    const AnalyticsScreen(isRoleTab: true),
+              ),
+            ],
+          ),
+        ],
       ),
-      GoRoute(
-        path: '/admin',
-        builder: (context, state) => const AdminHomeScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) =>
+            RoleShell(role: StaffRole.staff, navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/staff',
+                builder: (context, state) => const StaffHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/staff/history',
+                builder: (context, state) => const StaffHistoryScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/admin/create',
@@ -186,6 +278,9 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         ref.invalidate(analyticsTermsProvider);
         ref.invalidate(analyticsDataProvider);
         ref.invalidate(requestListProvider);
+        ref.invalidate(verifyCountProvider);
+        ref.invalidate(confirmCountProvider);
+        ref.invalidate(pendingCountProvider);
       }
       _router.refresh();
     });

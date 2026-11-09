@@ -164,7 +164,7 @@ void main() {
       );
       final links = FakeLinks();
       await open(tester, auth, links, admin: FakeAdminRepository());
-      expect(find.text('Admin home'), findsOneWidget);
+      expect(find.text('Staff accounts'), findsOneWidget);
       links.events.add(
         Uri.parse('ph.edu.evsu.clearance://other/reset-password'),
       );
@@ -188,7 +188,7 @@ void main() {
       )..isRecoverySession = true;
       await open(tester, auth, FakeLinks());
       expect(find.text('Set new password'), findsOneWidget);
-      expect(find.text('Registrar home'), findsNothing);
+      expect(find.text('Verify requests'), findsNothing);
     },
   );
 

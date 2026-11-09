@@ -19,7 +19,8 @@ import '../../student/domain/student_clearance.dart';
 import '../data/registrar_repository.dart';
 
 class FinalConfirmationScreen extends ConsumerStatefulWidget {
-  const FinalConfirmationScreen({super.key});
+  const FinalConfirmationScreen({super.key, this.isRoleTab = false});
+  final bool isRoleTab;
   @override
   ConsumerState<FinalConfirmationScreen> createState() =>
       _FinalConfirmationScreenState();
@@ -93,6 +94,7 @@ class _FinalConfirmationScreenState
     final requests = ref.watch(registrarFinalQueueProvider(_page));
     return AccountScaffold(
       title: 'Final confirmation',
+      isRoleTab: widget.isRoleTab,
       alwaysShowBack: true,
       backFallback: '/registrar',
       busy: _busyId != null,

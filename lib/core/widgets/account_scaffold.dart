@@ -6,7 +6,6 @@ import '../../auth/application/auth_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_error.dart';
 import 'app_confirm_dialog.dart';
-import 'evsu_logo.dart';
 import 'offline_banner.dart';
 
 class AccountScaffold extends ConsumerStatefulWidget {
@@ -20,6 +19,8 @@ class AccountScaffold extends ConsumerStatefulWidget {
     this.backFallback = '/',
     this.hasUnsavedChanges,
     this.busy = false,
+    this.isRoleTab = false,
+    this.floatingActionButton,
   });
   final String title;
   final Widget child;
@@ -29,6 +30,8 @@ class AccountScaffold extends ConsumerStatefulWidget {
   final String backFallback;
   final bool Function()? hasUnsavedChanges;
   final bool busy;
+  final bool isRoleTab;
+  final Widget? floatingActionButton;
 
   @override
   ConsumerState<AccountScaffold> createState() => _AccountScaffoldState();
@@ -38,6 +41,46 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
   bool _allowPop = false;
   bool _asking = false;
   bool _loggingOut = false;
+
+  Future<void> _showAccount() async {
+    if (_asking || _loggingOut || widget.busy) return;
+    _asking = true;
+    final profile = ref.read(authControllerProvider).profile;
+    final logout = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: AppTheme.screenPadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                profile?.fullName ?? 'Staff account',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                profile?.role.label ?? 'Staff',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 24),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Log out'),
+                onTap: () => Navigator.of(context).pop(true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    _asking = false;
+    if (mounted && logout == true) await _logout();
+  }
 
   Future<void> _back() async {
     if (widget.busy || _asking || _loggingOut) return;
@@ -121,7 +164,17 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final showBack = widget.alwaysShowBack || GoRouter.of(context).canPop();
+    final showBack =
+        !widget.isRoleTab &&
+        (widget.alwaysShowBack || GoRouter.of(context).canPop());
+    final profile = ref.watch(authControllerProvider).profile;
+    final initials = (profile?.fullName ?? '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
     return PopScope(
       canPop:
           _allowPop ||
@@ -139,25 +192,30 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
                   onPressed: widget.busy ? null : _back,
                 )
               : null,
-          title: Row(
-            children: [
-              const EvsuLogo(size: 32),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(widget.title, overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          ),
+          title: Text(widget.title, overflow: TextOverflow.ellipsis),
           actions: [
             ...widget.actions,
-            if (widget.showSignOut)
+            if (widget.showSignOut && !showBack)
               IconButton(
-                tooltip: 'Log out',
-                icon: const Icon(Icons.logout),
-                onPressed: _logout,
+                tooltip: 'Account',
+                icon: CircleAvatar(
+                  radius: AppTheme.accountAvatarRadius,
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer,
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  child: initials.isEmpty
+                      ? const Icon(Icons.person_outline)
+                      : Text(
+                          initials,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                ),
+                onPressed: widget.busy ? null : _showAccount,
               ),
           ],
         ),
+        floatingActionButton: widget.floatingActionButton,
         body: SafeArea(
           child: Column(
             children: [

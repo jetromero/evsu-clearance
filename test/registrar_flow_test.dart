@@ -136,7 +136,7 @@ void main() {
     final repo = FakeRegistrarRepository()..decision = Completer<void>();
     await openRegistrar(tester, repo);
     expect(find.text('Birthdate: Jan 2, 2000'), findsOneWidget);
-    final verify = find.text('Verify');
+    final verify = find.widgetWithText(FilledButton, 'Verify');
     await tester.ensureVisible(verify);
     await tester.pumpAndSettle();
     await tester.tap(verify);

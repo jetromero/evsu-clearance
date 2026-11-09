@@ -188,6 +188,27 @@ Status timeline (student Check Status screen):
   divider, event name + date. No tonal block around the header. Show roles
   (e.g. "Registrar verified"), never staff personal names.
 
+## Navigation and layout (Admin, Registrar, Signatory)
+- Role shells use a bottom NavigationBar (max 4 items, icon + label, count badges
+  for pending work) with go_router StatefulShellRoute so tabs keep their state.
+  Admin: Staff, Requests, Analytics, Positions. Registrar: Verify, Confirm,
+  Requests, Analytics. Signatory: Pending, History.
+- App bar: screen title + account avatar only. The avatar opens a bottom sheet with
+  name, role, and Log out (with the confirmation dialog). No logo in app bars, no
+  refresh icon: use pull-to-refresh.
+- Logo appears only on Home and the Login body. Inner screens have a back arrow +
+  title only.
+- Extended floating action button only for the main create action ("Create staff
+  account" on Admin > Staff). It collapses to an icon on scroll.
+- List rows are compact (about 64px): avatar/initials, title, one muted line, status
+  dot/badge at the right. Row actions live in a bottom sheet opened by tapping the
+  row, never as big buttons inside each row. Lists have a search field and filter
+  chips.
+- Signatory Pending: summary strip (Pending, Overdue, Done today), oldest first,
+  waiting time per row, overdue indicator, no birthdates in lists. Detail screen has
+  a fixed bottom bar with Reject (outlined) and Approve (filled), both with
+  confirmation.
+
 ## Rules
 - Enable Row Level Security on every table. Never expose private data to anonymous users.
 - Never put secret keys in the Flutter app. Use .env / Supabase secrets.

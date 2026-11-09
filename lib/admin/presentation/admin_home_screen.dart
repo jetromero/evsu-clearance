@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,6 +29,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   final _busyIds = <String>{};
   final _resettingIds = <String>{};
   bool _confirming = false;
+  bool _extendCreateButton = true;
 
   Future<void> _sendReset(StaffProfile profile) async {
     if (_confirming || _busyIds.contains(profile.id) || !profile.isActive) {
@@ -128,113 +130,105 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   Widget build(BuildContext context) {
     final accounts = ref.watch(staffPageProvider(_page));
     return AccountScaffold(
-      title: 'Admin home',
+      title: 'Staff',
+      isRoleTab: true,
       busy: _busyIds.isNotEmpty,
-      actions: [
-        IconButton(
-          tooltip: 'Refresh staff list',
-          icon: const Icon(Icons.refresh),
-          onPressed: () => ref.invalidate(staffPageProvider(_page)),
-        ),
-      ],
-      child: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(staffPageProvider(_page));
-          try {
-            await ref.read(staffPageProvider(_page).future);
-          } catch (_) {
-            // The list displays the error and retry action.
+      floatingActionButton: FloatingActionButton.extended(
+        tooltip: 'Create staff account',
+        isExtended: _extendCreateButton,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Create staff account'),
+        onPressed: _busyIds.isNotEmpty
+            ? null
+            : () => context.push('/admin/create'),
+      ),
+      child: NotificationListener<UserScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth != 0) return false;
+          if (notification.direction == ScrollDirection.idle) return false;
+          final extended = notification.direction != ScrollDirection.reverse;
+          if (extended != _extendCreateButton) {
+            setState(() => _extendCreateButton = extended);
           }
+          return false;
         },
-        child: ListView(
-          padding: AppTheme.screenPadding,
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SecondaryButton(
-              label: 'Executive analytics',
-              icon: Icons.bar_chart,
-              onPressed: () => context.push('/analytics'),
-            ),
-            const SizedBox(height: 12),
-            SecondaryButton(
-              label: 'Request lists & CSV',
-              icon: Icons.list_alt_outlined,
-              onPressed: () => context.push('/requests'),
-            ),
-            const SizedBox(height: 24),
-            SecondaryButton(
-              label: 'Reassign a position',
-              icon: Icons.swap_horiz,
-              onPressed: () => context.push('/admin/reassign'),
-            ),
-            const SizedBox(height: 24),
-            const SectionHeader(
-              title: 'Staff accounts',
-              subtitle: 'Manage signatory and Registrar access.',
-            ),
-            const SizedBox(height: 24),
-            PrimaryButton(
-              label: 'Create staff account',
-              icon: Icons.person_add_alt_1,
-              onPressed: () => context.push('/admin/create'),
-            ),
-            const SizedBox(height: 24),
-            accounts.when(
-              skipLoadingOnRefresh: false,
-              loading: () =>
-                  const LoadingSkeleton(label: 'Loading staff accounts'),
-              error: (error, _) => Column(
-                children: [
-                  InlineMessage(userMessage(error), isError: true),
-                  PrimaryButton(
-                    label: 'Try again',
-                    onPressed: () => ref.invalidate(staffPageProvider(_page)),
-                  ),
-                ],
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(staffPageProvider(_page));
+            try {
+              await ref.read(staffPageProvider(_page).future);
+            } catch (_) {
+              // The list displays the error and retry action.
+            }
+          },
+          child: ListView(
+            padding: AppTheme.screenPadding,
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              const SectionHeader(
+                title: 'Staff accounts',
+                subtitle: 'Manage signatory and Registrar access.',
               ),
-              data: (staff) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (staff.isEmpty)
-                    const EmptyState(
-                      title: 'No staff accounts on this page.',
-                      icon: Icons.people_outline,
+              const SizedBox(height: 24),
+              accounts.when(
+                skipLoadingOnRefresh: false,
+                loading: () =>
+                    const LoadingSkeleton(label: 'Loading staff accounts'),
+                error: (error, _) => Column(
+                  children: [
+                    InlineMessage(userMessage(error), isError: true),
+                    PrimaryButton(
+                      label: 'Try again',
+                      onPressed: () => ref.invalidate(staffPageProvider(_page)),
                     ),
-                  for (final profile in staff) ...[
-                    _StaffCard(
-                      profile: profile,
-                      busy: _busyIds.contains(profile.id),
-                      resetting: _resettingIds.contains(profile.id),
-                      onToggle: () => _setActive(profile, !profile.isActive),
-                      onReset: () => _sendReset(profile),
-                    ),
-                    const SizedBox(height: 16),
                   ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextButton(
-                          onPressed: _page == 0
-                              ? null
-                              : () => setState(() => _page--),
-                          child: const Text('Previous'),
-                        ),
+                ),
+                data: (staff) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (staff.isEmpty)
+                      const EmptyState(
+                        title: 'No staff accounts on this page.',
+                        icon: Icons.people_outline,
                       ),
-                      Text('Page ${_page + 1}'),
-                      Expanded(
-                        child: TextButton(
-                          onPressed: staff.length < staffPageSize
-                              ? null
-                              : () => setState(() => _page++),
-                          child: const Text('Next'),
-                        ),
+                    for (final profile in staff) ...[
+                      _StaffCard(
+                        profile: profile,
+                        busy: _busyIds.contains(profile.id),
+                        resetting: _resettingIds.contains(profile.id),
+                        onToggle: () => _setActive(profile, !profile.isActive),
+                        onReset: () => _sendReset(profile),
                       ),
+                      const SizedBox(height: 16),
                     ],
-                  ),
-                ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: _page == 0
+                                ? null
+                                : () => setState(() => _page--),
+                            child: const Text('Previous'),
+                          ),
+                        ),
+                        Text('Page ${_page + 1}'),
+                        Expanded(
+                          child: TextButton(
+                            onPressed: staff.length < staffPageSize
+                                ? null
+                                : () => setState(() => _page++),
+                            child: const Text('Next'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              // Leave room for the floating create action above the last row.
+              const SizedBox(height: 80),
+            ],
+          ),
         ),
       ),
     );

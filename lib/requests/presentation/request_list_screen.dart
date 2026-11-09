@@ -20,7 +20,8 @@ import '../../core/widgets/status_badge.dart';
 import '../data/request_list_repository.dart';
 
 class RequestListScreen extends ConsumerStatefulWidget {
-  const RequestListScreen({super.key});
+  const RequestListScreen({super.key, this.isRoleTab = false});
+  final bool isRoleTab;
   @override
   ConsumerState<RequestListScreen> createState() => _RequestListScreenState();
 }
@@ -67,6 +68,7 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Request lists',
+    isRoleTab: widget.isRoleTab,
     alwaysShowBack: true,
     backFallback:
         ref.watch(authControllerProvider).profile?.role.homePath ?? '/',

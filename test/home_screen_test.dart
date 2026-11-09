@@ -29,7 +29,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('EVSU Ormoc Student Clearance'), findsOneWidget);
-      expect(find.byType(Image), findsNWidgets(2));
+      expect(find.byType(Image), findsOneWidget);
 
       for (final label in ["I'm a Student"]) {
         final button = find.widgetWithText(FilledButton, label);

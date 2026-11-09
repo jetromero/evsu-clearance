@@ -48,7 +48,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     final queue = ref.watch(pendingRequestsProvider(_page));
     final position = ref.watch(authControllerProvider).profile?.positionName;
     return AccountScaffold(
-      title: 'Staff home',
+      title: 'Pending',
+      isRoleTab: true,
       child: Column(
         children: [
           Expanded(

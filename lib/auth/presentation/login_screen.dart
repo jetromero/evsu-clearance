@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
+import '../../core/widgets/evsu_logo.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/password_field.dart';
@@ -77,6 +78,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const Center(child: EvsuLogo(size: 56)),
+                const SizedBox(height: 24),
                 SectionHeader(title: 'Welcome back'),
                 const SizedBox(height: 12),
                 Form(

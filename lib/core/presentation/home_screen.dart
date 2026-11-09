@@ -17,13 +17,6 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        leading: const Padding(
-          padding: EdgeInsets.all(8),
-          child: EvsuLogo(size: 40),
-        ),
-        title: const Text('EVSU Ormoc'),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: AppTheme.screenPadding,
@@ -34,7 +27,7 @@ class HomeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 24),
-                  const Center(child: EvsuLogo(size: 72)),
+                  const Center(child: EvsuLogo(size: 96)),
                   const SizedBox(height: 24),
                   const SectionHeader(
                     title: 'EVSU Ormoc Student Clearance',

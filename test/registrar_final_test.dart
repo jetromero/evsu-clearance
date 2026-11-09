@@ -137,7 +137,13 @@ Future<void> openFinal(
     ),
   );
   await tester.pumpAndSettle();
-  await press(tester, 'Final confirmation');
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Confirm'),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -325,12 +331,12 @@ void main() {
     await press(tester, 'Confirm');
     await press(tester, 'Confirm');
     expect(find.text('No requests ready to complete'), findsOneWidget);
-    expect(find.text('Confirm'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
     expect(repo.confirmations, 1);
   });
 
   testWidgets(
-    'Loading failure offers retry; empty queue refreshes and back returns home',
+    'Loading failure offers retry; empty queue refreshes and Verify tab returns to verification',
     (tester) async {
       final repo = FakeFinalRepository()..failLoad = true;
       await openFinal(tester, repo);
@@ -343,7 +349,12 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, 350));
       await tester.pumpAndSettle();
       expect(repo.loads, greaterThan(loadsBefore));
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Verify'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Verify requests'), findsOneWidget);
     },
