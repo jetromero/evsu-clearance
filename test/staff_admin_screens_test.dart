@@ -136,14 +136,17 @@ void main() {
         );
         final title = switch (role) {
           StaffRole.admin => 'Staff accounts',
-          StaffRole.registrar => 'Verify requests',
+          StaffRole.registrar => 'Verify',
           StaffRole.staff => 'Pending requests',
         };
-        expect(find.text(title), findsOneWidget);
+        final heading = role == StaffRole.registrar
+            ? find.widgetWithText(AppBar, title)
+            : find.text(title);
+        expect(heading, findsOneWidget);
         final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
         router.go(role == StaffRole.admin ? '/staff' : '/admin/create');
         await tester.pumpAndSettle();
-        expect(find.text(title), findsOneWidget);
+        expect(heading, findsOneWidget);
       },
     );
   }

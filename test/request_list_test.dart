@@ -103,7 +103,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('REF-0'), findsOneWidget);
+        expect(
+          find.textContaining('REF-0', findRichText: true),
+          findsOneWidget,
+        );
         final button = tester.widget<CsvExportButton>(
           find.byType(CsvExportButton),
         );
@@ -113,11 +116,43 @@ void main() {
         expect(csv, contains('"REF-100"'));
         expect(csv, contains('"Completed"'));
         expect(csv.split('\r\n').where((line) => line.isNotEmpty).length, 102);
+        // A match beyond the original first page remains searchable.
+        await tester.enterText(find.byType(TextFormField), 'ID-100');
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('REF-100', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('1 request', findRichText: true),
+          findsOneWidget,
+        );
+        final filteredCsv = await tester
+            .widget<CsvExportButton>(find.byType(CsvExportButton))
+            .load();
+        expect(filteredCsv, contains('"REF-100"'));
+        expect(filteredCsv, isNot(contains('"REF-0"')));
+        await tester.tap(find.byTooltip('Clear search'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilterChip, 'Completed'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('1 request', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('REF-100', findRichText: true),
+          findsOneWidget,
+        );
+        await tester.tap(find.byTooltip('Filter requests'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Current term'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Previous term'));
         await tester.pumpAndSettle();
-        expect(find.text('No requests on this page'), findsOneWidget);
+        await tester.tap(find.text('Apply filters'));
+        await tester.pumpAndSettle();
+        expect(find.text('No matching requests'), findsOneWidget);
         final emptyCsv = await tester
             .widget<CsvExportButton>(find.byType(CsvExportButton))
             .load();

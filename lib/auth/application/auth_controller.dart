@@ -223,7 +223,9 @@ String? accessRedirect(AccessState state, String path) {
           (profile.role == StaffRole.staff && path == '/staff/history') ||
           ((profile.role == StaffRole.admin ||
                   profile.role == StaffRole.registrar) &&
-              (path == '$home/requests' || path == '$home/analytics')) ||
+              (path == '$home/requests' ||
+                  path == '$home/analytics' ||
+                  path == '$home/request-detail')) ||
           ((path == '/analytics' || path == '/requests') &&
               (profile.role == StaffRole.admin ||
                   profile.role == StaffRole.registrar)) ||

@@ -38,6 +38,7 @@ import 'student/domain/student_clearance.dart';
 import 'admin/presentation/reassign_position_screen.dart';
 import 'student/presentation/request_clearance_screen.dart';
 import 'requests/presentation/request_list_screen.dart';
+import 'requests/presentation/request_detail_screen.dart';
 import 'requests/data/request_list_repository.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
@@ -65,6 +66,15 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      for (final role in ['admin', 'registrar'])
+        GoRoute(
+          path: '/$role/request-detail',
+          builder: (context, state) => RequestDetailScreen(
+            target: state.extra is RequestDetailTarget
+                ? state.extra as RequestDetailTarget
+                : null,
+          ),
+        ),
       GoRoute(
         path: '/requests',
         redirect: (context, state) =>

@@ -44,6 +44,69 @@ abstract final class AppTheme {
   static const accountAvatarRadius = 16.0;
   static const listAvatarRadius = 18.0;
   static const compactRowHeight = 64.0;
+  static const requestRowPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 12,
+  );
+  static const requestHeaderPadding = EdgeInsets.symmetric(horizontal: 16);
+  static const requestListPadding = EdgeInsets.symmetric(vertical: 8);
+  static const requestRowMinHeight = 60.0;
+  static const requestSearchHeight = 40.0;
+  static const requestStatusDotSize = 6.0;
+  static TextStyle get requestMetadata =>
+      _ui(12.5, color: muted).copyWith(height: 1.25);
+  static TextStyle get requestMetadataReference =>
+      requestMetadata.copyWith(fontFamily: 'monospace');
+  static TextStyle requestStatusText(Color color) =>
+      _ui(12, color: color).copyWith(height: 1.25);
+  static Color requestStatusColor(BuildContext context, String status) {
+    final colors = Theme.of(context).extension<ClearanceStatusColors>()!;
+    return switch (status) {
+      'submitted' || 'awaiting_final_confirmation' => maroon,
+      'completed' => colors.approved,
+      'rejected' => colors.rejected,
+      'in_progress' => colors.pending,
+      _ => muted,
+    };
+  }
+
+  static BoxDecoration requestStatusDot(Color color) =>
+      BoxDecoration(color: color, shape: BoxShape.circle);
+  static const requestRowDivider = Divider(
+    height: 1,
+    thickness: 1,
+    indent: 16,
+    endIndent: 16,
+  );
+  static Color get requestPressTint => maroon.withValues(alpha: 0.04);
+  static InputDecoration requestSearchDecoration(
+    BuildContext context, {
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    hintText: 'Search name, ID or code',
+    prefixIcon: const Icon(Icons.search),
+    suffixIcon: suffixIcon,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    constraints: const BoxConstraints(minHeight: requestSearchHeight),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(inputRadius),
+      borderSide: const BorderSide(color: maroon),
+    ),
+  );
+  static LinearGradient requestChipFade({
+    required bool left,
+    required bool right,
+  }) => LinearGradient(
+    colors: [
+      left ? const Color(0x00FFFFFF) : surface,
+      surface,
+      surface,
+      right ? const Color(0x00FFFFFF) : surface,
+    ],
+    stops: const [0, 0.06, 0.94, 1],
+  );
+  static TextStyle get requestRowReference =>
+      referenceCode.copyWith(fontSize: 12, height: 1.25);
   static const compactRowVerticalPadding = 4.0;
   static TextStyle get listRowTitle => _ui(15, weight: FontWeight.w500);
   static TextStyle get listRowSubtitle =>

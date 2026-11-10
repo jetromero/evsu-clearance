@@ -1,0 +1,201 @@
+import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
+import 'package:evsu_clearance/auth/data/auth_repository.dart';
+import 'package:evsu_clearance/auth/domain/staff_profile.dart';
+import 'package:evsu_clearance/app.dart';
+import 'package:evsu_clearance/core/widgets/csv_export_button.dart';
+import 'package:evsu_clearance/registrar/data/registrar_repository.dart';
+import 'package:evsu_clearance/requests/presentation/request_row.dart';
+import 'package:evsu_clearance/requests/presentation/request_list_data.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_repositories.dart';
+import 'support/request_terms.dart';
+import 'registrar_flow_test.dart' show FakeRegistrarRepository;
+import 'registrar_final_test.dart'
+    show FakeFinalRepository, FakeFinalRejectionRepository;
+
+Future<void> open(
+  WidgetTester tester,
+  FakeRegistrarRepository verify,
+  FakeFinalRepository finalRepo,
+) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final auth = FakeAuthRepository(
+    profile: testProfile(role: StaffRole.registrar),
+    signedIn: true,
+  );
+  addTearDown(auth.events.close);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
+        registrarRepositoryProvider.overrideWithValue(verify),
+        registrarFinalRepositoryProvider.overrideWithValue(finalRepo),
+        requestProgramCodesProvider.overrideWith(
+          (ref) async => {'Test Program': 'BSEE'},
+        ),
+      ],
+      child: const ClearanceApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'Compact verify row hides private fields and opens confirmed fixed actions',
+    (tester) async {
+      final repo = FakeRegistrarRepository();
+      await open(tester, repo, FakeFinalRepository());
+      expect(find.byType(RequestRow), findsOneWidget);
+      expect(
+        find.textContaining('BSEE · Graduated', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Test Program'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(RequestRow),
+          matching: find.byType(Chip),
+        ),
+        findsNothing,
+      );
+      expect(tester.getSize(find.byType(TextFormField)).height, 40);
+      expect(find.text('Birthdate: Jan 2, 2000'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Verify'), findsNothing);
+      expect(find.byTooltip('Export CSV'), findsOneWidget);
+      expect(
+        find.textContaining('1 request', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSize(find.byType(RequestRow)).height,
+        lessThanOrEqualTo(72),
+      );
+      await tap(tester, find.byType(RequestRow));
+      expect(find.text('Birthdate: Jan 2, 2000'), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilledButton, 'Verify'));
+      await tap(tester, find.text('Cancel'));
+      expect(repo.verifications, 0);
+      await tap(tester, find.widgetWithText(FilledButton, 'Verify'));
+      await tap(
+        tester,
+        find.descendant(of: find.byType(Dialog), matching: find.text('Verify')),
+      );
+      expect(repo.verifications, 1);
+      expect(find.text('No matching requests'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Search, term filter, result count and CSV agree', (
+    tester,
+  ) async {
+    await open(tester, FakeRegistrarRepository(), FakeFinalRepository());
+    await tester.enterText(find.byType(TextFormField), '2026-001');
+    await tester.pumpAndSettle();
+    expect(find.byType(RequestRow), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'missing');
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('0 requests', findRichText: true),
+      findsOneWidget,
+    );
+    final csv = await tester
+        .widget<CsvExportButton>(find.byType(CsvExportButton))
+        .load();
+    expect(csv, isNot(contains('EVSU-ABC23456')));
+    await tap(tester, find.byTooltip('Clear search'));
+    await tap(tester, find.byTooltip('Filter requests'));
+    await tap(tester, find.text('Test Term'));
+    await tap(tester, find.text('Old Term'));
+    await tap(tester, find.text('Apply filters'));
+    expect(
+      find.textContaining('0 requests', findRichText: true),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Student type filter applies to rows and CSV and resets', (
+    tester,
+  ) async {
+    await open(tester, FakeRegistrarRepository(), FakeFinalRepository());
+    await tap(tester, find.byTooltip('Filter requests'));
+    await tap(tester, find.text('All student types'));
+    await tap(tester, find.text('Shiftee'));
+    await tap(tester, find.text('Apply filters'));
+    expect(find.byType(RequestRow), findsNothing);
+    final csv = await tester
+        .widget<CsvExportButton>(find.byType(CsvExportButton))
+        .load();
+    expect(csv, isNot(contains('EVSU-ABC23456')));
+    await tap(tester, find.byTooltip('Filter requests'));
+    await tap(tester, find.text('Reset filters'));
+    await tap(tester, find.text('Apply filters'));
+    expect(find.byType(RequestRow), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Final detail confirms completion and requires rejection review consent',
+    (tester) async {
+      final repo = FakeFinalRepository();
+      await open(tester, FakeRegistrarRepository(), repo);
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Confirm'),
+        ),
+      );
+      // Use the same protected review lookup as the rejection flow.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(RequestRow)),
+      );
+      container.updateOverrides([
+        authRepositoryProvider.overrideWithValue(
+          container.read(authRepositoryProvider),
+        ),
+        analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
+        registrarRepositoryProvider.overrideWithValue(
+          FakeFinalRejectionRepository(repo),
+        ),
+        registrarFinalRepositoryProvider.overrideWithValue(repo),
+        requestProgramCodesProvider.overrideWith(
+          (ref) async => {'Test Program': 'BSEE'},
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byType(RequestRow));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Reject'));
+      await tap(tester, find.text('Cancel'));
+      expect(repo.ready, isTrue);
+      await tap(tester, find.widgetWithText(FilledButton, 'Confirm'));
+      await tap(tester, find.text('Cancel'));
+      expect(repo.confirmations, 0);
+      await tap(tester, find.widgetWithText(FilledButton, 'Confirm'));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Confirm'),
+        ),
+      );
+      expect(repo.confirmations, 1);
+      expect(find.text('No matching requests'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

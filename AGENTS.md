@@ -210,13 +210,24 @@ Status timeline (student Check Status screen):
   confirmation.
 
 ## Compact lists and request rows
-- All request lists (Registrar Verify/Confirm/Requests, Admin Requests) use compact
-  rows (about 64-72px): student name + status badge, then reference code (monospace)
-  and short program name, optional muted waiting-time line. No buttons inside rows:
-  tapping opens the request detail, which has a fixed bottom bar with the actions
-  (Verify/Reject, Confirm, Review rejection). No swipe-to-approve.
-- Top of list: search (name, student ID, reference code), filter chips by status, a
-  compact term selector, a result count, and Export CSV as an icon button.
+- Request lists (Registrar Verify/Confirm/Requests, Admin Requests) are FLAT divided
+  lists on the page background: no card, no fill, 1px divider, light tint only on press.
+- Row = 2 lines, about 60px, 16px side padding, 12px vertical padding, one shared left
+  edge. Line 1: student name (15px medium) left, status right. Line 2 (12.5px muted,
+  ellipsis at the end only): reference code (monospace) · program CODE (e.g. BSEE,
+  never the full program name) · student type. Full details live on the detail screen.
+- Status = small colored dot + 12px text, right-aligned, no pill, no icon. Maroon dot:
+  needs Registrar action (To verify, To confirm); amber: In progress; green: Completed;
+  red: Rejected.
+- Header: one row with a 40px search field (search icon inside, hint "Search name,
+  ID or code", no label above, 1px maroon focus border) + a filter icon button that
+  opens a bottom sheet (term selector, student type) and shows a dot when filters are
+  active. Then a row of status chips with 16px side padding and a fade at the clipped
+  edge. Then one muted line with the result count + current term, and Export CSV as an
+  icon button on its right.
+- Term and other selectors use AppSelectField (bottom sheet), never the Material
+  dropdown.
+- Tapping a row opens the detail screen with the actions in a fixed bottom bar.
 
 ## In-app notifications (staff only)
 - Bell icon in the app bar left of the avatar with an unread count badge. Opens a
