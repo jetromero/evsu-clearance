@@ -1156,6 +1156,156 @@ try:
     check(completed_request and not visible(completed_request, 'accountant'),
           'Own history does not broaden direct access to completed requests')
 
+    # Windows PostgreSQL does not ship pg_cron. Stub ONLY its schedule registry,
+    # not any application function, RLS policy, trigger, or publication DDL.
+    in_app_migration = (root / 'supabase/migrations/202611110014_in_app_notifications.sql').read_text(encoding='utf-8')
+    has_cron = sql("select exists(select 1 from pg_available_extensions where name='pg_cron');") == 't'
+    if not has_cron:
+        print('NOTE: pg_cron execution is not available here; testing schedule registration with a local stub.')
+        sql('''create schema cron;
+          create table cron.job(jobid bigint generated always as identity primary key,
+            jobname text unique, schedule text, command text);
+          create function cron.schedule(text,text,text) returns bigint language sql as $$
+            insert into cron.job(jobname,schedule,command) values ($1,$2,$3)
+            on conflict(jobname) do update set schedule=excluded.schedule,command=excluded.command
+            returning jobid;
+          $$;''')
+        in_app_migration = in_app_migration.replace('create extension if not exists pg_cron;', '')
+    sql(in_app_migration)
+    sql(in_app_migration)
+    check(sql("select count(*) from cron.job where jobname in ('clearance-daily-reminders','clearance-in-app-cleanup');") == '2',
+          'In-app migration reruns without duplicate reminder/cleanup jobs')
+    check(sql("select count(*) from pg_publication_tables where pubname='supabase_realtime' and tablename='in_app_notifications';") == '1',
+          'In-app table is registered once in the Realtime publication')
+    check(sql("select rowsecurity from pg_tables where schemaname='public' and tablename='in_app_notifications';") == 't',
+          'In-app notification RLS is enabled')
+
+    bell = 'public.in_app_notifications'
+    def inbox(actor, request_id=None, kind=None):
+        filters = [f"recipient_profile_id='{uid(actor)}'"]
+        if request_id:
+            filters.append(f"request_id='{request_id}'")
+        if kind:
+            filters.append(f"type={quote(kind)}")
+        return json.loads(sql(f"select coalesce(json_agg(n), '[]') from {bell} n where " + ' and '.join(filters) + ';'))
+
+    # Restore all holders, and add two device tokens to prove bell deduplication
+    # is independent of channel/device count.
+    for name, role, position, department, active, password_required in users:
+        sql(f"update public.profiles set position_id={quote(position)}, department_id={quote(department)}, "
+            f"is_active={quote(active)},must_change_password={quote(password_required)} where id='{uid(name)}';")
+    for device in ('bell-device-1', 'bell-device-2'):
+        session = uid(device)
+        sql(f"insert into auth.sessions(id,user_id) values ('{session}','{uid('accountant')}');")
+        register_device(device, session=session)
+    request_id = rpc('submit_clearance_request', submit('BELL-TEST'))['request_id']
+    check(len(inbox('registrar', request_id, 'new_request')) == 1 and not inbox('accountant', request_id),
+          'Submission notifies Registrar only, before verification')
+    registrar_reject(request_id, 'submitted', remarks='Private rejection text')
+    resubmit(request_id, 'BELL-TEST')
+    check(len(inbox('registrar', request_id, 'request_resubmitted')) == 1,
+          'Verification resubmission notifies Registrar')
+    review_verification(request_id)
+    step_notice = inbox('accountant', request_id, 'step_reached')[0]
+    check(len(inbox('accountant', request_id)) == 1 and not inbox('alumni_coordinator', request_id),
+          'Verification notifies only the current position, once across multiple devices')
+    delivery_key = step_notice['event_key'] + ':' + uid('accountant')
+    check(sql(f"select count(*) from public.notification_log where deduplication_key like '{delivery_key}:%';") == '3',
+          'Same workflow event queues email and both registered push devices')
+    sql(f"select clearance_private.notify_staff_in_app({quote(step_notice['event_key'])},'step_reached','{uid('accountant')}','{request_id}');")
+    check(len(inbox('accountant', request_id)) == 1,
+          'Repeated event cannot create duplicate bell items')
+    check(sql(f"select count(*) from public.notification_log where deduplication_key like '{delivery_key}:%';") == '3',
+          'Repeated event cannot duplicate push/email outbox entries')
+    sign(request_id, 1, 'approve')
+    check(len(inbox('alumni_coordinator', request_id, 'step_reached')) == 1,
+          'Intermediate approval alerts the next position')
+    sign(request_id, 2, 'reject', actor='alumni_coordinator', remarks='Private rejection text')
+    resubmit(request_id, 'BELL-TEST')
+    check(len(inbox('registrar', request_id, 'request_resubmitted')) == 2
+          and len(inbox('alumni_coordinator', request_id, 'step_reached')) == 2,
+          'Signatory resubmission alerts Registrar and the reopened step')
+    sign(request_id, 2, 'approve', actor='alumni_coordinator')
+    check(len(inbox('department_head', request_id, 'step_reached')) == 1 and not inbox('wrong-head', request_id),
+          'Step notification respects department-scoped assignment')
+    sign(request_id, 3, 'approve', actor='department_head')
+    check(len(inbox('registrar', request_id, 'ready_for_confirmation')) == 1,
+          'Last signatory approval alerts Registrar for final confirmation')
+    registrar_reject(request_id, 'awaiting_final_confirmation')
+    resubmit(request_id, 'BELL-TEST')
+    check(len(inbox('registrar', request_id, 'request_resubmitted')) == 3,
+          'Final resubmission alerts Registrar without restarting signatories')
+    complete(request_id)
+
+    # Access as real database API roles, not the owner who bypasses RLS.
+    sql(f'select * from {bell};', role='anon', error='permission denied')
+    for actor in ('accountant', 'registrar', 'admin', 'unprovisioned'):
+        check(sql(f"select count(*) from {bell} where recipient_profile_id <> '{uid(actor)}';",
+                  role='authenticated', actor=uid(actor)) == '0', f'{actor} cannot read other inboxes')
+        sql(f"insert into {bell} default values;", role='authenticated', actor=uid(actor), error='permission denied')
+        sql(f"delete from {bell};", role='authenticated', actor=uid(actor), error='permission denied')
+        sql("select clearance_private.notify_staff_in_app('forged','new_request',null,null);",
+            role='authenticated', actor=uid(actor), error='permission denied')
+        sql('select clearance_private.cleanup_in_app_notifications();', role='authenticated', actor=uid(actor), error='permission denied')
+    notice_id = step_notice['id']
+    sql(f"update {bell} set read_at=now() where id='{notice_id}';", role='authenticated', actor=uid('registrar'))
+    check(sql(f"select read_at is null from {bell} where id='{notice_id}';") == 't',
+          'Cross-user mark-read changes zero rows')
+    sql(f"update {bell} set read_at='2099-01-01' where id='{notice_id}';", role='authenticated', actor=uid('accountant'))
+    first_read = sql(f"select read_at from {bell} where id='{notice_id}';")
+    check(sql(f"select read_at <= clock_timestamp() from {bell} where id='{notice_id}';") == 't',
+          'Own mark-read uses server time instead of a forged timestamp')
+    sql(f"update {bell} set read_at=now() where id='{notice_id}';", role='authenticated', actor=uid('accountant'))
+    check(sql(f"select read_at from {bell} where id='{notice_id}';") == first_read, 'First read timestamp is stable on repeated updates')
+    sql(f"update {bell} set read_at=null where id='{notice_id}';", role='authenticated', actor=uid('accountant'), error='only be marked read')
+    for column, value in [('title', "'Changed'"), ('body', "'Changed'"), ('recipient_profile_id', quote(uid('admin'))),
+                          ('request_id', 'null'), ('created_at', 'now()'), ('event_key', "'forged'")]:
+        sql(f"update {bell} set {column}={value} where id='{notice_id}';", role='authenticated', actor=uid('accountant'), error='permission denied')
+    for flag in ('is_active=false', 'must_change_password=true'):
+        sql(f"update public.profiles set {flag} where id='{uid('accountant')}';")
+        check(sql(f'select count(*) from {bell};', role='authenticated', actor=uid('accountant')) == '0',
+              f'Inbox is inaccessible when {flag}')
+        sql(f"update public.profiles set is_active=true,must_change_password=false where id='{uid('accountant')}';")
+    for method in ('recovery', 'invite'):
+        claims = 'set request.jwt.claims = ' + quote(json.dumps({'amr': [{'method': method}]})) + ';'
+        check(sql(claims + f'select count(*) from {bell};', role='authenticated', actor=uid('accountant')) == '0',
+              f'{method} session cannot read inbox')
+    sql(f'update {bell} set read_at=now() where read_at is null;', role='authenticated', actor=uid('registrar'))
+    check(sql(f"select count(*) from {bell} where read_at is null;", role='authenticated', actor=uid('registrar')) == '0',
+          'Mark all read updates only the current user inbox')
+
+    overdue_request = rpc('submit_clearance_request', submit('BELL-OVERDUE'))['request_id']
+    review_verification(overdue_request)
+    # Earlier timestamp tests deliberately leave old pending requests behind.
+    # Reset only test fixtures so this check isolates the overdue boundary.
+    sql("update public.clearance_approvals set became_actionable_at=now() where status='pending';")
+    sql('select clearance_private.queue_daily_reminders();')
+    check(not inbox('accountant', kind='overdue_reminder'), 'Fresh pending work does not produce overdue bell items')
+    sql(f"update public.clearance_approvals set became_actionable_at=now()-interval '121 hours' "
+        f"where request_id='{overdue_request}' and step_order=1;")
+    sql('select clearance_private.queue_daily_reminders(); select clearance_private.queue_daily_reminders();')
+    check(len(inbox('accountant', kind='overdue_reminder')) == 1,
+          'Five-day overdue reminder is created once per recipient/Manila day')
+    check(not inbox('wrong-head', kind='overdue_reminder') and not inbox('registrar', kind='overdue_reminder'),
+          'Overdue reminders target only eligible signatories')
+    check(sql(f"select count(*) from {bell} where title || body ~ '2000-01-02|example.invalid|Private rejection|Test Student|BELL-TEST';") == '0',
+          'Notification text contains no birthdates, names, emails, IDs, or rejection remarks')
+
+    old_id = uid('expired-bell')
+    sql(f"insert into {bell}(id,recipient_profile_id,type,title,body,event_key,created_at) "
+        f"values ('{old_id}','{uid('registrar')}','new_request','Old','Old','old-test',now()-interval '91 days');")
+    retained = sql(f"select count(*) from {bell} where id <> '{old_id}';")
+    sql('select clearance_private.cleanup_in_app_notifications();')
+    check(sql(f"select count(*) from {bell} where id='{old_id}';") == '0' and sql(f'select count(*) from {bell};') == retained,
+          'Cleanup deletes only notifications older than 90 days')
+
+    sql("select cron.schedule('clearance-daily-reminders', '30 1 * * *', 'select clearance_private.queue_daily_reminders();');")
+    sql(in_app_migration)
+    check(sql(f'select count(*) from {bell};') == retained,
+          'Migration rerun preserves existing inbox rows and does not backfill duplicates')
+    check(sql("select schedule from cron.job where jobname='clearance-daily-reminders';") == '30 1 * * *',
+          'Migration preserves a customized existing reminder schedule')
+
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')
