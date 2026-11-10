@@ -209,6 +209,35 @@ Status timeline (student Check Status screen):
   a fixed bottom bar with Reject (outlined) and Approve (filled), both with
   confirmation.
 
+## Compact lists and request rows
+- All request lists (Registrar Verify/Confirm/Requests, Admin Requests) use compact
+  rows (about 64-72px): student name + status badge, then reference code (monospace)
+  and short program name, optional muted waiting-time line. No buttons inside rows:
+  tapping opens the request detail, which has a fixed bottom bar with the actions
+  (Verify/Reject, Confirm, Review rejection). No swipe-to-approve.
+- Top of list: search (name, student ID, reference code), filter chips by status, a
+  compact term selector, a result count, and Export CSV as an icon button.
+
+## In-app notifications (staff only)
+- Bell icon in the app bar left of the avatar with an unread count badge. Opens a
+  notifications screen: grouped Today/Earlier, icon by type, title, one-line text,
+  time ago, unread dot, tap to open the related request/tab and mark read, "Mark all
+  as read", pull-to-refresh. Badge updates live with Supabase Realtime.
+- New table in_app_notifications (recipient profile, type, title, body, request_id,
+  created_at, read_at) with RLS: each user reads/updates only their own rows.
+  Created by the same database events that queue push/email. Never include birthdates.
+  Delete rows older than 90 days.
+- Registrar: new request to verify, ready for final confirmation, resubmitted.
+  Signatory: request reached their step, overdue reminder. Students get no bell.
+- Tapping a push notification opens the same destination.
+
+## Profile pictures (staff only)
+- Avatar shows the staff photo, else initials; Admin default is the EVSU logo.
+- Profile screen (from the avatar sheet): photo, name, email, position, Change photo,
+  Change password. Pick from gallery, square crop, resize to 512px JPEG under 300KB.
+- Supabase Storage private bucket with signed URLs; users can upload/replace only their
+  own file; Admin can remove any. Never show staff photos to students.
+
 ## Rules
 - Enable Row Level Security on every table. Never expose private data to anonymous users.
 - Never put secret keys in the Flutter app. Use .env / Supabase secrets.
