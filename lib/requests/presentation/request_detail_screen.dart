@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,7 +122,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       _invalidate();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ).showSnackBar(AppSnackbar(content: Text(message)));
       _close();
     } catch (error) {
       if (!mounted) return;
@@ -134,7 +135,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         if (mounted && current == null) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(userMessage(error))));
+          ).showSnackBar(AppSnackbar(content: Text(userMessage(error))));
           _close();
           return;
         }
@@ -183,9 +184,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           '${ref.watch(authControllerProvider).profile?.role.homePath ?? ''}/requests',
       bottomBar: !canAct
           ? null
-          : Container(
-              decoration: AppTheme.fixedActionBarDecoration,
-              padding: AppTheme.screenPadding,
+          : BottomActionBar(
               child: Row(
                 children: [
                   Expanded(
@@ -237,9 +236,12 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 const SizedBox(height: 24),
                 Text('Student ID: ${_row.data['student_id']}'),
                 if (details?['academic_terms'] != null)
-                  Text(
-                    (details!['academic_terms'] as Map)['name'] as String,
-                    style: AppTheme.requestTerm,
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: BadgePill(
+                      label:
+                          (details!['academic_terms'] as Map)['name'] as String,
+                    ),
                   ),
                 if (details?['birthdate'] != null)
                   Text(

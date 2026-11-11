@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/status_badge.dart';
@@ -32,7 +33,6 @@ class RequestRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppTheme.requestStatusColor(context, status);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -61,20 +61,9 @@ class RequestRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: AppTheme.requestStatusDotSize,
-                              height: AppTheme.requestStatusDotSize,
-                              decoration: AppTheme.requestStatusDot(color),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              statusLabel(status),
-                              style: AppTheme.requestStatusText(color),
-                            ),
-                          ],
+                        StatusIndicator(
+                          status: status,
+                          label: statusLabel(status),
                         ),
                       ],
                     ),

@@ -1,3 +1,4 @@
+import '../widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import '../widgets/inline_message.dart';
 import '../widgets/loading_skeleton.dart';
 import '../widgets/secondary_button.dart';
 import 'inbox.dart';
+import 'notification_navigation.dart';
 
 class InboxBell extends ConsumerWidget {
   const InboxBell({super.key, this.enabled = true});
@@ -51,19 +53,27 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _read([InboxItem? item]) async {
     if (_busy) return;
     final owner = ref.read(inboxOwnerProvider);
+    if (owner == null) return;
+    final markRead = ref.read(inboxReadActionProvider);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _error = null;
     });
+    // Navigation assertions must not be caught as if they were network errors.
+    if (item != null) {
+      final role = ref.read(authControllerProvider).profile!.role;
+      openInboxDestination(GoRouter.of(context), role, item);
+      await WidgetsBinding.instance.endOfFrame;
+    }
     try {
-      await markInboxRead(ref, id: item?.id);
-      if (!mounted || owner != ref.read(inboxOwnerProvider)) return;
-      if (item != null) {
-        final role = ref.read(authControllerProvider).profile!.role;
-        context.push(inboxDestination(role, item));
-      }
+      await markRead(item?.id);
     } catch (error) {
-      if (mounted) setState(() => _error = userMessage(error));
+      if (mounted) {
+        setState(() => _error = userMessage(error));
+      } else {
+        messenger.showSnackBar(AppSnackbar(content: Text(userMessage(error))));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -78,7 +88,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       backFallback:
           ref.watch(authControllerProvider).profile?.role.homePath ?? '/',
       actions: [
-        TextButton(
+        AppTextButton(
           onPressed: _busy || ref.watch(unreadInboxProvider) == 0
               ? null
               : () => _read(),
@@ -168,13 +178,17 @@ class NotificationRow extends StatelessWidget {
         : 'Just now';
     return ListTile(
       onTap: onTap,
-      leading: Icon(switch (item.type) {
-        'new_request' => Icons.inbox_outlined,
-        'ready_for_confirmation' => Icons.task_alt,
-        'request_resubmitted' => Icons.replay,
-        'overdue_reminder' => Icons.schedule,
-        _ => Icons.assignment_outlined,
-      }),
+      leading: CircleAvatar(
+        radius: AppTheme.listAvatarRadius,
+        backgroundColor: AppTheme.surfaceCard,
+        child: Icon(switch (item.type) {
+          'new_request' => Icons.inbox_outlined,
+          'ready_for_confirmation' => Icons.task_alt,
+          'request_resubmitted' => Icons.replay,
+          'overdue_reminder' => Icons.schedule,
+          _ => Icons.assignment_outlined,
+        }),
+      ),
       title: Text(item.title, style: AppTheme.listRowTitle),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -63,7 +63,10 @@ void main() {
       );
       for (final label in labels) {
         await selectTab(tester, label);
-        expect(find.byType(EvsuLogo), findsNothing);
+        expect(
+          find.byType(EvsuLogo),
+          role == StaffRole.admin ? findsOneWidget : findsNothing,
+        );
         expect(find.byIcon(Icons.refresh), findsNothing);
         expect(find.byTooltip('Back'), findsNothing);
         expect(find.byTooltip('Account'), findsOneWidget);

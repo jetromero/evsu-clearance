@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +7,6 @@ import '../../auth/application/auth_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
-import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/compact_list_row.dart';
 import '../../core/widgets/list_filter_chips.dart';
 import '../../core/widgets/status_badge.dart';
@@ -86,11 +86,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
               style: AppTheme.requestProgram,
             ),
             const SizedBox(height: 24),
-            AppTextField(
-              label: 'Search requests',
+            SearchField(
               controller: _search,
-              textInputAction: TextInputAction.search,
-              suffixIcon: const Icon(Icons.search),
               onChanged: (_) => setState(() => _page = 0),
             ),
             const SizedBox(height: 12),
@@ -174,7 +171,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
           ],
         ),
         if (doneToday.hasError)
-          TextButton(
+          AppTextButton(
             onPressed: () => ref.invalidate(staffHistoryProvider),
             child: const Text('Retry daily total'),
           ),
@@ -232,7 +229,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
           Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: AppTextButton(
                   onPressed: page == 0
                       ? null
                       : () => setState(() => _page = page - 1),
@@ -241,7 +238,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
               ),
               Text('Page ${page + 1}'),
               Expanded(
-                child: TextButton(
+                child: AppTextButton(
                   onPressed: page == lastPage
                       ? null
                       : () => setState(() => _page = page + 1),

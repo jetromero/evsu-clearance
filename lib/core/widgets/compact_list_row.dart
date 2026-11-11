@@ -4,8 +4,8 @@ import '../theme/app_theme.dart';
 import 'initials_avatar.dart';
 
 /// A compact tonal row that can grow for large accessibility text.
-class CompactListRow extends StatelessWidget {
-  const CompactListRow({
+class StaffRow extends StatelessWidget {
+  const StaffRow({
     super.key,
     required this.name,
     required this.subtitle,
@@ -34,3 +34,6 @@ class CompactListRow extends StatelessWidget {
     onTap: onTap,
   );
 }
+
+// Existing callers retain the same callback and data contract.
+typedef CompactListRow = StaffRow;

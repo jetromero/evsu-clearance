@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import 'app_card.dart';
+import 'design_widgets.dart';
 
 class SummaryFigure {
   const SummaryFigure(this.label, this.value, {this.hint});
@@ -14,12 +14,12 @@ class SummaryStrip extends StatelessWidget {
   final List<SummaryFigure> figures;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final figure in figures)
-          Expanded(
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final figure in figures)
+        Expanded(
+          child: SummaryCard(
             child: Tooltip(
               message: figure.hint ?? figure.label,
               child: Column(
@@ -44,7 +44,7 @@ class SummaryStrip extends StatelessWidget {
               ),
             ),
           ),
-      ],
-    ),
+        ),
+    ],
   );
 }

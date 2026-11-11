@@ -1,3 +1,4 @@
+import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 
 /// Persistent labels above themed inputs, shared by text and select fields.
@@ -13,7 +14,7 @@ class AppField extends StatelessWidget {
     children: [
       Text(label, style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 6),
-      child,
+      AppFocusRing(child: child),
     ],
   );
 }

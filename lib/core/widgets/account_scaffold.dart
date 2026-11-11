@@ -1,3 +1,4 @@
+import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,7 +50,7 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
     if (_asking || _loggingOut || widget.busy) return;
     _asking = true;
     final profile = ref.read(authControllerProvider).profile;
-    final logout = await showModalBottomSheet<bool>(
+    final logout = await showAppBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
@@ -159,7 +160,7 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
       router.go('/');
     } catch (error) {
       if (loader.isActive) navigator.removeRoute(loader);
-      messenger.showSnackBar(SnackBar(content: Text(userMessage(error))));
+      messenger.showSnackBar(AppSnackbar(content: Text(userMessage(error))));
     } finally {
       _loggingOut = false;
     }
@@ -171,13 +172,6 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
         !widget.isRoleTab &&
         (widget.alwaysShowBack || GoRouter.of(context).canPop());
     final profile = ref.watch(authControllerProvider).profile;
-    final initials = (profile?.fullName ?? '')
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => word.characters.first.toUpperCase())
-        .join();
     return PopScope(
       canPop:
           _allowPop ||
@@ -203,18 +197,10 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
             if (widget.showSignOut && !showBack)
               IconButton(
                 tooltip: 'Account',
-                icon: CircleAvatar(
+                icon: AppAvatar(
+                  name: profile?.fullName ?? '',
                   radius: AppTheme.accountAvatarRadius,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  child: initials.isEmpty
-                      ? const Icon(Icons.person_outline)
-                      : Text(
-                          initials,
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
+                  admin: profile?.role.name == 'admin',
                 ),
                 onPressed: widget.busy ? null : _showAccount,
               ),

@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,7 +90,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
       ref.invalidate(pendingRequestsProvider);
       ref.invalidate(staffHistoryProvider);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        AppSnackbar(
           content: Text(
             status == 'awaiting_final_confirmation'
                 ? 'Approved. Awaiting Registrar final confirmation.'

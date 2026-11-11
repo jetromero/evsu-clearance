@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +9,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
-import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/compact_list_row.dart';
 import '../../core/widgets/initials_avatar.dart';
 import '../../core/widgets/list_filter_chips.dart';
@@ -59,7 +59,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   Future<void> _showActions(StaffProfile profile) async {
     if (_sheetOpen || _confirming || _busyIds.isNotEmpty) return;
     _sheetOpen = true;
-    final action = await showModalBottomSheet<_StaffAction>(
+    final action = await showAppBottomSheet<_StaffAction>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
@@ -180,7 +180,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       await ref.read(adminRepositoryProvider).sendPasswordReset(profile.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          const AppSnackbar(
             content: Text(
               'Reset email requested. Ask the staff member to check their inbox and spam folder.',
             ),
@@ -191,7 +191,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(userMessage(error))));
+        ).showSnackBar(AppSnackbar(content: Text(userMessage(error))));
       }
     } finally {
       if (mounted) {
@@ -228,7 +228,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       await ref.read(adminRepositoryProvider).setActive(profile.id, active);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          AppSnackbar(
             content: Text('Account ${active ? 'reactivated' : 'deactivated'}.'),
           ),
         );
@@ -236,7 +236,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          AppSnackbar(
             content: Text(userMessage(error)),
             action: SnackBarAction(
               label: 'Retry',
@@ -290,11 +290,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                 subtitle: 'Manage signatory and Registrar access.',
               ),
               const SizedBox(height: 24),
-              AppTextField(
-                label: 'Search staff',
+              SearchField(
                 controller: _search,
-                textInputAction: TextInputAction.search,
-                suffixIcon: const Icon(Icons.search),
                 onChanged: (_) => setState(() => _page = 0),
               ),
               const SizedBox(height: 12),
@@ -410,7 +407,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: AppTextButton(
                   onPressed: page == 0
                       ? null
                       : () => setState(() => _page = page - 1),
@@ -419,7 +416,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               ),
               Text('Page ${page + 1}'),
               Expanded(
-                child: TextButton(
+                child: AppTextButton(
                   onPressed: page == lastPage
                       ? null
                       : () => setState(() => _page = page + 1),

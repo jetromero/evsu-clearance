@@ -1,3 +1,4 @@
+import 'core/widgets/design_widgets.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,8 +20,9 @@ import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/notifications/inbox.dart';
+import 'core/notifications/notification_navigation.dart';
 import 'core/notifications/notifications_screen.dart';
-import 'core/config/supabase_provider.dart';
+import 'core/utils/app_error.dart';
 import 'dart:convert';
 import 'core/theme/app_theme.dart';
 import 'core/navigation/role_shell.dart';
@@ -268,11 +270,11 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     WidgetsBinding.instance.addObserver(this);
     final notifications = NotificationService.instance;
     _notificationSubscription = notifications.messages.listen((title) {
-      _messenger.currentState?.showSnackBar(SnackBar(content: Text(title)));
+      _messenger.currentState?.showSnackBar(AppSnackbar(content: Text(title)));
     });
-    _notificationOpenSubscription = notifications.opens.listen(
-      _openNotification,
-    );
+    _notificationOpenSubscription = ref
+        .read(notificationOpensProvider)
+        .listen(_openNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final kind = notifications.initialKind;
@@ -369,25 +371,25 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       return;
     }
     if (id is String && id.isNotEmpty) {
+      InboxItem? item;
       try {
-        final row = await ref
-            .read(supabaseClientProvider)
-            ?.from('in_app_notifications')
-            .select()
-            .eq('id', id)
-            .eq('recipient_profile_id', owner)
-            .maybeSingle();
-        if (!mounted || owner != ref.read(inboxOwnerProvider)) return;
-        if (row != null) {
-          final item = InboxItem(row);
-          await markInboxRead(ref, id: id);
-          if (mounted && owner == ref.read(inboxOwnerProvider)) {
-            _router.push(inboxDestination(state.profile!.role, item));
-          }
-          return;
-        }
+        item = await ref.read(inboxLookupProvider)(id);
       } catch (_) {
         /* Inbox offers refresh/retry when offline. */
+      }
+      if (!mounted || owner != ref.read(inboxOwnerProvider)) return;
+      if (item != null) {
+        final markRead = ref.read(inboxReadActionProvider);
+        openInboxDestination(_router, state.profile!.role, item);
+        await WidgetsBinding.instance.endOfFrame;
+        try {
+          await markRead(id);
+        } catch (error) {
+          _messenger.currentState?.showSnackBar(
+            AppSnackbar(content: Text(userMessage(error))),
+          );
+        }
+        return;
       }
     }
     if (mounted) _router.push('/notifications');

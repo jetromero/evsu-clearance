@@ -5,28 +5,80 @@ import 'package:google_fonts/google_fonts.dart';
 /// Single source of brand colors, typography, shapes, and component styles.
 abstract final class AppTheme {
   // Provisional maroon until the school confirms its official brand color.
-  static const destructive = Color(0xFFC73E3A);
+  // DESIGN.md tokens. Legacy aliases below keep existing screens on one theme.
+  static final qrRadius = BorderRadius.circular(12);
+  static const canvas = Color(0xFFFAF9F5);
+  static const surfaceSoft = Color(0xFFF5F0E8);
+  static const surfaceCard = Color(0xFFEFE9DE);
+  static const surfaceStrong = Color(0xFFE8E0D2);
+  static const hairlineSoft = Color(0xFFEBE6DF);
+  static const inputBorderColor = Color(0xFFD9D1C5);
+  static const bodyStrong = Color(0xFF252523);
+  static const body = Color(0xFF3D3D3A);
+  static const mutedSoft = Color(0xFF8E8B82);
+  static const primaryActive = Color(0xFF5E0000);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const surfaceDark = Color(0xFF181715);
+  static const surfaceDarkElevated = Color(0xFF252320);
+  static const onDark = canvas;
+  static const onDarkSoft = Color(0xFFA09D96);
+  static const successText = Color(0xFF2E7D46);
+  static const warningText = Color(0xFF8A6508);
+  static const errorTextColor = Color(0xFFA12F2F);
+  static const success = Color(0xFF5DB872);
+  static const warning = Color(0xFFD4A017);
+  static const error = Color(0xFFC64545);
+  static TextStyle get navLabel =>
+      _ui(12, weight: FontWeight.w500).copyWith(height: 1.2);
+  static TextStyle get display => _heading(28);
+  static TextStyle get darkTitle => _heading(20).copyWith(color: onDark);
+  static TextStyle get darkCaption => _ui(13.5, color: onDarkSoft);
+  static TextStyle get darkCode =>
+      GoogleFonts.jetBrainsMono(fontSize: 16, color: onDark);
+  static TextStyle get calloutTitle => _heading(20).copyWith(color: onPrimary);
+  static TextStyle get calloutBody => _ui(13.5, color: onPrimary);
+  static BoxDecoration panelDecoration(Color color, {double radius = 12}) =>
+      BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius));
+  static BoxDecoration get focusRing => BoxDecoration(
+    borderRadius: BorderRadius.circular(12),
+    boxShadow: [
+      BoxShadow(color: maroon.withValues(alpha: .15), spreadRadius: 3),
+    ],
+  );
+  static TextStyle get badgeMaroonText => _ui(
+    11,
+    weight: FontWeight.w500,
+    color: onPrimary,
+  ).copyWith(height: 1.2, letterSpacing: 1.2);
+  static Color statusLabelColor(String status) => switch (status) {
+    'completed' => successText,
+    'in_progress' => warningText,
+    'rejected' => errorTextColor,
+    _ => muted,
+  };
+  static const destructive = Color(0xFFC64545);
   static const dialogPadding = EdgeInsets.all(20);
-  static TextStyle get dialogTitle => _ui(18, weight: FontWeight.w600);
-  static TextStyle get dialogMessage => _ui(14, color: muted);
+  static TextStyle get dialogTitle =>
+      _ui(17, weight: FontWeight.w500).copyWith(height: 1.35);
+  static TextStyle get dialogMessage => _ui(13.5, color: muted);
   static ButtonStyle get cancelButtonStyle => OutlinedButton.styleFrom(
     backgroundColor: surface,
-    side: const BorderSide(color: border),
+    side: const BorderSide(color: inputBorderColor),
   );
   static ButtonStyle get destructiveButtonStyle => FilledButton.styleFrom(
     backgroundColor: destructive,
-    foregroundColor: surface,
+    foregroundColor: onPrimary,
   );
 
   static const maroon = Color(0xFF800000);
   static const gold = Color(0xFFC9A227);
   static const background = Color(0xFFFAF9F5);
-  static const surface = Color(0xFFFFFFFF);
-  static const border = Color(0xFFE8E6DC);
-  static const text = Color(0xFF1F1E1D);
-  static const muted = Color(0xFF6B6A65);
-  static const _error = Color(0xFFB3261E);
-  static const radius = 16.0;
+  static const surface = Color(0xFFFAF9F5);
+  static const border = Color(0xFFE6DFD8);
+  static const text = Color(0xFF141413);
+  static const muted = Color(0xFF6C6A64);
+  static const _error = Color(0xFFA12F2F);
+  static const radius = 12.0;
   static const inputRadius = 12.0;
   static const modalRadius = 20.0;
   static const buttonIconSize = 18.0;
@@ -34,10 +86,10 @@ abstract final class AppTheme {
   static const fieldHeight = 44.0;
   static const badgeDensity = VisualDensity.compact;
   static const badgeTapTarget = MaterialTapTargetSize.shrinkWrap;
-  static const buttonRadius = 999.0;
+  static const buttonRadius = 12.0;
   static const motion = Duration(milliseconds: 200);
   static const screenPadding = EdgeInsets.all(16);
-  static const referenceQrSize = 200.0;
+  static const referenceQrSize = 140.0;
   // A clear margin around the QR helps phone cameras recognize its edges.
   static const referenceQrPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
@@ -52,11 +104,11 @@ abstract final class AppTheme {
   static const requestListPadding = EdgeInsets.symmetric(vertical: 8);
   static const requestRowMinHeight = 60.0;
   static const requestSearchHeight = 40.0;
-  static const requestStatusDotSize = 6.0;
+  static const requestStatusDotSize = 8.0;
   static TextStyle get requestMetadata =>
       _ui(12.5, color: muted).copyWith(height: 1.25);
   static TextStyle get requestMetadataReference =>
-      requestMetadata.copyWith(fontFamily: 'monospace');
+      GoogleFonts.jetBrainsMono(textStyle: requestMetadata);
   static TextStyle requestStatusText(Color color) =>
       _ui(12, color: color).copyWith(height: 1.25);
   static Color requestStatusColor(BuildContext context, String status) {
@@ -78,12 +130,13 @@ abstract final class AppTheme {
     indent: 16,
     endIndent: 16,
   );
-  static Color get requestPressTint => maroon.withValues(alpha: 0.04);
+  static const requestPressTint = surfaceSoft;
   static InputDecoration requestSearchDecoration(
     BuildContext context, {
     Widget? suffixIcon,
   }) => InputDecoration(
     hintText: 'Search name, ID or code',
+    counterText: '',
     prefixIcon: const Icon(Icons.search),
     suffixIcon: suffixIcon,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -108,11 +161,12 @@ abstract final class AppTheme {
   static TextStyle get requestRowReference =>
       referenceCode.copyWith(fontSize: 12, height: 1.25);
   static const compactRowVerticalPadding = 4.0;
-  static TextStyle get listRowTitle => _ui(15, weight: FontWeight.w500);
+  static TextStyle get listRowTitle =>
+      _ui(15, weight: FontWeight.w500).copyWith(height: 1.4);
   static TextStyle get listRowSubtitle =>
-      _ui(12, color: muted).copyWith(height: 1.25);
+      _ui(12.5, color: muted).copyWith(height: 1.4);
   static TextStyle get listInitials =>
-      _ui(12, weight: FontWeight.w600, color: maroon);
+      _ui(12, weight: FontWeight.w500, color: maroon);
   static TextStyle get destructiveAction =>
       _ui(15, weight: FontWeight.w500, color: destructive);
   static BoxDecoration get fixedActionBarDecoration => const BoxDecoration(
@@ -122,14 +176,14 @@ abstract final class AppTheme {
 
   // Analytics series use muted editorial colors, separate from status colors.
   static const chartColors = [
-    Color(0xFF617A83),
-    Color(0xFFAB8068),
-    Color(0xFF8B87A0),
-    Color(0xFF87977C),
+    Color(0xFF800000),
+    Color(0xFFC9A227),
+    Color(0xFF6C6A64),
+    Color(0xFFE8E0D2),
   ];
   static const chartBarRadius = BorderRadius.vertical(top: Radius.circular(4));
   static TextStyle get chartLabel => _ui(12, color: muted);
-  static TextStyle get chartValue => _ui(13, weight: FontWeight.w600);
+  static TextStyle get chartValue => _ui(13, weight: FontWeight.w500);
   static TextStyle get chartTooltip => _ui(13, color: surface);
   static const chartTooltipColor = text;
 
@@ -138,7 +192,7 @@ abstract final class AppTheme {
     side: const BorderSide(color: border),
   );
   static final _modalShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(modalRadius),
+    borderRadius: BorderRadius.circular(16),
   );
   static const _sheetShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(modalRadius)),
@@ -152,16 +206,16 @@ abstract final class AppTheme {
 
   static TextStyle _heading(double size) => GoogleFonts.lora(
     fontSize: size,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
+    fontWeight: FontWeight.w400,
+    height: size == 20 ? 1.25 : 1.2,
     color: text,
-    letterSpacing: -0.4,
+    letterSpacing: size == 20 ? -0.2 : -0.3,
   );
 
   static TextStyle _ui(
     double size, {
     FontWeight weight = FontWeight.w400,
-    Color color = text,
+    Color color = body,
   }) => GoogleFonts.inter(
     fontSize: size,
     fontWeight: weight,
@@ -179,44 +233,44 @@ abstract final class AppTheme {
           brightness: Brightness.light,
         ).copyWith(
           primary: maroon,
-          onPrimary: surface,
-          primaryContainer: const Color(0xFFF5E9E6),
+          onPrimary: onPrimary,
+          primaryContainer: const Color(0xFFEFE9DE),
           onPrimaryContainer: maroon,
           secondary: gold,
           onSecondary: text,
-          secondaryContainer: const Color(0xFFF5F0DF),
+          secondaryContainer: const Color(0xFFEFE9DE),
           onSecondaryContainer: text,
           surface: surface,
           onSurface: text,
           onSurfaceVariant: muted,
           surfaceContainerLowest: surface,
           surfaceContainerLow: background,
-          surfaceContainer: const Color(0xFFF2F0E9),
-          surfaceContainerHigh: const Color(0xFFEDEBE3),
+          surfaceContainer: const Color(0xFFF5F0E8),
+          surfaceContainerHigh: const Color(0xFFE8E0D2),
           surfaceContainerHighest: border,
           outline: border,
           outlineVariant: border,
           error: _error,
-          onError: surface,
+          onError: onPrimary,
           errorContainer: const Color(0xFFFBECE9),
           onErrorContainer: _error,
           surfaceTint: surface,
         );
     final type = TextTheme(
-      displayLarge: _heading(48),
-      displayMedium: _heading(40),
-      displaySmall: _heading(36),
-      headlineLarge: _heading(32),
+      displayLarge: _heading(28),
+      displayMedium: _heading(28),
+      displaySmall: _heading(28),
+      headlineLarge: _heading(28),
       headlineMedium: _heading(24),
       headlineSmall: _heading(24),
       titleLarge: _heading(20),
-      titleMedium: _ui(16, weight: FontWeight.w600),
+      titleMedium: _ui(16, weight: FontWeight.w500).copyWith(height: 1.3),
       titleSmall: _ui(13, weight: FontWeight.w500, color: muted),
       bodyLarge: _ui(15),
       bodyMedium: _ui(15),
-      bodySmall: _ui(12, color: muted),
-      labelLarge: _ui(15, weight: FontWeight.w600),
-      labelMedium: _ui(12, weight: FontWeight.w500),
+      bodySmall: _ui(13.5, color: muted),
+      labelLarge: _ui(15, weight: FontWeight.w500),
+      labelMedium: _ui(12.5, weight: FontWeight.w500),
       labelSmall: _ui(11, weight: FontWeight.w500),
     );
     OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
@@ -225,24 +279,28 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: color, width: width),
         );
     return ThemeData(
+      hoverColor: Colors.transparent,
+      highlightColor: surfaceSoft,
+      splashColor: surfaceSoft,
       useMaterial3: true,
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: maroon,
-        foregroundColor: surface,
-        elevation: 0,
-        focusElevation: 0,
+        foregroundColor: onPrimary,
+        elevation: 1,
+        focusElevation: 1,
         hoverElevation: 0,
         highlightElevation: 0,
-        shape: _buttonShape,
+        shape: const StadiumBorder(),
         extendedTextStyle: type.labelLarge,
         iconSize: buttonIconSize,
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 64,
         backgroundColor: surface,
         surfaceTintColor: surface,
         elevation: 0,
         indicatorColor: scheme.primaryContainer,
-        labelTextStyle: WidgetStatePropertyAll(type.labelMedium),
+        labelTextStyle: WidgetStatePropertyAll(navLabel),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: 20,
@@ -252,8 +310,8 @@ abstract final class AppTheme {
       ),
       badgeTheme: BadgeThemeData(
         backgroundColor: maroon,
-        textColor: surface,
-        textStyle: type.labelSmall,
+        textColor: onPrimary,
+        textStyle: badgeMaroonText,
       ),
       brightness: Brightness.light,
       colorScheme: scheme,
@@ -297,29 +355,30 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: maroon,
-          foregroundColor: surface,
+          foregroundColor: onPrimary,
           disabledBackgroundColor: border,
           disabledForegroundColor: muted,
           minimumSize: const Size(48, 44),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          textStyle: type.labelLarge,
+          textStyle: _ui(15, weight: FontWeight.w500).copyWith(height: 1),
           iconSize: buttonIconSize,
           tapTargetSize: MaterialTapTargetSize.padded,
           shape: _buttonShape,
           elevation: 0,
+          overlayColor: primaryActive,
           animationDuration: motion,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: text,
-          backgroundColor: const Color(0xFFF0EEE6),
+          backgroundColor: canvas,
           disabledBackgroundColor: border,
           disabledForegroundColor: muted,
           minimumSize: const Size(48, 44),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          side: BorderSide.none,
-          textStyle: type.labelLarge,
+          side: const BorderSide(color: inputBorderColor),
+          textStyle: _ui(15, weight: FontWeight.w500).copyWith(height: 1),
           iconSize: buttonIconSize,
           tapTargetSize: MaterialTapTargetSize.padded,
           shape: _buttonShape,
@@ -328,9 +387,9 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: maroon,
+          foregroundColor: text,
           minimumSize: const Size(48, 44),
-          textStyle: type.labelLarge,
+          textStyle: _ui(15, weight: FontWeight.w500).copyWith(height: 1),
           iconSize: buttonIconSize,
           tapTargetSize: MaterialTapTargetSize.padded,
           shape: _buttonShape,
@@ -342,7 +401,8 @@ abstract final class AppTheme {
           foregroundColor: muted,
           iconSize: 20,
           minimumSize: const Size(48, 48),
-          shape: _buttonShape,
+          side: const BorderSide(color: border),
+          shape: const CircleBorder(),
           animationDuration: motion,
         ),
       ),
@@ -360,10 +420,10 @@ abstract final class AppTheme {
           minHeight: 40,
         ),
         counterStyle: type.bodySmall,
-        fillColor: surface,
-        border: inputBorder(border),
-        enabledBorder: inputBorder(border),
-        disabledBorder: inputBorder(border),
+        fillColor: canvas,
+        border: inputBorder(inputBorderColor),
+        enabledBorder: inputBorder(inputBorderColor),
+        disabledBorder: inputBorder(inputBorderColor),
         focusedBorder: inputBorder(maroon, width: 1.5),
         errorBorder: inputBorder(_error),
         focusedErrorBorder: inputBorder(_error, width: 1.5),
@@ -372,7 +432,7 @@ abstract final class AppTheme {
           vertical: 10,
         ),
         labelStyle: type.bodyMedium,
-        hintStyle: _ui(15, color: muted),
+        hintStyle: _ui(15, color: mutedSoft),
         helperStyle: type.bodySmall,
         errorStyle: _ui(12, color: _error),
         errorMaxLines: 4,
@@ -382,9 +442,10 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: background,
-        side: const BorderSide(color: border),
-        shape: _buttonShape,
-        labelStyle: type.labelMedium,
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        selectedColor: surfaceCard,
+        labelStyle: _ui(14, weight: FontWeight.w500, color: muted),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         showCheckmark: false,
       ),
@@ -401,19 +462,20 @@ abstract final class AppTheme {
         backgroundColor: surface,
         surfaceTintColor: surface,
         elevation: 0,
-        modalElevation: 0,
+        modalElevation: 1,
         showDragHandle: true,
         dragHandleColor: border,
         shape: _sheetShape,
         clipBehavior: Clip.antiAlias,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: text,
-        contentTextStyle: _ui(14, color: surface),
+        backgroundColor: surfaceDark,
+        contentTextStyle: _ui(13.5, color: onDark),
         actionTextColor: surface,
         behavior: SnackBarBehavior.floating,
-        elevation: 0,
         shape: _inputShape,
+        insetPadding: const EdgeInsets.all(16),
+        elevation: 1,
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -421,7 +483,7 @@ abstract final class AppTheme {
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? maroon : surface,
         ),
-        checkColor: const WidgetStatePropertyAll(surface),
+        checkColor: const WidgetStatePropertyAll(onPrimary),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: muted,
@@ -430,11 +492,11 @@ abstract final class AppTheme {
         subtitleTextStyle: type.bodySmall,
         minTileHeight: 52,
         minVerticalPadding: 0,
-        tileColor: const Color(0xFFF0EEE6),
+        tileColor: canvas,
         selectedTileColor: scheme.primaryContainer,
         selectedColor: text,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-        shape: _cardShape,
+        shape: const Border(bottom: BorderSide(color: hairlineSoft)),
       ),
       expansionTileTheme: ExpansionTileThemeData(
         backgroundColor: surface,
@@ -474,20 +536,25 @@ abstract final class AppTheme {
       );
 
   // Compact student status details share the same typography and tonal fills.
-  static TextStyle get requestProgram => _ui(14, color: muted);
+  static TextStyle get requestProgram => _ui(13.5, color: muted);
   static TextStyle get requestTerm => _ui(13, color: muted);
   static TextStyle get timelineTitle => _ui(15, weight: FontWeight.w500);
   static TextStyle timelineStepTitle({required bool unreached}) =>
       _ui(15, weight: FontWeight.w500, color: unreached ? muted : text);
-  static TextStyle timelineDetail(Color color) => _ui(13, color: color);
-  static TextStyle get referenceCode => const TextStyle(
-    fontFamily: 'monospace',
-    fontSize: 16,
-    height: 1.5,
-    color: text,
+  static TextStyle timelineDetail(Color color) => _ui(
+    12.5,
+    color: color == const Color(0xFF5DB872)
+        ? successText
+        : color == const Color(0xFFD4A017)
+        ? warningText
+        : color == const Color(0xFFC64545)
+        ? errorTextColor
+        : muted,
   );
+  static TextStyle get referenceCode =>
+      GoogleFonts.jetBrainsMono(fontSize: 16, height: 1.5, color: text);
   static BoxDecoration get remarksDecoration => BoxDecoration(
-    color: const Color(0xFFF0EEE6),
+    color: const Color(0xFFEFE9DE),
     borderRadius: BorderRadius.circular(inputRadius),
   );
   static const remarksPadding = EdgeInsets.all(12);
@@ -510,19 +577,16 @@ abstract final class AppTheme {
   static Color statusTint(Color color) => color.withValues(alpha: 0.08);
 
   static BoxDecoration skeletonDecoration(BuildContext context) =>
-      BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(4),
-      );
+      BoxDecoration(color: surfaceCard, borderRadius: BorderRadius.circular(4));
 }
 
 @immutable
 class ClearanceStatusColors extends ThemeExtension<ClearanceStatusColors> {
   const ClearanceStatusColors({
-    this.approved = const Color(0xFF216E39),
-    this.pending = const Color(0xFF805800),
-    this.rejected = const Color(0xFFB3261E),
-    this.notReached = const Color(0xFF6B6A65),
+    this.approved = const Color(0xFF5DB872),
+    this.pending = const Color(0xFFD4A017),
+    this.rejected = const Color(0xFFC64545),
+    this.notReached = const Color(0xFF8E8B82),
   });
 
   final Color approved;

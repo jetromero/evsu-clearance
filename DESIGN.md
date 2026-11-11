@@ -1,0 +1,237 @@
+# DESIGN.md: EVSU Ormoc Student Clearance (Mobile)
+
+Mobile adaptation of a warm, editorial design system (cream canvas, serif headlines,
+humanist sans body, one accent color) using **EVSU maroon** as the accent.
+Light mode only. Read this file before building or changing ANY screen.
+Product behavior and features live in AGENTS.md; this file is only about how things look.
+
+## 1. Principles
+- Calm, polished, academic. Cream canvas, lots of breathing room, one accent color.
+- Flat design: color blocks and 1px hairlines, almost no shadows.
+- Compact, like a modern chat app: small controls, short rows, bottom sheets for pickers.
+- Headlines in serif at regular weight. Bigger serif before bolder weight. Never bold serif.
+- Maroon is scarce: primary buttons, active indicators, links, and small badges only.
+- No third-party UI kits. Material 3 widgets restyled only through
+  `core/theme/app_theme.dart`. Never hardcode colors, fonts, or radii inside screens.
+- Do not build desktop/marketing patterns (hero bands, pricing cards, footers, mega menus).
+- Brand: EVSU logo only. Never use the Anthropic logo, wordmark, or licensed fonts.
+
+## 2. Color tokens
+| Token | Value | Use |
+|---|---|---|
+| canvas | #FAF9F5 | Page background, inputs, app bar, bottom nav |
+| surface-soft | #F5F0E8 | Very soft bands, pressed tint |
+| surface-card | #EFE9DE | Summary cards, active tab/chip, badge-pill, skeletons |
+| surface-strong | #E8E0D2 | Avatar initials background, emphasized selection |
+| hairline | #E6DFD8 | 1px dividers and card borders |
+| hairline-soft | #EBE6DF | Faint dividers inside a section |
+| input-border | #D9D1C5 | Input and secondary-button borders (more visible than hairline) |
+| ink | #141413 | Headlines and primary text |
+| body-strong | #252523 | Emphasized text |
+| body | #3D3D3A | Default running text |
+| muted | #6C6A64 | All meaningful secondary text |
+| muted-soft | #8E8B82 | Decorative or disabled only (too light for important text) |
+| primary | #800000 | EVSU maroon (replace with the exact hex from the logo) |
+| primary-active | #5E0000 | Pressed state |
+| primary-disabled | #E6DFD8 | Disabled button fill (text uses muted) |
+| on-primary | #FFFFFF | Text on maroon |
+| accent-gold | #C9A227 | Very rare highlight only (for example the Completed card accent line) |
+| surface-dark | #181715 | Dark card and snackbars |
+| surface-dark-elevated | #252320 | Elements on dark surfaces |
+| on-dark | #FAF9F5 | Text on dark |
+| on-dark-soft | #A09D96 | Secondary text on dark |
+| success / warning / error | #5DB872 / #D4A017 / #C64545 | Status dots and icons only |
+| success-text / warning-text / error-text | #2E7D46 / #8A6508 / #A12F2F | Status label text (readable contrast) |
+
+Do not introduce any other surface tone (no purple, green, or blue sections).
+
+## 3. Typography (google_fonts)
+Serif **Lora** (weight 400 only, negative letter-spacing) for headlines. **Inter** for all UI text.
+**JetBrains Mono** for reference codes.
+
+| Token | Font | Size / line height | Weight | Tracking | Use |
+|---|---|---|---|---|---|
+| display | Lora | 28 / 1.2 | 400 | -0.3 | Home and Login headline |
+| screen-title | Lora | 24 / 1.2 | 400 | -0.3 | Screen titles inside the page body |
+| section-title | Lora | 20 / 1.25 | 400 | -0.2 | Card titles, status header |
+| appbar-title | Inter | 16 / 1.3 | 500 | 0 | App bar title |
+| title-md | Inter | 17 / 1.35 | 500 | 0 | Dialog titles, emphasized titles |
+| title-sm | Inter | 15 / 1.4 | 500 | 0 | Row titles, list labels |
+| body | Inter | 15 / 1.5 | 400 | 0 | Default text |
+| body-sm | Inter | 13.5 / 1.5 | 400 | 0 | Secondary text |
+| field-label | Inter | 13 / 1.4 | 500 | 0 | Label above inputs (color: muted) |
+| caption | Inter | 12.5 / 1.4 | 500 | 0 | Row second lines, status labels, helper text |
+| caption-upper | Inter | 11 / 1.2 | 500 | +1.2 | badge-maroon only |
+| button | Inter | 15 / 1 | 500 | 0 | Button labels |
+| nav-label | Inter | 12 / 1.2 | 500 | 0 | Bottom navigation labels |
+| code | JetBrains Mono | 13 / 1.5 | 400 | 0 | Reference codes (16 on the status header) |
+
+No all-caps text except caption-upper inside badge-maroon. Respect the phone's text size
+setting up to 1.3x without overflow or clipped text.
+
+## 4. Shape, spacing, elevation
+- **Radii:** chips/tabs 8, buttons and inputs 12, standard cards 12, hero/dark/callout
+  cards 16, bottom sheets 20 (top corners), badges and avatars full pill/circle.
+- **Spacing scale:** 4, 8, 12, 16, 24, 32. Screen padding 16. Label to field 6.
+  Between fields 12. Between sections 24 (32 only around the Home hero). Card padding 16
+  (20 for dark and callout cards). Icons 20.
+- **Tap targets:** at least 48px even when the visual is smaller (use
+  `MaterialTapTargetSize.padded` and expanded hit areas).
+- **Elevation:** flat with hairlines. Shadow only on the floating action button, bottom
+  sheets, and snackbars: `0 1px 3px rgba(20,20,19,0.08)`. Pressed states only
+  (primary darkens to primary-active; other items get a surface-soft tint). No hover styling.
+
+## 5. Components
+**Buttons**
+- `PrimaryButton`: maroon fill, white text, 44px tall, radius 12, button type, optional
+  18px icon. Pressed = primary-active. Disabled = primary-disabled fill, muted text.
+- `SecondaryButton`: canvas fill, ink text, 1px input-border, same size.
+- `AppTextButton`: no fill, ink text. Inline links are maroon and underline on press.
+- Icon button: 36px visual circle with hairline border, 44px hit area.
+- Buttons that trigger async work show an 18px spinner plus a progress label
+  ("Signing in...") and are disabled while busy.
+
+**Inputs**
+- `AppTextField`: canvas fill, ink text, body type, 44px tall, radius 12, 1px input-border,
+  14px horizontal padding, muted-soft placeholder. Label above (field-label, muted).
+- Focus: 1.5px maroon border plus a 3px ring of maroon at 15% opacity.
+- Error: error-colored border and a caption helper line in error-text.
+- NO character counters (`counterText: ''`) unless within 10 characters of the limit.
+- `AppSelectField` (never the Material dropdown): looks like an input with a trailing
+  chevron and opens a modal bottom sheet: 20px top radius, drag handle, title, 48px rows,
+  a check icon on the selected row, and an "Other" row that reveals a typed-reason field.
+- `AppDatePickerField`: looks like an input and opens the native date picker.
+  Dates display as "Oct 28, 2026".
+
+**Cards**
+- Standard card (`AppCard`): canvas fill, 1px hairline, radius 12, padding 16.
+- Summary card (`SummaryCard`): surface-card fill, no border, radius 12, padding 16.
+- Never nest a card inside a card. Form screens place fields directly on the canvas.
+- Dark card (`DarkCard`): surface-dark fill, on-dark text, radius 16, padding 20. Used ONLY for
+  the Completed proof card (and snackbars).
+- Callout card (`CalloutCard`): maroon fill, white text, radius 16, padding 20, with a cream
+  button. Used ONLY for the Student Home call to action.
+
+**Badges and status**
+- `BadgePill`: surface-card fill, ink caption text, pill, padding 4x12. For student type and term tags.
+- `BadgeMaroon`: maroon fill, white caption-upper text, pill. For "To verify", "To confirm"
+  and unread counts.
+- `StatusIndicator` (lists): 8px dot plus a caption label, right-aligned. In progress =
+  warning dot + warning-text; Completed = success; Rejected = error; Not yet reached =
+  muted-soft dot + muted. "Needs action" is a BadgeMaroon, never a dot (avoids confusion
+  with the red Rejected dot). Status is never conveyed by color alone.
+
+**Chips and tabs (category-tab)**
+- Inactive: transparent fill, muted text. Active: surface-card fill, ink text.
+  Padding 8x14, radius 8, button type at 14. Chip rows have 16px edge padding and fade at the
+  clipped edge.
+
+**Navigation chrome**
+- App bar: canvas, 52px, flat, appbar-title text, back arrow on pushed screens.
+  Role screens show the screen title on the left, then the bell (if enabled) and the account
+  avatar on the right. No logo and no refresh icon (use pull-to-refresh).
+- Bottom navigation: canvas, 1px top hairline, 64px tall, max 4 items, nav-label text.
+  Active item = surface-card indicator pill with a maroon icon and ink label; inactive = muted.
+  Count badges use BadgeMaroon.
+- Floating action button: extended, maroon, pill, white label; collapses to an icon on scroll;
+  only for the main create action ("Create staff account").
+
+**Sheets, dialogs, feedback**
+- `AppBottomSheet`: 20px top radius, drag handle, calm and minimal.
+- `showAppConfirmDialog`: centered, canvas fill, radius 16, padding 20, title-md, message
+  body-sm muted, two equal-width buttons side by side (Cancel = SecondaryButton on the left,
+  confirm = PrimaryButton on the right; destructive = error-filled with white text).
+- Snackbar: floating, surface-dark fill, on-dark text, radius 12, 16px margin.
+- Offline banner: top of the screen, surface-card fill, wifi-off icon, body-sm text, Retry action.
+- Loading: skeleton placeholders (surface-card blocks with a soft shimmer) for lists and the
+  status screen; a small blocking card with spinner for sign-out; splash (logo + small
+  spinner) on app start.
+- Empty states (`EmptyState`): 32px muted icon, title-sm, one body-sm muted line, optional
+  secondary button.
+
+**Avatars (`AppAvatar`)**
+- Circle: 32 in the app bar, 36 in rows, 96 on the profile screen. Photo if available, else
+  initials (title-sm on surface-strong). Admin default = EVSU logo on canvas with a hairline
+  ring. Staff photos are never shown on student-facing screens.
+
+## 6. Screen patterns
+**Home:** no app bar title. One EVSU logo (about 80px) and the display headline centered.
+The student action ("I'm a Student") sits in the maroon CalloutCard with a cream button;
+"Check Status" is a SecondaryButton; "Staff Login" is an AppTextButton.
+
+**Staff Login and other inner screens:** back arrow only in the app bar (Login body shows the
+logo at about 56px above the display headline "Welcome back"). Fields sit directly on the canvas,
+then the PrimaryButton, then a "Forgot password?" text link and a muted helper line.
+Failed login shows a soft inline error box (error-text on a faint error tint) such as
+"Incorrect email or password".
+
+**Forms (for example Request clearance):** screen-title and a muted intro line, fields with
+labels above, selects as bottom sheets, a full-width PrimaryButton at the end, and the privacy
+notice with its required consent checkbox before submit.
+
+**Status timeline (Check Status):** one card per request (no card inside a card).
+- Header: status as a section-title in serif, program (body-sm muted), term (caption muted).
+- Reference code: monospace 16 with a copy icon button; shows "Copied".
+- Timeline: a 20px status icon on a thin vertical line (check = done, clock = pending,
+  x = rejected, empty circle = not yet reached). Beside it the step name (title-sm; muted if
+  not yet reached) and ONE caption line below, colored by status: "Approved - Oct 28, 2026",
+  "Pending", "Not yet reached". No pill or chip on timeline rows.
+- First step is "Request submitted" with just the date (never "Approved").
+- Rejected steps show the remarks in a soft surface-card box under the row.
+- History: a plain header row (title-sm + chevron that rotates), collapsed by default; entries
+  are simple rows with 12px vertical padding, a hairline divider, event name + date.
+  No tonal block around the header. Show roles ("Registrar verified"), never staff names.
+
+**Completed proof card:** DarkCard with "Clearance completed" in serif, the reference code in
+mono, the completion date in on-dark-soft, and the QR code on a cream rounded square (about 140px).
+An optional 2px accent-gold line at the top is the only gold on this screen.
+
+**Lists (all request and staff lists):** FLAT divided lists on the canvas: no card, no fill,
+1px hairline between rows, a light surface-soft tint only while pressed.
+- Request row (about 60px, 16px side padding, 12px vertical padding, one shared left edge):
+  line 1 student name (title-sm) left and status right; line 2 caption muted: reference code
+  (mono) - program CODE (for example BSEE, never the full program name) - student type.
+  Ellipsis only at the end of line 2. Full details live on the detail screen.
+- Staff row (about 64px): 36px AppAvatar, name (title-sm), email (caption muted, one line),
+  position (caption), status badge on the right.
+- List header: one row with a 40px search field (search icon inside, hint "Search name, ID or
+  code", no label above, 1px maroon focus border) and a filter icon button that opens a bottom
+  sheet and shows a small dot when filters are active; then the chip row; then one caption muted
+  line with the result count and current term, and Export CSV as an icon button on its right.
+- Row actions never appear as buttons inside rows: tapping a row opens a detail screen or a
+  bottom sheet.
+
+**Detail screens (request, signatory pending):** content scrolls; a fixed bottom action bar
+(canvas, 1px top hairline, 16px padding) holds the actions: Reject (SecondaryButton) and
+Approve (PrimaryButton), Verify/Reject, Confirm, or Review rejection depending on the role.
+Every action opens a confirm dialog.
+
+**Signatory Pending:** a summary strip of three small SummaryCards (Pending, Overdue,
+Done today), oldest request first, a waiting-time caption per row, and an amber dot for overdue.
+
+**Notifications (staff bell):** bell icon button left of the avatar with a BadgeMaroon count.
+The screen uses grouped flat rows (Today / Earlier): a 36px surface-card circle with a type icon,
+title-sm, one-line body-sm muted, "2h ago" caption, and an unread maroon 8px dot.
+
+**Analytics:** summary cards on surface-card, charts with fl_chart using maroon, gold, and muted
+neutrals only, horizontal bars for rankings, and a "Not enough data yet" empty state.
+
+## 7. Accessibility
+- Maroon on cream and ink on cream pass contrast. Use `muted` (not `muted-soft`) for any text
+  people need to read. Hairlines are decorative; inputs use `input-border`.
+- 48px minimum tap targets, semantic labels on every icon-only button, visible focus ring.
+- Respect system text scale and reduced motion. Animations are short (150-250ms) and subtle.
+
+## 8. Do / Don't
+**Do:** cream canvas everywhere; serif headlines at weight 400; reuse the shared widgets;
+change colors only in the theme; keep rows compact and aligned on one left edge.
+**Don't:** pure white or cool-gray backgrounds; bold serif; blue or cyan accents; maroon on
+everything; extra surface tones; cards inside cards; Material dropdown popups; character
+counters; shadows on regular cards; pills inside lists; hardcoded styles in screens.
+
+## 9. Shared widgets to build and reuse
+AppCard, SummaryCard, DarkCard, CalloutCard, BadgePill, BadgeMaroon, StatusIndicator,
+PrimaryButton, SecondaryButton, AppTextButton, AppTextField, AppSelectField,
+AppDatePickerField, SearchField, FilterChipRow, RequestRow, StaffRow, StatusTimeline,
+AppAvatar, EmptyState, SectionHeader, AppBottomSheet, BottomActionBar, showAppConfirmDialog,
+AppSnackbar, OfflineBanner, SkeletonBox.

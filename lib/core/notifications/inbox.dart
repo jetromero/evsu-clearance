@@ -67,15 +67,41 @@ final unreadInboxProvider = Provider<int>(
       0,
 );
 
-Future<void> markInboxRead(WidgetRef ref, {String? id}) async {
-  final owner = ref.read(inboxOwnerProvider);
-  final client = ref.read(supabaseClientProvider);
-  if (owner == null || client == null) return;
-  var query = client
-      .from('in_app_notifications')
-      .update({'read_at': DateTime.now().toUtc().toIso8601String()})
-      .eq('recipient_profile_id', owner)
-      .isFilter('read_at', null);
-  if (id != null) query = query.eq('id', id);
-  await query;
-}
+final inboxLookupProvider = Provider<Future<InboxItem?> Function(String)>((
+  ref,
+) {
+  final owner = ref.watch(inboxOwnerProvider);
+  final client = ref.watch(supabaseClientProvider);
+  return (id) async {
+    if (owner == null || client == null) return null;
+    final row = await client
+        .from('in_app_notifications')
+        .select()
+        .eq('id', id)
+        .eq('recipient_profile_id', owner)
+        .maybeSingle();
+    return row == null ? null : InboxItem(row);
+  };
+});
+
+// Capture this action before navigating: switching tabs disposes the inbox's
+// WidgetRef. The recipient filter and RLS still protect account changes.
+final inboxReadActionProvider = Provider<Future<void> Function(String? id)>((
+  ref,
+) {
+  final owner = ref.watch(inboxOwnerProvider);
+  final client = ref.watch(supabaseClientProvider);
+  return (id) async {
+    if (owner == null || client == null) return;
+    var query = client
+        .from('in_app_notifications')
+        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('recipient_profile_id', owner)
+        .isFilter('read_at', null);
+    if (id != null) query = query.eq('id', id);
+    await query;
+  };
+});
+
+Future<void> markInboxRead(WidgetRef ref, {String? id}) =>
+    ref.read(inboxReadActionProvider)(id);

@@ -1,3 +1,4 @@
+import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -71,7 +72,7 @@ class _AppSelectFieldState<T> extends FormFieldState<T> {
   Future<void> _open() async {
     FocusScope.of(context).unfocus();
     setState(() => _focused = true);
-    final result = await showModalBottomSheet<_SelectResult<T>>(
+    final result = await showAppBottomSheet<_SelectResult<T>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

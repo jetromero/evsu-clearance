@@ -73,3 +73,5 @@ class _ListFilterChipsState<T> extends State<ListFilterChips<T>> {
     );
   }
 }
+
+typedef FilterChipRow<T> = ListFilterChips<T>;

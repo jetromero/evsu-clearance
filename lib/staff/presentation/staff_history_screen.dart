@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
-import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/compact_list_row.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
@@ -55,7 +55,7 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
   );
 
   void _showEntry(StaffHistoryEntry entry) {
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
@@ -107,12 +107,9 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
             subtitle: 'Approvals and rejections, newest first.',
           ),
           const SizedBox(height: 24),
-          AppTextField(
-            label: 'Search history',
+          SearchField(
             controller: _search,
             maxLength: 200,
-            suffixIcon: const Icon(Icons.search),
-            textInputAction: TextInputAction.search,
             onChanged: (value) {
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 300), () {
@@ -190,7 +187,7 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: TextButton(
+                            child: AppTextButton(
                               onPressed: _page == 0
                                   ? null
                                   : () => setState(() => _page--),
@@ -199,7 +196,7 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
                           ),
                           Text('Page ${_page + 1}'),
                           Expanded(
-                            child: TextButton(
+                            child: AppTextButton(
                               onPressed:
                                   (_page + 1) * staffHistoryPageSize >=
                                       page.totalCount

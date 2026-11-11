@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_select_field.dart';
@@ -32,7 +33,7 @@ class RequestListHeader extends StatelessWidget {
   Future<void> _filters(BuildContext context) async {
     FocusScope.of(context).unfocus();
     final result =
-        await showModalBottomSheet<({String termId, StudentKind? kind})>(
+        await showAppBottomSheet<({String termId, StudentKind? kind})>(
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
@@ -50,30 +51,9 @@ class RequestListHeader extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: SizedBox(
-                height: AppTheme.requestSearchHeight,
-                child: TextFormField(
-                  controller: search,
-                  onChanged: (_) => onSearch(),
-                  onTapOutside: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
-                  textInputAction: TextInputAction.search,
-                  autocorrect: false,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  decoration: AppTheme.requestSearchDecoration(
-                    context,
-                    suffixIcon: search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              search.clear();
-                              onSearch();
-                            },
-                          ),
-                  ),
-                ),
+              child: SearchField(
+                controller: search,
+                onChanged: (_) => onSearch(),
               ),
             ),
             const SizedBox(width: 4),
@@ -169,7 +149,7 @@ class _RequestFiltersState extends State<_RequestFilters> {
             onPressed: () =>
                 Navigator.pop(context, (termId: _termId, kind: _kind)),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => setState(() {
               _termId = widget.terms.first['academic_term_id'] as String;
               _kind = null;

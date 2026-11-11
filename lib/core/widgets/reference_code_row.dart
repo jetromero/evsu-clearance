@@ -1,3 +1,4 @@
+import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,13 +6,19 @@ import '../theme/app_theme.dart';
 
 /// Display the database value verbatim: both short and legacy codes stay usable.
 class ReferenceCodeRow extends StatelessWidget {
-  const ReferenceCodeRow({super.key, required this.code});
+  const ReferenceCodeRow({super.key, required this.code, this.dark = false});
   final String code;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(child: SelectableText(code, style: AppTheme.referenceCode)),
+      Expanded(
+        child: SelectableText(
+          code,
+          style: dark ? AppTheme.darkCode : AppTheme.referenceCode,
+        ),
+      ),
       IconButton(
         tooltip: 'Copy reference code',
         icon: const Icon(Icons.copy_outlined),
@@ -22,11 +29,11 @@ class ReferenceCodeRow extends StatelessWidget {
             if (!context.mounted) return;
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('Copied')));
+            ).showSnackBar(const AppSnackbar(content: Text('Copied')));
           } catch (_) {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
+              const AppSnackbar(
                 content: Text('Could not copy. Please try again.'),
               ),
             );

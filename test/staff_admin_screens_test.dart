@@ -33,6 +33,7 @@ Future<void> press(WidgetTester tester, String text) async {
     of: find.text(text),
     matching: find.byWidgetPredicate(
       (widget) =>
+          widget is TextButton ||
           widget is FilledButton ||
           widget is OutlinedButton ||
           widget is FloatingActionButton ||

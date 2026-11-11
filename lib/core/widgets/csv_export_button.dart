@@ -1,3 +1,4 @@
+import 'design_widgets.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class _CsvExportButtonState extends State<CsvExportButton> {
       if (mounted) {
         if (widget.iconOnly) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            const AppSnackbar(
               content: Text(
                 'Could not export the CSV. Check your connection and retry.',
               ),

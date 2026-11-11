@@ -1,3 +1,4 @@
+import '../theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,11 +72,14 @@ class _RoleShellState extends ConsumerState<RoleShell> {
 
     return Scaffold(
       body: widget.navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: widget.navigationShell.currentIndex,
-        // Reselecting a tab also preserves its current state.
-        onDestinationSelected: widget.navigationShell.goBranch,
-        destinations: tabs,
+      bottomNavigationBar: DecoratedBox(
+        decoration: AppTheme.fixedActionBarDecoration,
+        child: NavigationBar(
+          selectedIndex: widget.navigationShell.currentIndex,
+          // Reselecting a tab also preserves its current state.
+          onDestinationSelected: widget.navigationShell.goBranch,
+          destinations: tabs,
+        ),
       ),
     );
   }
