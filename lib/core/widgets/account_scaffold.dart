@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../utils/app_error.dart';
 import 'app_confirm_dialog.dart';
 import 'offline_banner.dart';
+import '../notifications/notifications_screen.dart';
 
 class AccountScaffold extends ConsumerStatefulWidget {
   const AccountScaffold({
@@ -197,6 +198,8 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
           title: Text(widget.title, overflow: TextOverflow.ellipsis),
           actions: [
             ...widget.actions,
+            if (widget.isRoleTab && widget.showSignOut && !showBack)
+              InboxBell(enabled: !widget.busy),
             if (widget.showSignOut && !showBack)
               IconButton(
                 tooltip: 'Account',

@@ -10,6 +10,8 @@ export interface Delivery {
   request_id: string | null;
   title: string;
   body: string;
+  deduplication_key?: string;
+  in_app_notification_id?: string;
 }
 
 // Error codes only: provider responses can contain addresses or device tokens.
@@ -112,7 +114,8 @@ export async function sendDelivery(row: Delivery, fetcher: typeof fetch = fetch)
         message: {
           token: row.recipient,
           notification: { title: row.title, body: row.body },
-          data: { notification_id: row.id, kind: row.notification_type },
+          data: { notification_id: row.id, kind: row.notification_type,
+            ...(row.in_app_notification_id ? { in_app_notification_id: row.in_app_notification_id } : {}) },
           android: { priority: "high", ttl: "3600s", notification: { tag: row.id } },
           apns: {
             headers: {
@@ -202,6 +205,19 @@ export function notificationWorker(
         try {
           if (!await eligible(row, clients)) {
             throw new DeliveryError("recipient_no_longer_registered", true);
+          }
+          // Resolve only a recipient's matching inbox event; never put private
+          // request data or a destination URL supplied by a client in the push.
+          if (row.profile_id && row.deduplication_key) {
+            const separator = ':' + row.profile_id + ':';
+            const offset = row.deduplication_key.lastIndexOf(separator);
+            if (offset > 0) {
+              const inbox = await clients.admin.from('in_app_notifications')
+                .select('id').eq('recipient_profile_id', row.profile_id)
+                .eq('event_key', row.deduplication_key.slice(0, offset)).maybeSingle();
+              if (inbox.error) throw new DeliveryError('inbox_lookup_failed');
+              if (inbox.data) row.in_app_notification_id = inbox.data.id;
+            }
           }
           await sender(row);
           sent++;

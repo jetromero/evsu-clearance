@@ -5,8 +5,32 @@ copy the entire file, and run it once in **Supabase > SQL Editor** as `postgres`
 Migrations 001-013 must already be applied. This is the only new migration to run.
 It is safe to run again and does not generate notifications for old audit events.
 
-This phase prepares the database. The Flutter bell, notification screen, and
-notification navigation are a separate phase; they will not appear after this SQL.
+The Flutter shells now include the bell and notification screen. Run the updated
+app after applying this migration. The inbox listens through Supabase Realtime;
+pull-to-refresh also reloads it. Admin has its own inbox, but this phase's database
+events target Registrars and Signatories, so an Admin inbox may be empty.
+
+Redeploy the existing worker to include the matching inbox item ID in new pushes:
+
+```powershell
+npx.cmd supabase functions deploy send-notifications --no-verify-jwt
+dart run tool/prepare_public_config.dart
+flutter run --dart-define-from-file=.dart_tool/public_config.json
+```
+
+Use the project's existing linked Supabase project and worker-secret setup.
+Push IDs are looked up again with the signed-in user's access before marking
+read or opening a destination. New requests open Registrar Verify; final-ready
+items open Confirm; resubmissions open Requests. Signatory step alerts open the
+request detail and overdue reminders open Pending. An expired/inaccessible item
+falls back to the inbox. A signatory request that has moved on uses the existing
+detail screen's unavailable state. Older pushes without an inbox ID open the inbox
+for signed-in staff. Test push taps while the app is backgrounded and fully closed,
+and test another account on the same phone; it must not open the first account's item.
+
+In the app, also check Today/Earlier groups, unread dots, the live badge on another
+device, individual tap-to-read, Mark all as read, empty/error states, refresh, back
+navigation, and logout. Students have no bell.
 
 ## What it creates
 

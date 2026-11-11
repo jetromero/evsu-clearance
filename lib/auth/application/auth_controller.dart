@@ -220,6 +220,7 @@ String? accessRedirect(AccessState state, String path) {
       final home = profile.role.homePath;
       final allowed =
           path == home ||
+          path == '/notifications' ||
           (profile.role == StaffRole.staff && path == '/staff/history') ||
           ((profile.role == StaffRole.admin ||
                   profile.role == StaffRole.registrar) &&

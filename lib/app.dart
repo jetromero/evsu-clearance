@@ -18,6 +18,10 @@ import 'auth/presentation/login_screen.dart';
 import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/inbox.dart';
+import 'core/notifications/notifications_screen.dart';
+import 'core/config/supabase_provider.dart';
+import 'dart:convert';
 import 'core/theme/app_theme.dart';
 import 'core/navigation/role_shell.dart';
 import 'core/navigation/queue_counts.dart';
@@ -66,6 +70,10 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
       for (final role in ['admin', 'registrar'])
         GoRoute(
           path: '/$role/request-detail',
@@ -278,6 +286,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     ) {
       if (next.status == AccessStatus.signedOut &&
           previous?.status != AccessStatus.signedOut) {
+        ref.invalidate(inboxProvider);
+        _pendingNotification = null;
         ref.invalidate(staffPageProvider);
         ref.invalidate(accountOptionsProvider);
         ref.invalidate(reassignmentStaffProvider);
@@ -296,6 +306,14 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         ref.invalidate(doneTodayProvider);
       }
       _router.refresh();
+      if (next.status == AccessStatus.ready &&
+          !next.isRecovery &&
+          next.profile?.mustChangePassword == false &&
+          _pendingNotification != null) {
+        final pending = _pendingNotification!;
+        _pendingNotification = null;
+        unawaited(_openNotification(pending));
+      }
     });
     final links = ref.read(recoveryLinkSourceProvider);
     _linkSubscription = links.links.listen(
@@ -319,10 +337,60 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     ref.read(authControllerProvider.notifier).handleRecoveryLink(uri);
   }
 
-  void _openNotification(String kind) {
+  String? _pendingNotification;
+  Future<void> _openNotification(String kind) async {
     if (!mounted) return;
-    // Push data never authenticates a user or bypasses the normal route guards.
-    _router.go(kind == 'request_status' ? '/student/status' : '/auth/login');
+    final state = ref.read(authControllerProvider);
+    if (state.status == AccessStatus.loading) {
+      _pendingNotification = kind;
+      return;
+    }
+    Map<String, dynamic> data = {};
+    try {
+      data = Map<String, dynamic>.from(jsonDecode(kind) as Map);
+    } catch (_) {
+      data = {'kind': kind};
+    }
+    final id = data['in_app_notification_id'];
+    if (state.status != AccessStatus.ready) {
+      if (id is String && id.isNotEmpty) {
+        _pendingNotification = kind;
+        _router.go('/auth/login');
+      } else {
+        _router.go(
+          data['kind'] == 'request_status' ? '/student/status' : '/auth/login',
+        );
+      }
+      return;
+    }
+    final owner = ref.read(inboxOwnerProvider);
+    if (owner == null) {
+      _pendingNotification = kind;
+      return;
+    }
+    if (id is String && id.isNotEmpty) {
+      try {
+        final row = await ref
+            .read(supabaseClientProvider)
+            ?.from('in_app_notifications')
+            .select()
+            .eq('id', id)
+            .eq('recipient_profile_id', owner)
+            .maybeSingle();
+        if (!mounted || owner != ref.read(inboxOwnerProvider)) return;
+        if (row != null) {
+          final item = InboxItem(row);
+          await markInboxRead(ref, id: id);
+          if (mounted && owner == ref.read(inboxOwnerProvider)) {
+            _router.push(inboxDestination(state.profile!.role, item));
+          }
+          return;
+        }
+      } catch (_) {
+        /* Inbox offers refresh/retry when offline. */
+      }
+    }
+    if (mounted) _router.push('/notifications');
   }
 
   @override
