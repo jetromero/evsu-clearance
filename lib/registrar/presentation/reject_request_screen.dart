@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,7 +89,7 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
       ref.invalidate(registrarQueueProvider);
       ref.invalidate(registrarFinalQueueProvider);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        const AppSnackbar(
           content: Text('Request rejected. The student can see your reason.'),
         ),
       );

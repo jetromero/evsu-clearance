@@ -109,7 +109,7 @@ void main() {
     await openDashboard(tester, repo);
     expect(find.text('Not enough data yet'), findsOneWidget);
     expect(find.byType(BarChart), findsNothing);
-    expect(find.byType(PieChart), findsNothing);
+    expect(find.byType(BarChart), findsNothing);
     expect(find.text('Export CSV'), findsOneWidget);
   });
   test(
@@ -166,10 +166,10 @@ void main() {
     (tester) async {
       final repo = FakeAnalyticsRepository();
       await openDashboard(tester, repo);
-      expect(find.byType(BarChart), findsOneWidget);
-      await tester.ensureVisible(find.byType(PieChart));
+      expect(find.byType(BarChart), findsNWidgets(2));
+      await tester.ensureVisible(find.byType(BarChart).last);
       await tester.pumpAndSettle();
-      expect(find.byType(PieChart), findsOneWidget);
+      expect(find.byType(BarChart).last, findsOneWidget);
       await tester.ensureVisible(find.byType(DataTable));
       await tester.pumpAndSettle();
       expect(find.text('BSCE\nCivil Engineering'), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
     repo.fail = false;
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.byType(BarChart), findsOneWidget);
+    expect(find.byType(BarChart), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 }

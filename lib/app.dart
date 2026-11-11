@@ -1,3 +1,4 @@
+import 'core/widgets/design_widgets.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,11 @@ import 'auth/presentation/login_screen.dart';
 import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/inbox.dart';
+import 'core/notifications/notification_navigation.dart';
+import 'core/notifications/notifications_screen.dart';
+import 'core/utils/app_error.dart';
+import 'dart:convert';
 import 'core/theme/app_theme.dart';
 import 'core/navigation/role_shell.dart';
 import 'core/navigation/queue_counts.dart';
@@ -38,6 +44,7 @@ import 'student/domain/student_clearance.dart';
 import 'admin/presentation/reassign_position_screen.dart';
 import 'student/presentation/request_clearance_screen.dart';
 import 'requests/presentation/request_list_screen.dart';
+import 'requests/presentation/request_detail_screen.dart';
 import 'requests/data/request_list_repository.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
@@ -65,6 +72,19 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      for (final role in ['admin', 'registrar'])
+        GoRoute(
+          path: '/$role/request-detail',
+          builder: (context, state) => RequestDetailScreen(
+            target: state.extra is RequestDetailTarget
+                ? state.extra as RequestDetailTarget
+                : null,
+          ),
+        ),
       GoRoute(
         path: '/requests',
         redirect: (context, state) =>
@@ -250,11 +270,11 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     WidgetsBinding.instance.addObserver(this);
     final notifications = NotificationService.instance;
     _notificationSubscription = notifications.messages.listen((title) {
-      _messenger.currentState?.showSnackBar(SnackBar(content: Text(title)));
+      _messenger.currentState?.showSnackBar(AppSnackbar(content: Text(title)));
     });
-    _notificationOpenSubscription = notifications.opens.listen(
-      _openNotification,
-    );
+    _notificationOpenSubscription = ref
+        .read(notificationOpensProvider)
+        .listen(_openNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final kind = notifications.initialKind;
@@ -268,6 +288,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     ) {
       if (next.status == AccessStatus.signedOut &&
           previous?.status != AccessStatus.signedOut) {
+        ref.invalidate(inboxProvider);
+        _pendingNotification = null;
         ref.invalidate(staffPageProvider);
         ref.invalidate(accountOptionsProvider);
         ref.invalidate(reassignmentStaffProvider);
@@ -286,6 +308,14 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         ref.invalidate(doneTodayProvider);
       }
       _router.refresh();
+      if (next.status == AccessStatus.ready &&
+          !next.isRecovery &&
+          next.profile?.mustChangePassword == false &&
+          _pendingNotification != null) {
+        final pending = _pendingNotification!;
+        _pendingNotification = null;
+        unawaited(_openNotification(pending));
+      }
     });
     final links = ref.read(recoveryLinkSourceProvider);
     _linkSubscription = links.links.listen(
@@ -309,10 +339,60 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     ref.read(authControllerProvider.notifier).handleRecoveryLink(uri);
   }
 
-  void _openNotification(String kind) {
+  String? _pendingNotification;
+  Future<void> _openNotification(String kind) async {
     if (!mounted) return;
-    // Push data never authenticates a user or bypasses the normal route guards.
-    _router.go(kind == 'request_status' ? '/student/status' : '/auth/login');
+    final state = ref.read(authControllerProvider);
+    if (state.status == AccessStatus.loading) {
+      _pendingNotification = kind;
+      return;
+    }
+    Map<String, dynamic> data = {};
+    try {
+      data = Map<String, dynamic>.from(jsonDecode(kind) as Map);
+    } catch (_) {
+      data = {'kind': kind};
+    }
+    final id = data['in_app_notification_id'];
+    if (state.status != AccessStatus.ready) {
+      if (id is String && id.isNotEmpty) {
+        _pendingNotification = kind;
+        _router.go('/auth/login');
+      } else {
+        _router.go(
+          data['kind'] == 'request_status' ? '/student/status' : '/auth/login',
+        );
+      }
+      return;
+    }
+    final owner = ref.read(inboxOwnerProvider);
+    if (owner == null) {
+      _pendingNotification = kind;
+      return;
+    }
+    if (id is String && id.isNotEmpty) {
+      InboxItem? item;
+      try {
+        item = await ref.read(inboxLookupProvider)(id);
+      } catch (_) {
+        /* Inbox offers refresh/retry when offline. */
+      }
+      if (!mounted || owner != ref.read(inboxOwnerProvider)) return;
+      if (item != null) {
+        final markRead = ref.read(inboxReadActionProvider);
+        openInboxDestination(_router, state.profile!.role, item);
+        await WidgetsBinding.instance.endOfFrame;
+        try {
+          await markRead(id);
+        } catch (error) {
+          _messenger.currentState?.showSnackBar(
+            AppSnackbar(content: Text(userMessage(error))),
+          );
+        }
+        return;
+      }
+    }
+    if (mounted) _router.push('/notifications');
   }
 
   @override

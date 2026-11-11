@@ -1,3 +1,6 @@
+import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
+import 'package:evsu_clearance/requests/presentation/request_row.dart';
+import 'support/request_terms.dart';
 import 'dart:async';
 
 import 'package:evsu_clearance/app.dart';
@@ -82,11 +85,14 @@ Future<void> openRegistrar(
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
+        analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
         registrarRepositoryProvider.overrideWithValue(repo),
       ],
       child: const ClearanceApp(),
     ),
   );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byType(RequestRow));
   await tester.pumpAndSettle();
 }
 
@@ -107,6 +113,11 @@ Future<void> press(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+  if (label == 'Reject' &&
+      find.text('Review rejection?').evaluate().isNotEmpty) {
+    await tester.tap(find.widgetWithText(FilledButton, 'Review rejection'));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -140,6 +151,10 @@ void main() {
     await tester.ensureVisible(verify);
     await tester.pumpAndSettle();
     await tester.tap(verify);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Verify')),
+    );
     await tester.pump();
     expect(find.text('Verifying...'), findsOneWidget);
     await tester.tap(find.text('Verifying...'));
@@ -147,7 +162,7 @@ void main() {
     expect(repo.verifications, 1);
     repo.decision!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('No requests to verify'), findsOneWidget);
+    expect(find.text('No matching requests'), findsOneWidget);
     expect(
       find.text('Request verified. Sent to the first signatory.'),
       findsOneWidget,
@@ -177,7 +192,7 @@ void main() {
       await press(tester, 'Reject request');
       await press(tester, 'Reject');
       expect(repo.rejections, 1);
-      expect(find.text('No requests to verify'), findsOneWidget);
+      expect(find.text('No matching requests'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(
@@ -236,7 +251,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await press(tester, 'Discard');
-    expect(find.text('Verify requests'), findsOneWidget);
+    expect(find.text('Request details'), findsOneWidget);
     expect(repo.rejections, 0);
   });
 
@@ -246,10 +261,12 @@ void main() {
     final repo = FakeRegistrarRepository()..fail = true;
     await openRegistrar(tester, repo);
     await press(tester, 'Verify');
+    await press(tester, 'Verify');
     expect(find.text('Check your connection and retry.'), findsOneWidget);
     expect(repo.pending, isTrue);
     repo.fail = false;
     await press(tester, 'Verify');
-    expect(find.text('No requests to verify'), findsOneWidget);
+    await press(tester, 'Verify');
+    expect(find.text('No matching requests'), findsOneWidget);
   });
 }

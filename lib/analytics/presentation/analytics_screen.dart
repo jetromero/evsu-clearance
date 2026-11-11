@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -150,19 +151,33 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                               analyticsCsv(term, data),
                                         ),
                                         const SizedBox(height: 12),
-                                        AppCard(
-                                          title: term['term_name'] as String,
-                                          child: Wrap(
-                                            spacing: 32,
-                                            runSpacing: 12,
+                                        SummaryCard(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
                                             children: [
-                                              _Metric(
-                                                label: 'Shiftees',
-                                                value: '${term['shiftees']}',
+                                              Text(
+                                                term['term_name'] as String,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.titleLarge,
                                               ),
-                                              _Metric(
-                                                label: 'Transferees',
-                                                value: '${term['transferees']}',
+                                              const SizedBox(height: 12),
+                                              Wrap(
+                                                spacing: 32,
+                                                runSpacing: 12,
+                                                children: [
+                                                  _Metric(
+                                                    label: 'Shiftees',
+                                                    value:
+                                                        '${term['shiftees']}',
+                                                  ),
+                                                  _Metric(
+                                                    label: 'Transferees',
+                                                    value:
+                                                        '${term['transferees']}',
+                                                  ),
+                                                ],
                                               ),
                                             ],
                                           ),
@@ -409,18 +424,26 @@ class _ReasonsChart extends StatelessWidget {
           ),
           SizedBox(
             height: 220,
-            child: PieChart(
-              PieChartData(
-                centerSpaceRadius: 44,
-                sectionsSpace: 3,
-                sections: [
+            child: BarChart(
+              BarChartData(
+                rotationQuarterTurns: 1,
+                alignment: BarChartAlignment.spaceAround,
+                titlesData: const FlTitlesData(show: false),
+                borderData: FlBorderData(show: false),
+                gridData: const FlGridData(show: false),
+                barGroups: [
                   for (var i = 0; i < rows.length; i++)
-                    PieChartSectionData(
-                      value: (rows[i]['request_count'] as num).toDouble(),
-                      color:
-                          AppTheme.chartColors[i % AppTheme.chartColors.length],
-                      radius: 48,
-                      showTitle: false,
+                    BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: (rows[i]['request_count'] as num).toDouble(),
+                          width: 18,
+                          color: AppTheme
+                              .chartColors[i % AppTheme.chartColors.length],
+                          borderRadius: AppTheme.chartBarRadius,
+                        ),
+                      ],
                     ),
                 ],
               ),

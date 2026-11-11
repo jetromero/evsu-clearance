@@ -1,3 +1,6 @@
+import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
+import 'package:evsu_clearance/requests/presentation/request_row.dart';
+import 'support/request_terms.dart';
 import 'dart:async';
 
 import 'package:evsu_clearance/app.dart';
@@ -107,6 +110,11 @@ Future<void> press(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+  if (label == 'Reject' &&
+      find.text('Review rejection?').evaluate().isNotEmpty) {
+    await tester.tap(find.widgetWithText(FilledButton, 'Review rejection'));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> openFinal(
@@ -128,10 +136,13 @@ Future<void> openFinal(
       retry: (_, _) => null,
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
+        analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
         registrarQueueProvider(0).overrideWith((ref) async => []),
         registrarFinalRepositoryProvider.overrideWithValue(repository),
-        if (rejections != null)
-          registrarRepositoryProvider.overrideWithValue(rejections),
+
+        registrarRepositoryProvider.overrideWithValue(
+          rejections ?? FakeFinalRejectionRepository(repository),
+        ),
       ],
       child: const ClearanceApp(),
     ),
@@ -144,6 +155,10 @@ Future<void> openFinal(
     ),
   );
   await tester.pumpAndSettle();
+  if (find.byType(RequestRow).evaluate().isNotEmpty) {
+    await tester.tap(find.byType(RequestRow));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -172,7 +187,7 @@ void main() {
       await press(tester, 'Reject');
       expect(rejections.expectedStatus, 'awaiting_final_confirmation');
       expect(rejections.reason, 'Correct the final document.');
-      expect(find.text('No requests ready to complete'), findsOneWidget);
+      expect(find.text('No matching requests'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -221,7 +236,7 @@ void main() {
     (tester) async {
       final repo = FakeFinalRepository();
       await openFinal(tester, repo);
-      expect(find.text('All signatories approved'), findsOneWidget);
+      expect(find.text('Request details'), findsOneWidget);
       expect(find.text('3 signatories approved'), findsOneWidget);
       await press(tester, 'Confirm');
       expect(repo.confirmations, 0);
@@ -231,8 +246,8 @@ void main() {
       await press(tester, 'Confirm');
       await press(tester, 'Confirm');
       expect(repo.confirmations, 1);
-      expect(find.text('No requests ready to complete'), findsOneWidget);
-      expect(find.text('Clearance completed · Oct 30, 2026'), findsOneWidget);
+      expect(find.text('No matching requests'), findsOneWidget);
+      expect(find.textContaining('Oct 30, 2026'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(
@@ -299,7 +314,7 @@ void main() {
     expect(repo.confirmations, 1);
     repo.decision!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('No requests ready to complete'), findsOneWidget);
+    expect(find.text('No matching requests'), findsOneWidget);
   });
 
   testWidgets(
@@ -319,7 +334,7 @@ void main() {
       await press(tester, 'Confirm');
       await press(tester, 'Confirm');
       expect(repo.confirmations, 2);
-      expect(find.text('No requests ready to complete'), findsOneWidget);
+      expect(find.text('No matching requests'), findsOneWidget);
     },
   );
 
@@ -330,7 +345,7 @@ void main() {
     await openFinal(tester, repo);
     await press(tester, 'Confirm');
     await press(tester, 'Confirm');
-    expect(find.text('No requests ready to complete'), findsOneWidget);
+    expect(find.text('No matching requests'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
     expect(repo.confirmations, 1);
   });
@@ -344,9 +359,9 @@ void main() {
       repo.failLoad = false;
       repo.ready = false;
       await press(tester, 'Retry');
-      expect(find.text('No requests ready to complete'), findsOneWidget);
+      expect(find.text('No matching requests'), findsOneWidget);
       final loadsBefore = repo.loads;
-      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 350));
       await tester.pumpAndSettle();
       expect(repo.loads, greaterThan(loadsBefore));
       await tester.tap(
@@ -356,7 +371,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Verify requests'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Verify'), findsOneWidget);
     },
   );
 }

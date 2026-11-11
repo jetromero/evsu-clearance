@@ -58,6 +58,10 @@ class FakeQueue {
             data = this.registered ? { token: "token" } : null;
           } else if (url.pathname.endsWith("/clearance_requests")) {
             data = { email: "student@example.invalid", device_push_token: "student-token" };
+          } else if (url.pathname.endsWith("/in_app_notifications")) {
+            assert(url.searchParams.get('recipient_profile_id') === 'eq.staff-id');
+            assert(url.searchParams.get('event_key') === 'eq.staff-audit:event-id');
+            data = { id: 'inbox-id' };
           } else throw new Error("Unexpected fake request");
           return Response.json(data);
         },
@@ -93,6 +97,16 @@ Deno.test("Only queued recipient is sent; body cannot redirect a login alert", a
   assert(sent[0].recipient === sample.recipient);
   assert(queue.finishes[0].p_outcome === "sent" && queue.finishes[0].p_lease === "lease");
   assert(JSON.stringify(queue.claims) === '[{"p_login_only":true}]');
+});
+
+Deno.test('Staff delivery carries its own inbox ID for shared tap navigation', async () => {
+  const queue = new FakeQueue();
+  queue.rows[0].deduplication_key = 'staff-audit:event-id:staff-id:push:device-hash';
+  queue.rows[0].notification_type = 'request_status';
+  const sent: Delivery[] = [];
+  const response = await queue.worker(async row => { sent.push(row); }, false)(request());
+  assert(response.status === 200);
+  assert(sent[0].in_app_notification_id === 'inbox-id');
 });
 
 Deno.test("Inactive staff and unregistered devices are never sent notifications", async () => {

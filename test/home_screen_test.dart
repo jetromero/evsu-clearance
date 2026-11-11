@@ -32,7 +32,7 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
 
       for (final label in ["I'm a Student"]) {
-        final button = find.widgetWithText(FilledButton, label);
+        final button = find.widgetWithText(OutlinedButton, label);
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
         expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
@@ -48,7 +48,7 @@ void main() {
         GoRouter.of(tester.element(find.byType(Scaffold))).pop();
         await tester.pumpAndSettle();
       }
-      final staffLogin = find.widgetWithText(OutlinedButton, 'Staff Login');
+      final staffLogin = find.widgetWithText(TextButton, 'Staff Login');
       await tester.ensureVisible(staffLogin);
       await tester.tap(staffLogin);
       await tester.pumpAndSettle();
@@ -67,7 +67,7 @@ void main() {
     },
   );
 
-  testWidgets('Every status has both a distinct label and icon', (
+  testWidgets('Every status has a readable label alongside its status dot', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -91,14 +91,6 @@ void main() {
       'Not yet reached',
     ]) {
       expect(find.text(label), findsOneWidget);
-    }
-    for (final icon in [
-      Icons.check_circle_outline,
-      Icons.schedule,
-      Icons.cancel_outlined,
-      Icons.remove_circle_outline,
-    ]) {
-      expect(find.byIcon(icon), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
   });

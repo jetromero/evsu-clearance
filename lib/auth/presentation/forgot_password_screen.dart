@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -143,7 +144,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ? null
                           : _send,
                     ),
-                    TextButton(
+                    AppTextButton(
                       onPressed: _busy
                           ? null
                           : () async {

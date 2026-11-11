@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,6 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/section_header.dart';
 import '../application/auth_controller.dart';
 import '../data/auth_repository.dart';
 
@@ -64,7 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final configured = ref.watch(authRepositoryProvider).isConfigured;
     final message = ref.watch(authControllerProvider).message;
     return AccountScaffold(
-      title: 'Staff Login',
+      title: '',
       alwaysShowBack: true,
       busy: _busy,
       hasUnsavedChanges: () =>
@@ -80,7 +80,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 const Center(child: EvsuLogo(size: 56)),
                 const SizedBox(height: 24),
-                SectionHeader(title: 'Welcome back'),
+                Text('Welcome back', style: AppTheme.display),
                 const SizedBox(height: 12),
                 Form(
                   key: _form,
@@ -130,7 +130,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           icon: Icons.login,
                           onPressed: _busy || !configured ? null : _submit,
                         ),
-                        TextButton(
+                        AppTextButton(
                           onPressed: _busy || !configured
                               ? null
                               : () => context.push('/auth/forgot-password'),

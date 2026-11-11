@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
-import 'app_card.dart';
-import 'section_header.dart';
+import '../theme/app_theme.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -13,19 +11,22 @@ class EmptyState extends StatelessWidget {
   final String title;
   final String? message;
   final IconData icon;
-
   @override
-  Widget build(BuildContext context) => AppCard(
+  Widget build(BuildContext context) => Padding(
+    padding: AppTheme.screenPadding,
     child: Column(
       children: [
         Icon(icon, size: 32),
-        const SizedBox(height: 16),
-        SectionHeader(
-          title: title,
-          subtitle: message,
-          compact: true,
-          textAlign: TextAlign.center,
-        ),
+        const SizedBox(height: 12),
+        Text(title, style: AppTheme.listRowTitle, textAlign: TextAlign.center),
+        if (message != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            message!,
+            style: AppTheme.requestProgram,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     ),
   );

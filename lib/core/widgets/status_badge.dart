@@ -1,3 +1,4 @@
+import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -31,20 +32,20 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = status.color(context);
     final defaultLabel = switch (status) {
       ClearanceStatus.approved => 'Approved',
       ClearanceStatus.pending => 'Pending',
       ClearanceStatus.rejected => 'Rejected',
       ClearanceStatus.notReached => 'Not yet reached',
     };
-    return Chip(
-      visualDensity: AppTheme.badgeDensity,
-      materialTapTargetSize: AppTheme.badgeTapTarget,
-      avatar: Icon(icon ?? status.icon, size: 16, color: color),
-      label: Text(label ?? defaultLabel),
-      labelStyle: AppTheme.statusText(context, color),
-      backgroundColor: AppTheme.statusTint(color),
+    return StatusIndicator(
+      status: switch (status) {
+        ClearanceStatus.approved => 'completed',
+        ClearanceStatus.rejected => 'rejected',
+        ClearanceStatus.notReached => 'not_reached',
+        _ => 'in_progress',
+      },
+      label: label ?? defaultLabel,
     );
   }
 }

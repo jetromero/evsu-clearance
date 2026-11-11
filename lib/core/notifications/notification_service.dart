@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -48,11 +49,10 @@ class NotificationService {
         if (title != null) _messages.add(title);
       });
       FirebaseMessaging.onMessageOpenedApp.listen((message) {
-        final kind = message.data['kind'];
-        if (kind is String) _opens.add(kind);
+        _opens.add(jsonEncode(message.data));
       });
       final initial = await FirebaseMessaging.instance.getInitialMessage();
-      initialKind = initial?.data['kind'] as String?;
+      initialKind = initial == null ? null : jsonEncode(initial.data);
       // Foreground messages use the app's centrally themed floating snackbar.
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(

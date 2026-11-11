@@ -4,6 +4,8 @@
 Mobile-only app (Android first, iOS-compatible) built with Flutter + Supabase.
 The user is a non-programmer. Explain what you did in simple terms after each task,
 keep code simple and well-commented, and tell me exactly what to run to test it.
+**Before building or changing ANY screen or widget, read DESIGN.md and follow it.**
+This file covers what the app does; DESIGN.md covers how it looks.
 
 ## Stack
 - Flutter (Dart), Riverpod for state, go_router for navigation, fl_chart, google_fonts
@@ -48,6 +50,7 @@ C. Graduated/Alumni:
   Other). Choosing "Other" must reveal a text field to type their own reason.
 - Shiftees also pick the destination course/department.
 - Students can revisit anytime to see status/history, including "Completed".
+- Completed screen shows reference code, completion date, and a QR code.
 
 ## Staff features
 - Login (email + password), forced password change on first login, forgot password
@@ -56,12 +59,30 @@ C. Graduated/Alumni:
 - Login alert (push + email) whenever a signatory account logs in
 - Daily reminder notification for pending requests
 
+## Role navigation (structure; see DESIGN.md for the look)
+- Role shells use a bottom NavigationBar (max 4 items, count badges for pending work)
+  with go_router StatefulShellRoute so tabs keep their state.
+  Admin: Staff, Requests, Analytics, Positions.
+  Registrar: Verify, Confirm, Requests, Analytics.
+  Signatory: Pending, History.
+- The account avatar (top right) opens a bottom sheet with name, role, Profile, and Log out
+  (with the confirmation dialog).
+- Admin > Staff: search and filter chips (All, Signatories, Registrar, Inactive); tapping a
+  row opens a bottom sheet with Deactivate (confirm), Reset password / resend invite, and
+  Reassign position. "Create staff account" is the floating action button.
+- Request lists (Registrar Verify/Confirm/Requests, Admin Requests): search by name,
+  student ID, or reference code; filters for status, term, and student type; result count;
+  Export CSV. Tapping a row opens the detail screen, where the actions live
+  (Verify/Reject, Confirm, Review rejection).
+- Signatory Pending: summary (Pending, Overdue, Done today), oldest first, waiting time
+  per row, overdue indicator, Reject/Approve on the detail screen, plus a History tab.
+
 ## Executive analytics dashboard (Admin, Registrar)
 Build ONLY what the clients listed:
 - Counts of shiftees and transferees by academic term and program
 - Primary reasons for shifting/transferring (charts)
 - Destination course/department mapping
-- Filter by academic term. Compact Claude-style layout, fl_chart, CSV export.
+- Filter by academic term. Layout and chart styling per DESIGN.md, fl_chart, CSV export.
 - Show "Not enough data yet" when there are too few requests.
 Only Admin and Registrar can read analytics (RLS).
 
@@ -74,6 +95,7 @@ became_actionable_at and acted_at for every step.
 ## Selective enforcement
 Regular non-graduating FHE-covered students do NOT need term clearance. Mandatory
 only for Graduating, Graduated, Shiftee, Transferee students.
+They see "Clearance not required".
 
 ## Additional requirements
 - Audit log: record every verify/approve/reject/confirm action (who, what, when, remarks).
@@ -81,149 +103,39 @@ only for Graduating, Graduated, Shiftee, Transferee students.
   at the step that rejected it.
 - Only one active request per student per academic term.
 - Admin can reassign a position to a different staff account.
-- Regular non-graduating FHE-covered students see "Clearance not required".
 - Request form shows a data privacy notice with a required consent checkbox.
 - Admin/Registrar can export analytics and request lists as CSV.
-- Completed screen shows reference code, completion date, and a QR code.
 
-## Design
-Goal: a calm, polished, modern look with an editorial feel, inspired by the
-Claude app and shadcn/ui principles. Do NOT use any third-party UI kit; use
-Flutter Material 3 widgets, fully restyled through one central theme.
-
-Colors (replace maroon with the exact EVSU hex when known):
-- Background: warm off-white #FAF9F5
-- Surface/cards: #FFFFFF
-- Border: #E8E6DC (1px)
-- Text: #1F1E1D, muted text: #6B6A65
-- Primary (accent): maroon #800000, used for main buttons and key highlights only
-- Secondary accent: gold #C9A227, used very sparingly
-- Status: approved green, pending amber, rejected red, not-yet-reached gray;
-  always paired with an icon and a text label
-
-Typography (google_fonts):
-- Headings: Lora (or Source Serif 4), semi-bold
-- Body and UI text: Inter
-- Clear hierarchy: large headings, comfortable 1.5 line height, no all-caps text
-
-Density and shape (compact, like the Claude mobile app):
-- Body text 15px; field labels 13px medium, muted; helper/error text 12px;
-  screen titles 24px serif; card titles 20px serif; app bar title 16px,
-  toolbar height 52.
-- Text inputs: 44px visual height, 12px radius, 14px horizontal padding, 15px
-  text, white fill, 1px border #E8E6DC, maroon 1.5px border on focus, muted
-  placeholder text. NO character counters (counterText: '') unless within 10
-  characters of the limit.
-- Buttons: 44px visual height, fully rounded (pill, radius 999), 15px semibold,
-  18px icons. Primary = filled maroon; secondary = soft tonal fill #F0EEE6 with
-  no border; text button for low emphasis. Keep the 48px tap target using
-  MaterialTapTargetSize.padded.
-- Dropdowns/selects: NEVER use the default Material dropdown popup. Use a
-  tappable field that opens a modal bottom sheet (20px top radius, drag handle,
-  title, rows 48px tall with a check icon on the selected item, "Other" option
-  supported). Date fields look like inputs and open the native date picker.
-- Cards: 16px radius, 16px padding, 1px border or tonal fill, no shadow. Never
-  nest a card inside a card. Form screens put fields directly on the page
-  background, not inside a card.
-- List rows: tonal rounded rows (16px radius), 52px tall, trailing chevron or
-  status badge, 8px between rows.
-- Spacing: screen padding 16; label to field 6; between fields 12; between
-  sections 24. Icons 20px.
-- Bottom sheets and dialogs: 20px radius, calm, minimal. Snackbars floating
-  with 12px radius.
-
-Rules:
-- All colors, text styles, and component styles live in core/theme/app_theme.dart.
-  Screens must NEVER hardcode colors, fonts, or radii.
-- Build reusable widgets (AppCard, StatusBadge, PrimaryButton, SecondaryButton,
-  AppTextField, EmptyState, SectionHeader) and use them on every screen.
-
-## UX patterns (Claude-mobile style)
-Dialogs and confirmations:
-- Reusable showAppConfirmDialog(title, message, confirmLabel, destructive). Centered
-  card, 20px radius, 20px padding, title 18px semibold, message 14px muted, two
-  equal-width pill buttons side by side: Cancel (outlined) on the left, confirm on
-  the right (destructive = red #C73E3A filled, otherwise maroon). Tap outside = cancel.
-- Require confirmation for: Log out, Reject, final Confirm/Complete, deactivate staff,
-  reset password, discard unsaved form input.
-
-Loading states:
-- Buttons that trigger async work show a 18px spinner and a progress label
-  ("Signing in...", "Submitting..."), are disabled while busy, and prevent double taps.
-- Lists and the status screen use skeleton placeholders, not bare spinners.
-- Sign-out shows a small blocking loader card ("Signing out...") until done.
-- App start shows a splash (logo + small spinner) while the session is restored.
-- Pull-to-refresh on the status screen and all staff/registrar/admin lists.
+## App behavior rules
+Confirmation dialogs (showAppConfirmDialog) are required for: Log out, Reject, final
+Confirm/Complete, deactivate staff, reset password, and discarding unsaved form input.
 
 Navigation:
-- Every pushed screen has a back arrow. Staff Login always shows a back arrow
-  that goes back, or to Home if there is nothing to pop. Android system back behaves
-  the same.
-- After logout: clear all user state/providers, go to Home, and Staff Login must
-  still be reachable with a working back arrow.
-- Forms with unsaved input ask "Discard changes?" (confirm dialog) on back.
+- Every pushed screen has a back arrow. Staff Login always has a back arrow that goes back,
+  or to Home if there is nothing to pop. Android system back behaves the same.
+- After logout: clear all user state/providers, go to Home. Staff Login must remain
+  reachable with a working back arrow.
 
-Feedback and errors:
-- Friendly inline error box for failed login ("Incorrect email or password"),
-  network errors with a Retry action, and floating snackbars for success.
-- Offline banner at the top when there is no connection.
+Loading and feedback behavior:
+- Async buttons are disabled while busy and prevent double taps.
+- Pull-to-refresh on the status screen and on every staff, registrar, and admin list.
+- Show an offline banner with Retry when there is no connection; network errors offer Retry.
+- Show a splash while the session is restored on app start; sign-out shows a blocking loader.
 - Light haptic feedback on primary actions and confirmations.
-- Keyboard: correct input types, next/done actions, tap outside to dismiss, scroll
-  to the first field with an error.
+- Forms: correct keyboard types, next/done actions, tap outside to dismiss, scroll to the
+  first field with an error, and ask "Discard changes?" when leaving with unsaved input.
 - Dates are shown as "Oct 28, 2026" (never dd/mm/yyyy).
 
-Status timeline (student Check Status screen):
-- No card inside a card. One card per request.
-- Header: status as 20px serif title, program (14px muted), term (13px muted).
-- Reference code: short, monospace 16px with a copy icon button; show "Copied".
-- Timeline rows: 20px status icon on a thin vertical line (check = done, clock =
-  pending, x = rejected, empty circle = not yet reached). Next to it the step name
-  (15px medium; muted if not yet reached) and ONE small 13px text line below it,
-  colored by status: "Approved · Oct 28, 2026", "Pending", "Not yet reached".
-  NO pill/chip on timeline rows.
-- First step is "Request submitted" with just the date (never "Approved").
-- Rejected steps show the remarks in a soft tonal box under the row.
-- "History" section: a plain header row (15px medium + chevron that rotates),
-  collapsed by default; entries are simple rows with 12px vertical padding, a thin
-  divider, event name + date. No tonal block around the header. Show roles
-  (e.g. "Registrar verified"), never staff personal names.
-
-## Navigation and layout (Admin, Registrar, Signatory)
-- Role shells use a bottom NavigationBar (max 4 items, icon + label, count badges
-  for pending work) with go_router StatefulShellRoute so tabs keep their state.
-  Admin: Staff, Requests, Analytics, Positions. Registrar: Verify, Confirm,
-  Requests, Analytics. Signatory: Pending, History.
-- App bar: screen title + account avatar only. The avatar opens a bottom sheet with
-  name, role, and Log out (with the confirmation dialog). No logo in app bars, no
-  refresh icon: use pull-to-refresh.
-- Logo appears only on Home and the Login body. Inner screens have a back arrow +
-  title only.
-- Extended floating action button only for the main create action ("Create staff
-  account" on Admin > Staff). It collapses to an icon on scroll.
-- List rows are compact (about 64px): avatar/initials, title, one muted line, status
-  dot/badge at the right. Row actions live in a bottom sheet opened by tapping the
-  row, never as big buttons inside each row. Lists have a search field and filter
-  chips.
-- Signatory Pending: summary strip (Pending, Overdue, Done today), oldest first,
-  waiting time per row, overdue indicator, no birthdates in lists. Detail screen has
-  a fixed bottom bar with Reject (outlined) and Approve (filled), both with
-  confirmation.
-
-## Compact lists and request rows
-- All request lists (Registrar Verify/Confirm/Requests, Admin Requests) use compact
-  rows (about 64-72px): student name + status badge, then reference code (monospace)
-  and short program name, optional muted waiting-time line. No buttons inside rows:
-  tapping opens the request detail, which has a fixed bottom bar with the actions
-  (Verify/Reject, Confirm, Review rejection). No swipe-to-approve.
-- Top of list: search (name, student ID, reference code), filter chips by status, a
-  compact term selector, a result count, and Export CSV as an icon button.
+Privacy in the UI:
+- Never show birthdates in lists. Never show staff personal names or photos on student-facing
+  screens; show roles (for example "Registrar verified").
 
 ## In-app notifications (staff only)
 - Bell icon in the app bar left of the avatar with an unread count badge. Opens a
   notifications screen: grouped Today/Earlier, icon by type, title, one-line text,
   time ago, unread dot, tap to open the related request/tab and mark read, "Mark all
   as read", pull-to-refresh. Badge updates live with Supabase Realtime.
-- New table in_app_notifications (recipient profile, type, title, body, request_id,
+- Table in_app_notifications (recipient profile, type, title, body, request_id,
   created_at, read_at) with RLS: each user reads/updates only their own rows.
   Created by the same database events that queue push/email. Never include birthdates.
   Delete rows older than 90 days.
@@ -241,5 +153,8 @@ Status timeline (student Check Status screen):
 ## Rules
 - Enable Row Level Security on every table. Never expose private data to anonymous users.
 - Never put secret keys in the Flutter app. Use .env / Supabase secrets.
+- All colors, text styles, and component styles live in core/theme/app_theme.dart (tokens
+  from DESIGN.md). Screens must NEVER hardcode colors, fonts, or radii. Use the shared
+  widgets listed in DESIGN.md.
 - Work ONE phase at a time. Don't build features I haven't asked for yet.
 - After each phase: run `flutter analyze`, fix errors, and give me test steps.

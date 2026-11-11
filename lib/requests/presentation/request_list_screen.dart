@@ -1,268 +1,292 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../auth/domain/staff_profile.dart';
-
 import '../../analytics/data/analytics_repository.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
-import '../../core/widgets/app_card.dart';
-import '../../core/widgets/app_select_field.dart';
 import '../../core/widgets/csv_export_button.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/secondary_button.dart';
-import '../../core/widgets/section_header.dart';
-import '../../core/widgets/status_badge.dart';
+import '../../registrar/data/registrar_repository.dart';
+import '../../student/domain/student_clearance.dart';
 import '../data/request_list_repository.dart';
+import 'request_list_data.dart';
+import 'request_list_header.dart';
+import 'request_row.dart';
+import 'request_detail_screen.dart';
 
 class RequestListScreen extends ConsumerStatefulWidget {
-  const RequestListScreen({super.key, this.isRoleTab = false});
+  const RequestListScreen({
+    super.key,
+    this.isRoleTab = false,
+    this.kind = RequestListKind.all,
+  });
   final bool isRoleTab;
+  final RequestListKind kind;
   @override
   ConsumerState<RequestListScreen> createState() => _RequestListScreenState();
 }
 
 class _RequestListScreenState extends ConsumerState<RequestListScreen> {
+  final _search = TextEditingController();
   String? _termId;
-  int _page = 0;
+  String _status = 'all';
+  StudentKind? _studentType;
 
-  Future<String> _exportRequests(String termId, String termName) async {
-    final identity = requestListIdentity(ref.read(authControllerProvider));
-    final repository = ref.read(requestListRepositoryProvider);
-    final all = <RequestListRow>[];
-    // Fetch fresh pages directly so an off-screen page provider cannot dispose
-    // while a slow export is still loading. RLS also checks every query.
-    for (var page = 0; ; page++) {
-      final next = await repository.page(termId, page);
-      if (!mounted ||
-          requestListIdentity(ref.read(authControllerProvider)) != identity) {
-        throw const AppException('Sign in again to export.');
-      }
-      all.addAll(next);
-      if (next.length < requestListPageSize) break;
-    }
-    return requestsCsv(termName, all);
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
     ref.invalidate(requestListProvider);
+    ref.invalidate(registrarQueueProvider);
+    ref.invalidate(registrarFinalQueueProvider);
+    ref.invalidate(executiveRequestsProvider);
     ref.invalidate(analyticsTermsProvider);
+    ref.invalidate(requestProgramCodesProvider);
     try {
       await ref.read(analyticsTermsProvider.future);
     } catch (_) {
-      // The list shows an inline error with a Retry action.
+      /* Inline retry below. */
     }
   }
 
-  Widget _error(Object error) => Column(
-    children: [
-      InlineMessage(userMessage(error), isError: true),
-      SecondaryButton(label: 'Retry', onPressed: _refresh),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) => AccountScaffold(
-    title: 'Request lists',
-    isRoleTab: widget.isRoleTab,
-    alwaysShowBack: true,
-    backFallback:
-        ref.watch(authControllerProvider).profile?.role.homePath ?? '/',
+  Widget _error(Object error) => Padding(
+    padding: AppTheme.screenPadding,
     child: Column(
       children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: AppTheme.screenPadding,
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                const SectionHeader(
-                  title: 'Clearance requests',
-                  subtitle:
-                      'All statuses for the selected term. CSV includes every page.',
-                ),
-                const SizedBox(height: 24),
-                ref
-                    .watch(analyticsTermsProvider)
-                    .when(
-                      skipLoadingOnRefresh: false,
-                      loading: () => const LoadingSkeleton(
-                        label: 'Loading academic terms',
-                      ),
-                      error: (e, _) => _error(e),
-                      data: (terms) {
-                        if (terms.isEmpty) {
-                          return const EmptyState(
-                            title: 'No academic terms yet',
-                          );
-                        }
-                        final term = terms.firstWhere(
-                          (t) => t['academic_term_id'] == _termId,
-                          orElse: () => terms.first,
-                        );
-                        final id = term['academic_term_id'] as String;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            AppSelectField<String>(
-                              label: 'Academic term',
-                              initialValue: id,
-                              options: [
-                                for (final t in terms)
-                                  AppSelectOption(
-                                    value: t['academic_term_id'] as String,
-                                    label: t['term_name'] as String,
-                                  ),
-                              ],
-                              onChanged: (value) => setState(() {
-                                _termId = value;
-                                _page = 0;
-                              }),
-                            ),
-                            const SizedBox(height: 12),
-                            ref
-                                .watch(
-                                  requestListProvider((
-                                    termId: id,
-                                    page: _page,
-                                  )),
-                                )
-                                .when(
-                                  skipLoadingOnRefresh: false,
-                                  loading: () => const LoadingSkeleton(
-                                    label: 'Loading requests',
-                                  ),
-                                  error: (e, _) => _error(e),
-                                  data: (rows) => Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      CsvExportButton(
-                                        key: ValueKey(id),
-                                        filename: 'clearance-requests-$id.csv',
-                                        load: () => _exportRequests(
-                                          id,
-                                          term['term_name'] as String,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 24),
-                                      if (rows.isEmpty)
-                                        const EmptyState(
-                                          title: 'No requests on this page',
-                                        ),
-                                      for (final row in rows) ...[
-                                        AppCard(
-                                          title: row.name,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                row.reference,
-                                                style: AppTheme.referenceCode,
-                                              ),
-                                              Text(
-                                                row.program,
-                                                style: AppTheme.requestProgram,
-                                              ),
-                                              const SizedBox(height: 8),
-                                              StatusBadge(
-                                                status: switch (row
-                                                    .data['status']) {
-                                                  'completed' =>
-                                                    ClearanceStatus.approved,
-                                                  'rejected' =>
-                                                    ClearanceStatus.rejected,
-                                                  _ => ClearanceStatus.pending,
-                                                },
-                                                label: row.status,
-                                              ),
-                                              if (ref
-                                                          .watch(
-                                                            authControllerProvider,
-                                                          )
-                                                          .profile
-                                                          ?.role ==
-                                                      StaffRole.registrar &&
-                                                  [
-                                                    'submitted',
-                                                    'in_progress',
-                                                    'awaiting_final_confirmation',
-                                                  ].contains(
-                                                    row.data['status'],
-                                                  ))
-                                                TextButton.icon(
-                                                  icon: const Icon(Icons.close),
-                                                  label: const Text(
-                                                    'Review rejection',
-                                                  ),
-                                                  onPressed: () async {
-                                                    final query = Uri(
-                                                      queryParameters: {
-                                                        'status':
-                                                            row.data['status']
-                                                                as String,
-                                                        if (row.data['current_step_order'] !=
-                                                            null)
-                                                          'step':
-                                                              '${row.data['current_step_order']}',
-                                                      },
-                                                    ).query;
-                                                    await context.push<bool>(
-                                                      '/registrar/reject/${row.data['id']}?$query',
-                                                    );
-                                                    if (mounted) {
-                                                      await _refresh();
-                                                    }
-                                                  },
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                      ],
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextButton(
-                                              onPressed: _page == 0
-                                                  ? null
-                                                  : () =>
-                                                        setState(() => _page--),
-                                              child: const Text('Previous'),
-                                            ),
-                                          ),
-                                          Text('Page ${_page + 1}'),
-                                          Expanded(
-                                            child: TextButton(
-                                              onPressed:
-                                                  rows.length <
-                                                      requestListPageSize
-                                                  ? null
-                                                  : () =>
-                                                        setState(() => _page++),
-                                              child: const Text('Next'),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                          ],
-                        );
-                      },
-                    ),
-              ],
-            ),
-          ),
-        ),
+        InlineMessage(userMessage(error), isError: true),
+        SecondaryButton(label: 'Retry', onPressed: _refresh),
       ],
     ),
   );
+
+  Future<void> _open(RequestListRow row, String termName) async {
+    final home = ref.read(authControllerProvider).profile!.role.homePath;
+    await context.push(
+      '$home/request-detail',
+      extra: RequestDetailTarget(
+        RequestListRow({
+          ...row.data,
+          'academic_terms': {'name': termName},
+        }),
+        widget.kind,
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final codes =
+        ref.watch(requestProgramCodesProvider).asData?.value ??
+        <String, String>{};
+    return AccountScaffold(
+      title: switch (widget.kind) {
+        RequestListKind.verify => 'Verify',
+        RequestListKind.confirm => 'Final confirmation',
+        RequestListKind.all => 'Requests',
+      },
+      isRoleTab: widget.isRoleTab,
+      alwaysShowBack: true,
+      backFallback:
+          ref.watch(authControllerProvider).profile?.role.homePath ?? '/',
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverPadding(
+              padding: AppTheme.requestListPadding,
+              sliver: ref
+                  .watch(analyticsTermsProvider)
+                  .when(
+                    skipLoadingOnRefresh: false,
+                    loading: () => const SliverToBoxAdapter(
+                      child: LoadingSkeleton(label: 'Loading academic terms'),
+                    ),
+                    error: (e, _) => SliverToBoxAdapter(child: _error(e)),
+                    data: (terms) {
+                      if (terms.isEmpty) {
+                        return const SliverToBoxAdapter(
+                          child: EmptyState(title: 'No academic terms yet'),
+                        );
+                      }
+                      final term = terms.firstWhere(
+                        (t) => t['academic_term_id'] == _termId,
+                        orElse: () => terms.first,
+                      );
+                      final id = term['academic_term_id'] as String;
+                      final termName = term['term_name'] as String;
+                      final filter = (kind: widget.kind, termId: id);
+                      return SliverMainAxisGroup(
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: RequestListHeader(
+                              search: _search,
+                              onSearch: () => setState(() {}),
+                              terms: terms,
+                              termId: id,
+                              studentType: _studentType,
+                              onFilters: (termId, kind) => setState(() {
+                                _termId = termId;
+                                _studentType = kind;
+                              }),
+                              statusOptions: {
+                                'all': 'All',
+                                if (widget.kind != RequestListKind.confirm)
+                                  'submitted': 'To verify',
+                                if (widget.kind == RequestListKind.all)
+                                  'in_progress': 'In progress',
+                                if (widget.kind != RequestListKind.verify)
+                                  'awaiting_final_confirmation': 'To confirm',
+                                if (widget.kind == RequestListKind.all) ...{
+                                  'completed': 'Completed',
+                                  'rejected': 'Rejected',
+                                },
+                              },
+                              status: _status,
+                              onStatus: (value) =>
+                                  setState(() => _status = value),
+                            ),
+                          ),
+                          ref
+                              .watch(executiveRequestsProvider(filter))
+                              .when(
+                                skipLoadingOnRefresh: false,
+                                loading: () => const SliverToBoxAdapter(
+                                  child: LoadingSkeleton(
+                                    label: 'Loading requests',
+                                  ),
+                                ),
+                                error: (e, _) =>
+                                    SliverToBoxAdapter(child: _error(e)),
+                                data: (all) {
+                                  final query = _search.text
+                                      .trim()
+                                      .toLowerCase();
+                                  final rows = all
+                                      .where(
+                                        (row) =>
+                                            (widget.kind ==
+                                                    RequestListKind.all ||
+                                                (row.data['academic_terms']
+                                                        as Map?)?['name'] ==
+                                                    termName) &&
+                                            (_status == 'all' ||
+                                                row.data['status'] ==
+                                                    _status) &&
+                                            (_studentType == null ||
+                                                row.studentKind ==
+                                                    _studentType) &&
+                                            [
+                                              row.name,
+                                              row.data['student_id'] ?? '',
+                                              row.reference,
+                                            ].any(
+                                              (value) => value
+                                                  .toString()
+                                                  .toLowerCase()
+                                                  .contains(query),
+                                            ),
+                                      )
+                                      .toList();
+                                  return SliverMainAxisGroup(
+                                    slivers: [
+                                      SliverToBoxAdapter(
+                                        child: Padding(
+                                          padding:
+                                              AppTheme.requestHeaderPadding,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text.rich(
+                                                  TextSpan(
+                                                    children: [
+                                                      TextSpan(
+                                                        text:
+                                                            '${rows.length} ${rows.length == 1 ? 'request' : 'requests'}',
+                                                      ),
+                                                      TextSpan(
+                                                        text: ' · $termName',
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  style:
+                                                      AppTheme.requestMetadata,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              CsvExportButton(
+                                                key: ValueKey((
+                                                  filter,
+                                                  _status,
+                                                  query,
+                                                  _studentType,
+                                                )),
+                                                iconOnly: true,
+                                                filename:
+                                                    'clearance-${widget.kind.name}-$id.csv',
+                                                load: () async {
+                                                  requestListIdentity(
+                                                    ref.read(
+                                                      authControllerProvider,
+                                                    ),
+                                                  );
+                                                  return requestsCsv(
+                                                    termName,
+                                                    rows,
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      if (rows.isEmpty)
+                                        const SliverToBoxAdapter(
+                                          child: EmptyState(
+                                            title: 'No matching requests',
+                                            message:
+                                                'Try another search, status or academic term.',
+                                          ),
+                                        ),
+                                      SliverList.builder(
+                                        itemCount: rows.length,
+                                        itemBuilder: (context, index) {
+                                          final row = rows[index];
+                                          return RequestRow(
+                                            name: row.name,
+                                            reference: row.reference,
+                                            program: row.programCode(codes),
+                                            studentType: row.studentTypeLabel,
+                                            status:
+                                                row.data['status'] as String,
+                                            onTap: () => _open(row, termName),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                        ],
+                      );
+                    },
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

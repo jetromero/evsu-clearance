@@ -147,7 +147,7 @@ void main() {
       await tapText(tester, 'Save new password');
       expect(auth.passwordChanges, 1);
       expect(auth.userId, isNull);
-      expect(find.text('Staff Login'), findsOneWidget);
+      expect(find.text('Welcome back'), findsOneWidget);
       expect(
         find.text('Password changed. Sign in with your new password.'),
         findsOneWidget,

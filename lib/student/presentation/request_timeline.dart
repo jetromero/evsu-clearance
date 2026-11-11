@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -24,107 +25,128 @@ class RequestTimeline extends StatelessWidget {
     final finalRejected =
         request.status == 'rejected' &&
         data['rejection_stage'] == 'final_confirmation';
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            request.statusLabel,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 6),
-          Text(request.program, style: AppTheme.requestProgram),
-          const SizedBox(height: 2),
-          Text(request.term, style: AppTheme.requestTerm),
-          const SizedBox(height: 12),
-          ReferenceCodeRow(code: request.reference),
-          const SizedBox(height: 24),
-          _TimelineItem(
-            title: 'Request submitted',
-            status: ClearanceStatus.approved,
-            date: data['submitted_at'] as String?,
-            submitted: true,
-          ),
-          _TimelineItem(
-            title: 'Registrar verification',
-            status: verificationRejected
-                ? ClearanceStatus.rejected
-                : verified
-                ? ClearanceStatus.approved
-                : ClearanceStatus.pending,
-            date: data['registrar_verified_at'] as String?,
-            remarks: verificationRejected ? request.rejection : null,
-          ),
-          for (final step in request.steps)
-            _TimelineItem(
-              title: step['position'] as String,
-              status: stepStatus(step['status'] as String),
-              date: step['acted_at'] as String?,
-              remarks: step['remarks'] as String?,
-            ),
-          _TimelineItem(
-            title: 'Registrar final confirmation',
-            status: completed
-                ? ClearanceStatus.approved
-                : finalRejected
-                ? ClearanceStatus.rejected
-                : request.status == 'awaiting_final_confirmation'
-                ? ClearanceStatus.pending
-                : ClearanceStatus.notReached,
-            date: request.completedAt,
-            remarks: finalRejected ? request.rejection : null,
-          ),
-          _TimelineItem(
-            title: 'Completed',
-            last: true,
-            status: completed
-                ? ClearanceStatus.approved
-                : ClearanceStatus.notReached,
-            date: request.completedAt,
-          ),
-          if (request.status == 'rejected' && onResubmit != null) ...[
-            const Text(
-              'Correct your details and resubmit to the step that rejected your request. Earlier approvals are kept.',
-            ),
-            const SizedBox(height: 12),
-            PrimaryButton(
-              label: 'Correct and resubmit',
-              icon: Icons.edit_outlined,
-              onPressed: onResubmit,
-            ),
-            const SizedBox(height: 24),
-          ],
-          if (completed) ...[
-            const SizedBox(height: 16),
-            Text('Completion date: ${displayDate(request.completedAt)}'),
-            const SizedBox(height: 12),
-            Center(
-              child: QrImageView(
-                data: request.reference,
-                size: AppTheme.referenceQrSize,
-                padding: AppTheme.referenceQrPadding,
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                eyeStyle: QrEyeStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (completed) ...[
+          DarkCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Clearance completed', style: AppTheme.darkTitle),
+                const SizedBox(height: 12),
+                ReferenceCodeRow(code: request.reference, dark: true),
+                const SizedBox(height: 8),
+                Text(
+                  'Completion date: ${displayDate(request.completedAt)}',
+                  style: AppTheme.darkCaption,
                 ),
-                dataModuleStyle: QrDataModuleStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
+                const SizedBox(height: 16),
+                Center(
+                  child: ClipRRect(
+                    borderRadius: AppTheme.qrRadius,
+                    child: QrImageView(
+                      data: request.reference,
+                      size: AppTheme.referenceQrSize,
+                      padding: AppTheme.referenceQrPadding,
+                      backgroundColor: AppTheme.canvas,
+                      eyeStyle: const QrEyeStyle(color: AppTheme.text),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        color: AppTheme.text,
+                      ),
+                      semanticsLabel:
+                          'Completed clearance reference code: ${request.reference}',
+                    ),
+                  ),
                 ),
-                semanticsLabel:
-                    'Completed clearance reference code: ${request.reference}',
-              ),
+                const SizedBox(height: 8),
+                const Text(
+                  'QR contains your reference code.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-            const Text(
-              'QR contains your reference code.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-          if (request.history.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _RequestHistory(request: request),
-          ],
+          ),
+          const SizedBox(height: 16),
         ],
-      ),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                request.statusLabel,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(request.program, style: AppTheme.requestProgram),
+              const SizedBox(height: 2),
+              Text(request.term, style: AppTheme.requestTerm),
+              const SizedBox(height: 12),
+              if (!completed) ReferenceCodeRow(code: request.reference),
+              const SizedBox(height: 24),
+              _TimelineItem(
+                title: 'Request submitted',
+                status: ClearanceStatus.approved,
+                date: data['submitted_at'] as String?,
+                submitted: true,
+              ),
+              _TimelineItem(
+                title: 'Registrar verification',
+                status: verificationRejected
+                    ? ClearanceStatus.rejected
+                    : verified
+                    ? ClearanceStatus.approved
+                    : ClearanceStatus.pending,
+                date: data['registrar_verified_at'] as String?,
+                remarks: verificationRejected ? request.rejection : null,
+              ),
+              for (final step in request.steps)
+                _TimelineItem(
+                  title: step['position'] as String,
+                  status: stepStatus(step['status'] as String),
+                  date: step['acted_at'] as String?,
+                  remarks: step['remarks'] as String?,
+                ),
+              _TimelineItem(
+                title: 'Registrar final confirmation',
+                status: completed
+                    ? ClearanceStatus.approved
+                    : finalRejected
+                    ? ClearanceStatus.rejected
+                    : request.status == 'awaiting_final_confirmation'
+                    ? ClearanceStatus.pending
+                    : ClearanceStatus.notReached,
+                date: request.completedAt,
+                remarks: finalRejected ? request.rejection : null,
+              ),
+              _TimelineItem(
+                title: 'Completed',
+                last: true,
+                status: completed
+                    ? ClearanceStatus.approved
+                    : ClearanceStatus.notReached,
+                date: request.completedAt,
+              ),
+              if (request.status == 'rejected' && onResubmit != null) ...[
+                const Text(
+                  'Correct your details and resubmit to the step that rejected your request. Earlier approvals are kept.',
+                ),
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  label: 'Correct and resubmit',
+                  icon: Icons.edit_outlined,
+                  onPressed: onResubmit,
+                ),
+                const SizedBox(height: 24),
+              ],
+              if (request.history.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _RequestHistory(request: request),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -309,3 +331,5 @@ class _RequestHistoryState extends State<_RequestHistory> {
     ],
   );
 }
+
+typedef StatusTimeline = RequestTimeline;

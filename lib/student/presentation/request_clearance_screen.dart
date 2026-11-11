@@ -1,3 +1,4 @@
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,7 +154,7 @@ class _RequestClearanceScreenState
                       if (!_resubmitting && _reference == null)
                         Align(
                           alignment: Alignment.centerRight,
-                          child: TextButton(
+                          child: AppTextButton(
                             onPressed: _busy
                                 ? null
                                 : () => context.push('/student/status'),
@@ -226,7 +227,7 @@ class _RequestClearanceScreenState
           onPressed: () =>
               _resubmitting ? context.pop(true) : context.go('/student/status'),
         ),
-        TextButton(
+        AppTextButton(
           onPressed: () => context.go('/'),
           child: const Text('Back to home'),
         ),
@@ -467,7 +468,7 @@ class _RequestClearanceScreenState
           ],
           const SizedBox(height: 12),
           if (!_resubmitting)
-            TextButton(
+            AppTextButton(
               onPressed: _busy ? null : () => context.push('/student/status'),
               child: const Text('Already submitted? Check Status'),
             ),
