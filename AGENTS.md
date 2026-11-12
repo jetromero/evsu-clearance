@@ -72,8 +72,16 @@ C. Graduated/Alumni:
   Reassign position. "Create staff account" is the floating action button.
 - Request lists (Registrar Verify/Confirm/Requests, Admin Requests): search by name,
   student ID, or reference code; filters for status, term, and student type; result count;
-  Export CSV. Tapping a row opens the detail screen, where the actions live
-  (Verify/Reject, Confirm, Review rejection).
+  Export CSV. 
+- Tapping a row opens the detail screen. Actions depend on the request status:
+  To verify: Reject + Verify (Registrar). In progress: no bottom bar; the Registrar
+  may have "Reject request" in the overflow menu (remarks required, confirm dialog)
+  only if the clients confirm it. To confirm: Reject + Confirm (Registrar). Rejected:
+  no actions; show a read-only box with the rejecting office, remarks, and date.
+  Completed: no actions. Admin: read-only, no actions. Signatory: Approve/Reject only
+  when it is their turn. There is NO "Review rejection" button.
+- The database must enforce valid status transitions (for example, no Verify on a
+  Completed request) in the RPC functions and RLS, not only in the UI.
 - Signatory Pending: summary (Pending, Overdue, Done today), oldest first, waiting time
   per row, overdue indicator, Reject/Approve on the detail screen, plus a History tab.
 

@@ -205,6 +205,13 @@ An optional 2px accent-gold line at the top is the only gold on this screen.
 (canvas, 1px top hairline, 16px padding) holds the actions: Reject (SecondaryButton) and
 Approve (PrimaryButton), Verify/Reject, Confirm, or Review rejection depending on the role.
 Every action opens a confirm dialog.
+Request detail layout: header (student name in serif section-title, program in
+body-sm muted, StatusIndicator), then the reference code row with a copy button, then a
+"Details" block of label/value rows (muted label on the left, value on the right,
+hairline between rows): Student ID, Birthdate, Email, Student type, Term, Submitted.
+Then a "Progress" block with the StatusTimeline widget showing which step is pending.
+When rejected, a surface-card box shows the office, remarks, and date. The fixed bottom
+bar appears only when the current role has actions for the current status.
 
 **Signatory Pending:** a summary strip of three small SummaryCards (Pending, Overdue,
 Done today), oldest request first, a waiting-time caption per row, and an amber dot for overdue.
