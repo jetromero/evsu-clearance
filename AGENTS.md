@@ -158,6 +158,10 @@ Privacy in the UI:
 - Tapping a push notification opens the same destination.
 
 ## Profile pictures (staff only)
+- Account creation has NO photo field. After the forced password change on first login,
+  show a one-time skippable prompt "Add a profile photo (optional)" with Choose photo and
+  Skip; do not show it again once skipped or set. Staff can change or remove their photo
+  anytime from Profile. The Admin can remove any photo but cannot set one for someone else.
 - Avatar shows the staff photo, else initials; Admin default is the EVSU logo.
 - Profile screen (from the avatar sheet): photo, name, email, position, Change photo,
   Change password. Pick from gallery, square crop, resize to 512px JPEG under 300KB.

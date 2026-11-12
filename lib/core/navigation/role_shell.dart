@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../auth/domain/staff_profile.dart';
 import '../../staff/data/staff_history_repository.dart';
 import 'queue_counts.dart';
+import '../../profile/presentation/profile_photo_prompt.dart';
 
 /// Each branch has its own Navigator. Switching tabs preserves forms, filters,
 /// pagination, and scroll position; pushed detail pages use the root Navigator.
@@ -70,15 +71,17 @@ class _RoleShellState extends ConsumerState<RoleShell> {
       ],
     };
 
-    return Scaffold(
-      body: widget.navigationShell,
-      bottomNavigationBar: DecoratedBox(
-        decoration: AppTheme.fixedActionBarDecoration,
-        child: NavigationBar(
-          selectedIndex: widget.navigationShell.currentIndex,
-          // Reselecting a tab also preserves its current state.
-          onDestinationSelected: widget.navigationShell.goBranch,
-          destinations: tabs,
+    return ProfilePhotoPromptHost(
+      child: Scaffold(
+        body: widget.navigationShell,
+        bottomNavigationBar: DecoratedBox(
+          decoration: AppTheme.fixedActionBarDecoration,
+          child: NavigationBar(
+            selectedIndex: widget.navigationShell.currentIndex,
+            // Reselecting a tab also preserves its current state.
+            onDestinationSelected: widget.navigationShell.goBranch,
+            destinations: tabs,
+          ),
         ),
       ),
     );

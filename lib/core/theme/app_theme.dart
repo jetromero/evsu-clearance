@@ -129,6 +129,8 @@ abstract final class AppTheme {
   static const referenceQrPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
   static const accountAvatarRadius = 16.0;
+  static const profileAvatarRadius = 48.0;
+  static Color get photoCropMask => surfaceDark.withValues(alpha: .6);
   static const listAvatarRadius = 18.0;
   static const compactRowHeight = 64.0;
   static const requestRowPadding = EdgeInsets.symmetric(

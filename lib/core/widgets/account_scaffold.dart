@@ -10,6 +10,7 @@ import '../utils/app_error.dart';
 import 'app_confirm_dialog.dart';
 import 'offline_banner.dart';
 import '../notifications/notifications_screen.dart';
+import '../../profile/presentation/staff_photo_avatar.dart';
 
 class AccountScaffold extends ConsumerStatefulWidget {
   const AccountScaffold({
@@ -74,6 +75,11 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
               ),
               const SizedBox(height: 24),
               ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profile'),
+                onTap: () => Navigator.of(context).pop(false),
+              ),
+              ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Log out'),
                 onTap: () => Navigator.of(context).pop(true),
@@ -84,6 +90,7 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
       ),
     );
     _asking = false;
+    if (mounted && logout == false) await context.push('/profile');
     if (mounted && logout == true) await _logout();
   }
 
@@ -201,11 +208,15 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
             if (widget.showSignOut && !showBack)
               AppIconButton(
                 tooltip: 'Account',
-                icon: AppAvatar(
-                  name: profile?.fullName ?? '',
-                  radius: AppTheme.accountAvatarRadius,
-                  admin: profile?.role.name == 'admin',
-                ),
+                icon: profile == null
+                    ? const AppAvatar(
+                        name: '',
+                        radius: AppTheme.accountAvatarRadius,
+                      )
+                    : StaffPhotoAvatar(
+                        profile: profile,
+                        radius: AppTheme.accountAvatarRadius,
+                      ),
                 onPressed: widget.busy ? null : _showAccount,
               ),
           ],

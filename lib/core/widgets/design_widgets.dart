@@ -103,9 +103,8 @@ class AppAvatar extends StatelessWidget {
     radius: radius,
     backgroundColor: admin ? AppTheme.canvas : AppTheme.surfaceStrong,
     foregroundImage: photo,
-    child: photo != null
-        ? null
-        : admin
+    onForegroundImageError: photo == null ? null : (_, _) {},
+    child: admin
         ? EvsuLogo(size: radius * 2)
         : Text(
             name
@@ -244,12 +243,16 @@ Future<T?> showAppBottomSheet<T>({
   bool isScrollControlled = false,
   bool useSafeArea = false,
   bool useRootNavigator = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
   BoxConstraints? constraints,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: isScrollControlled,
   useSafeArea: useSafeArea,
   useRootNavigator: useRootNavigator,
+  isDismissible: isDismissible,
+  enableDrag: enableDrag,
   constraints: constraints,
   builder: (context) => AppBottomSheet(child: builder(context)),
 );

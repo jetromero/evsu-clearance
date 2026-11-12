@@ -1398,6 +1398,67 @@ try:
     reject_invalid_actions(current, 'completed')
     check(detail(current)['completed_at'] is not None, 'Read-only completed detail includes completion timestamp')
 
+    # Minimal Storage schema stub: verifies PostgreSQL grants/RLS/RPCs only.
+    # Actual uploads, MIME/size enforcement and signed URLs need the Storage API.
+    sql('''
+      create schema storage;
+      create table storage.buckets (
+        id text primary key, name text not null, public boolean not null,
+        file_size_limit bigint, allowed_mime_types text[]
+      );
+      create table storage.objects (
+        id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id),
+        name text not null, unique(bucket_id, name)
+      );
+      alter table storage.objects enable row level security;
+      create function storage.foldername(name text) returns text[] language sql immutable as $$
+        select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1)-1];
+      $$;
+      grant usage on schema storage to anon, authenticated;
+      grant select, insert, update, delete on storage.objects to anon, authenticated;
+      grant execute on function storage.foldername(text) to authenticated;
+    ''')
+    photo_migration = root / 'supabase/migrations/202611120016_profile_photos.sql'
+    sql(photo_migration.read_text(encoding='utf-8'))
+    check(sql("select public::text || ':' || file_size_limit from storage.buckets where id='staff-photos';") == 'false:307199',
+          'Photo bucket is private and capped below 300KB')
+    sql(f"update public.profiles set is_active=true, must_change_password=false where id in ('{uid('saso')}','{uid('librarian')}','{uid('admin')}','{uid('registrar')}');")
+    check(sql(f"select prompted_for_photo from public.profiles where id='{uid('admin')}';") == 't',
+          'Existing accounts that finished setup do not receive onboarding again')
+    sql(f"update public.profiles set prompted_for_photo=false where id='{uid('saso')}';")
+    rpc('claim_profile_photo_prompt', {}, error='permission denied')
+    rpc('claim_profile_photo_prompt', {}, role='authenticated', actor=uid('password-required'), error='active staff')
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        claims = list(executor.map(lambda _: sql('select public.claim_profile_photo_prompt();', role='authenticated', actor=uid('saso')) == 't', range(2)))
+    check(sum(claims) == 1, 'Only one device can claim the one-time photo prompt')
+    check(sql('select public.claim_profile_photo_prompt();', role='authenticated', actor=uid('saso')) == 'f',
+          'Prompt remains consumed after Skip, dismissal or another login')
+    for column, value in [('prompted_for_photo', 'false'), ('photo_path', "'anything'")]:
+        sql(f"update public.profiles set {column}={value} where id='{uid('saso')}';", role='authenticated', actor=uid('saso'), error='permission denied')
+    photo = f"{uid('saso')}/1.jpg"
+    insert_photo = f"insert into storage.objects(bucket_id,name) values ('staff-photos','{photo}');"
+    sql(insert_photo, role='authenticated', actor=uid('librarian'), error='row-level security')
+    sql(insert_photo, role='authenticated', actor=uid('admin'), error='row-level security')
+    sql(insert_photo, role='authenticated', actor=uid('saso'))
+    rpc('set_own_profile_photo', {'p_path': photo}, role='authenticated', actor=uid('librarian'), error='own profile photo')
+    rpc('set_own_profile_photo', {'p_path': f"{uid('saso')}/999.jpg"}, role='authenticated', actor=uid('saso'), error='own profile photo')
+    sql(f"select public.set_own_profile_photo('{photo}');", role='authenticated', actor=uid('saso'))
+    check(sql(f"select photo_path from public.profiles where id='{uid('saso')}';") == photo,
+          'User can publish only an uploaded photo from their own folder')
+    for actor, total in [('saso', '1'), ('librarian', '0'), ('admin', '1'), ('registrar', '1')]:
+        check(sql('select count(*) from storage.objects;', role='authenticated', actor=uid(actor)) == total,
+              f'Private staff photo visibility for {actor}')
+    check(sql('select count(*) from storage.objects;', role='anon') == '0', 'Anonymous students cannot access staff photos')
+    sql(f"delete from storage.objects where name='{photo}';", role='authenticated', actor=uid('librarian'))
+    check(sql('select count(*) from storage.objects;') == '1', 'Other staff cannot delete a photo')
+    sql(f"update storage.objects set name='{uid('librarian')}/2.jpg' where name='{photo}';", role='authenticated', actor=uid('admin'))
+    check(sql(f"select count(*) from storage.objects where name='{photo}';") == '1', 'Even Admin cannot replace another staff photo')
+    rpc('clear_profile_photo', {'p_profile_id': uid('saso'), 'p_path': photo}, role='authenticated', actor=uid('registrar'), error='only your own')
+    sql(f"delete from storage.objects where name='{photo}';", role='authenticated', actor=uid('admin'))
+    sql(f"select public.clear_profile_photo('{uid('saso')}','{photo}');", role='authenticated', actor=uid('admin'))
+    check(sql(f"select photo_path is null and prompted_for_photo from public.profiles where id='{uid('saso')}';") == 't',
+          'Admin can remove photos without resetting the onboarding prompt')
+
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')
