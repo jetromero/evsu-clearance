@@ -204,6 +204,10 @@ An optional 2px accent-gold line at the top is the only gold on this screen.
   line 1 student name (title-sm) left and status right; line 2 caption muted: reference code
   (mono) - program CODE (for example BSEE, never the full program name) - student type.
   Ellipsis only at the end of line 2. Full details live on the detail screen.
+  Registrar queue rows (Verify and Confirm tabs): the right side shows the waiting time
+  ("2 days") instead of a status, with an amber dot when overdue (5 or more calendar days at
+  that step). Queues are sorted oldest first and have NO status chips, because every row has
+  the same status. Never show a chip or control that cannot change what is on screen.
 - Staff row (about 64px): 36px AppAvatar, name (title-sm), email (caption muted, one line),
   position (caption), status badge on the right.
 - List header: one row with a 40px search field (search icon inside, hint "Search name, ID or

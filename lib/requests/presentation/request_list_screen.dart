@@ -18,6 +18,7 @@ import 'request_list_data.dart';
 import 'request_list_header.dart';
 import 'request_row.dart';
 import 'request_detail_screen.dart';
+import 'registrar_queue_timing.dart';
 
 class RequestListScreen extends ConsumerStatefulWidget {
   const RequestListScreen({
@@ -139,19 +140,17 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                 _termId = termId;
                                 _studentType = kind;
                               }),
-                              statusOptions: {
-                                'all': 'All',
-                                if (widget.kind != RequestListKind.confirm)
-                                  'submitted': 'To verify',
-                                if (widget.kind == RequestListKind.all)
-                                  'in_progress': 'In progress',
-                                if (widget.kind != RequestListKind.verify)
-                                  'awaiting_final_confirmation': 'To confirm',
-                                if (widget.kind == RequestListKind.all) ...{
-                                  'completed': 'Completed',
-                                  'rejected': 'Rejected',
-                                },
-                              },
+                              statusOptions: widget.kind == RequestListKind.all
+                                  ? {
+                                      'all': 'All',
+                                      'submitted': 'To verify',
+                                      'in_progress': 'In progress',
+                                      'awaiting_final_confirmation':
+                                          'To confirm',
+                                      'completed': 'Completed',
+                                      'rejected': 'Rejected',
+                                    }
+                                  : const {},
                               status: _status,
                               onStatus: (value) =>
                                   setState(() => _status = value),
@@ -198,6 +197,10 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                             ),
                                       )
                                       .toList();
+                                  if (widget.kind != RequestListKind.all) {
+                                    rows.sort(compareRegistrarQueueRows);
+                                  }
+                                  final now = DateTime.now();
                                   return SliverMainAxisGroup(
                                     slivers: [
                                       SliverToBoxAdapter(
@@ -271,6 +274,21 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                             studentType: row.studentTypeLabel,
                                             status:
                                                 row.data['status'] as String,
+                                            waitingLabel:
+                                                widget.kind ==
+                                                    RequestListKind.all
+                                                ? null
+                                                : registrarWaitingLabel(
+                                                    registrarActionableAt(row),
+                                                    now,
+                                                  ),
+                                            overdue:
+                                                widget.kind !=
+                                                    RequestListKind.all &&
+                                                registrarQueueOverdue(
+                                                  registrarActionableAt(row),
+                                                  now,
+                                                ),
                                             onTap: () => _open(row, termName),
                                           );
                                         },

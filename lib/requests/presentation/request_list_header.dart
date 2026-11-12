@@ -68,15 +68,16 @@ class RequestListHeader extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 8),
-      Padding(
-        padding: AppTheme.requestHeaderPadding,
-        child: ListFilterChips<String>(
-          fadeEdges: true,
-          options: statusOptions,
-          value: status,
-          onChanged: onStatus,
+      if (statusOptions.isNotEmpty)
+        Padding(
+          padding: AppTheme.requestHeaderPadding,
+          child: ListFilterChips<String>(
+            fadeEdges: true,
+            options: statusOptions,
+            value: status,
+            onChanged: onStatus,
+          ),
         ),
-      ),
     ],
   );
 }
