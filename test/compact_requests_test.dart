@@ -1,3 +1,4 @@
+import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/auth/data/auth_repository.dart';
 import 'package:evsu_clearance/auth/domain/staff_profile.dart';
@@ -32,6 +33,18 @@ Future<void> open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        requestDetailProvider.overrideWith(
+          (ref, id) async =>
+              (await ref
+                      .watch(registrarRepositoryProvider)
+                      .loadSubmitted(
+                        id,
+                        status: id == 'final-1'
+                            ? 'awaiting_final_confirmation'
+                            : 'submitted',
+                      ))
+                  ?.data,
+        ),
         authRepositoryProvider.overrideWithValue(auth),
         analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
         registrarRepositoryProvider.overrideWithValue(verify),
@@ -72,7 +85,7 @@ void main() {
         findsNothing,
       );
       expect(tester.getSize(find.byType(TextFormField)).height, 40);
-      expect(find.text('Birthdate: Jan 2, 2000'), findsNothing);
+      expect(find.text('Jan 2, 2000'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Verify'), findsNothing);
       expect(find.byTooltip('Export CSV'), findsOneWidget);
       expect(
@@ -84,7 +97,7 @@ void main() {
         lessThanOrEqualTo(72),
       );
       await tap(tester, find.byType(RequestRow));
-      expect(find.text('Birthdate: Jan 2, 2000'), findsOneWidget);
+      expect(find.text('Jan 2, 2000'), findsOneWidget);
       await tap(tester, find.widgetWithText(FilledButton, 'Verify'));
       await tap(tester, find.text('Cancel'));
       expect(repo.verifications, 0);
@@ -165,6 +178,18 @@ void main() {
         tester.element(find.byType(RequestRow)),
       );
       container.updateOverrides([
+        requestDetailProvider.overrideWith(
+          (ref, id) async =>
+              (await ref
+                      .watch(registrarRepositoryProvider)
+                      .loadSubmitted(
+                        id,
+                        status: id == 'final-1'
+                            ? 'awaiting_final_confirmation'
+                            : 'submitted',
+                      ))
+                  ?.data,
+        ),
         authRepositoryProvider.overrideWithValue(
           container.read(authRepositoryProvider),
         ),

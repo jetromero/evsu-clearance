@@ -10,7 +10,13 @@ import '../../core/widgets/status_badge.dart';
 import '../domain/student_clearance.dart';
 
 class RequestTimeline extends StatelessWidget {
-  const RequestTimeline({super.key, required this.request, this.onResubmit});
+  const RequestTimeline({
+    super.key,
+    required this.request,
+    this.onResubmit,
+    this.stepsOnly = false,
+  });
+  final bool stepsOnly;
   final VoidCallback? onResubmit;
   final StudentRequest request;
 
@@ -25,6 +31,57 @@ class RequestTimeline extends StatelessWidget {
     final finalRejected =
         request.status == 'rejected' &&
         data['rejection_stage'] == 'final_confirmation';
+    final progress = <Widget>[
+      _TimelineItem(
+        title: 'Request submitted',
+        status: ClearanceStatus.approved,
+        date: data['submitted_at'] as String?,
+        submitted: true,
+      ),
+      _TimelineItem(
+        title: 'Registrar verification',
+        status: verificationRejected
+            ? ClearanceStatus.rejected
+            : verified
+            ? ClearanceStatus.approved
+            : ClearanceStatus.pending,
+        date: data['registrar_verified_at'] as String?,
+        remarks: verificationRejected ? request.rejection : null,
+      ),
+      for (final step in request.steps)
+        _TimelineItem(
+          title: step['position'] as String,
+          status: stepStatus(step['status'] as String),
+          date: step['acted_at'] as String?,
+          remarks: step['remarks'] as String?,
+        ),
+      _TimelineItem(
+        title: 'Registrar final confirmation',
+        status: completed
+            ? ClearanceStatus.approved
+            : finalRejected
+            ? ClearanceStatus.rejected
+            : request.status == 'awaiting_final_confirmation'
+            ? ClearanceStatus.pending
+            : ClearanceStatus.notReached,
+        date: request.completedAt,
+        remarks: finalRejected ? request.rejection : null,
+      ),
+      _TimelineItem(
+        title: 'Completed',
+        last: true,
+        status: completed
+            ? ClearanceStatus.approved
+            : ClearanceStatus.notReached,
+        date: request.completedAt,
+      ),
+    ];
+    if (stepsOnly) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: progress,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -84,49 +141,7 @@ class RequestTimeline extends StatelessWidget {
               const SizedBox(height: 12),
               if (!completed) ReferenceCodeRow(code: request.reference),
               const SizedBox(height: 24),
-              _TimelineItem(
-                title: 'Request submitted',
-                status: ClearanceStatus.approved,
-                date: data['submitted_at'] as String?,
-                submitted: true,
-              ),
-              _TimelineItem(
-                title: 'Registrar verification',
-                status: verificationRejected
-                    ? ClearanceStatus.rejected
-                    : verified
-                    ? ClearanceStatus.approved
-                    : ClearanceStatus.pending,
-                date: data['registrar_verified_at'] as String?,
-                remarks: verificationRejected ? request.rejection : null,
-              ),
-              for (final step in request.steps)
-                _TimelineItem(
-                  title: step['position'] as String,
-                  status: stepStatus(step['status'] as String),
-                  date: step['acted_at'] as String?,
-                  remarks: step['remarks'] as String?,
-                ),
-              _TimelineItem(
-                title: 'Registrar final confirmation',
-                status: completed
-                    ? ClearanceStatus.approved
-                    : finalRejected
-                    ? ClearanceStatus.rejected
-                    : request.status == 'awaiting_final_confirmation'
-                    ? ClearanceStatus.pending
-                    : ClearanceStatus.notReached,
-                date: request.completedAt,
-                remarks: finalRejected ? request.rejection : null,
-              ),
-              _TimelineItem(
-                title: 'Completed',
-                last: true,
-                status: completed
-                    ? ClearanceStatus.approved
-                    : ClearanceStatus.notReached,
-                date: request.completedAt,
-              ),
+              ...progress,
               if (request.status == 'rejected' && onResubmit != null) ...[
                 const Text(
                   'Correct your details and resubmit to the step that rejected your request. Earlier approvals are kept.',

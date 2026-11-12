@@ -14,37 +14,42 @@ class SummaryStrip extends StatelessWidget {
   final List<SummaryFigure> figures;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      for (final figure in figures)
-        Expanded(
-          child: SummaryCard(
-            child: Tooltip(
-              message: figure.hint ?? figure.label,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    figure.value,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(
-                    figure.label,
-                    style: AppTheme.requestTerm,
-                    textAlign: TextAlign.center,
-                  ),
-                  if (figure.hint != null)
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final figure in figures) ...[
+          Expanded(
+            child: SummaryCard(
+              padding: AppTheme.summaryRowPadding,
+              child: Tooltip(
+                message: figure.hint ?? figure.label,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      figure.hint!,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      figure.value,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(
+                      figure.label,
+                      style: AppTheme.requestTerm,
                       textAlign: TextAlign.center,
                     ),
-                ],
+                    if (figure.hint != null)
+                      Text(
+                        figure.hint!,
+                        style: Theme.of(context).textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-    ],
+          if (figure != figures.last) const SizedBox(width: 8),
+        ],
+      ],
+    ),
   );
 }

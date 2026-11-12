@@ -1,3 +1,4 @@
+import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,19 +184,22 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: showBack
-              ? IconButton(
+              ? AppIconButton(
                   tooltip: 'Back',
                   icon: const Icon(Icons.arrow_back),
                   onPressed: widget.busy ? null : _back,
                 )
               : null,
           title: Text(widget.title, overflow: TextOverflow.ellipsis),
+          actionsPadding: const EdgeInsets.only(right: 10),
           actions: [
             ...widget.actions,
             if (widget.isRoleTab && widget.showSignOut && !showBack)
               InboxBell(enabled: !widget.busy),
+            if (widget.isRoleTab && widget.showSignOut && !showBack)
+              const SizedBox(width: 8),
             if (widget.showSignOut && !showBack)
-              IconButton(
+              AppIconButton(
                 tooltip: 'Account',
                 icon: AppAvatar(
                   name: profile?.fullName ?? '',

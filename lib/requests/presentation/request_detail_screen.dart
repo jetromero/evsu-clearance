@@ -12,15 +12,13 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/reference_code_row.dart';
 import '../../core/widgets/secondary_button.dart';
-import '../../core/widgets/section_header.dart';
-import '../../core/widgets/status_badge.dart';
 import '../../registrar/data/registrar_repository.dart';
 import '../../student/domain/student_clearance.dart';
 import '../data/request_list_repository.dart';
 import 'request_list_data.dart';
-import 'request_row.dart';
+import '../data/request_detail_repository.dart';
+import 'request_details_content.dart';
 
 class RequestDetailTarget {
   const RequestDetailTarget(this.row, this.kind);
@@ -40,12 +38,14 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   bool _busy = false, _saving = false;
   String? _error;
   RequestListRow get _row => widget.target!.row;
-  String get _status => _row.data['status'] as String;
+  Map<String, dynamic> get _details =>
+      ref.read(requestDetailProvider(_id)).asData!.value!;
+  String get _status => _details['status'] as String;
   String get _id => _row.data['id'] as String;
   ({String id, String status, int? step}) get _review => (
     id: _id,
     status: _status,
-    step: (_row.data['current_step_order'] as num?)?.toInt(),
+    step: (_details['current_step_order'] as num?)?.toInt(),
   );
 
   void _invalidate() {
@@ -53,7 +53,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     ref.invalidate(registrarFinalQueueProvider);
     ref.invalidate(requestListProvider);
     ref.invalidate(executiveRequestsProvider);
-    ref.invalidate(registrarRequestProvider(_review));
+    ref.invalidate(registrarRequestProvider);
+    ref.invalidate(requestDetailProvider(_id));
   }
 
   void _close() {
@@ -72,7 +73,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     final accepted = await showAppConfirmDialog(
       context,
       title: reject
-          ? 'Review rejection?'
+          ? 'Reject request?'
           : complete
           ? 'Complete clearance?'
           : 'Verify request?',
@@ -82,7 +83,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ? 'Confirm ${_row.reference}? This marks the clearance as completed and records its completion date.'
           : 'Verify ${_row.reference} and send it to the first signatory?',
       confirmLabel: reject
-          ? 'Review rejection'
+          ? 'Continue'
           : complete
           ? 'Confirm'
           : 'Verify',
@@ -129,10 +130,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       _invalidate();
       // Reload after an uncertain network outcome before allowing another action.
       try {
-        final current = await ref.read(
-          registrarRequestProvider(_review).future,
-        );
-        if (mounted && current == null) {
+        final current = await ref.read(requestDetailProvider(_id).future);
+        if (mounted &&
+            (current == null ||
+                ![
+                  'submitted',
+                  'awaiting_final_confirmation',
+                ].contains(current['status']))) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(AppSnackbar(content: Text(userMessage(error))));
@@ -160,21 +164,19 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     final registrar =
         ref.watch(authControllerProvider).profile?.role == StaffRole.registrar;
     final target = widget.target;
-    final reviewable =
-        target != null &&
+    final details = target == null
+        ? null
+        : ref.watch(requestDetailProvider(_id));
+    final data = details?.asData?.value;
+    final status = data?['status'];
+    final verify = status == 'submitted';
+    final complete = status == 'awaiting_final_confirmation';
+    final canAct =
         registrar &&
-        [
-          'submitted',
-          'in_progress',
-          'awaiting_final_confirmation',
-        ].contains(_status);
-    final review = reviewable
-        ? ref.watch(registrarRequestProvider(_review))
-        : null;
-    final details = review?.asData?.value?.data ?? target?.row.data;
-    final canAct = reviewable && review?.asData?.value != null;
-    final verify = target?.kind == RequestListKind.verify;
-    final complete = target?.kind == RequestListKind.confirm;
+        data != null &&
+        details?.isLoading == false &&
+        details?.hasError == false &&
+        (verify || complete);
     return AccountScaffold(
       title: 'Request details',
       alwaysShowBack: true,
@@ -189,7 +191,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 children: [
                   Expanded(
                     child: SecondaryButton(
-                      label: verify || complete ? 'Reject' : 'Review rejection',
+                      label: 'Reject',
                       outlined: true,
                       icon: Icons.close,
                       onPressed: _busy ? null : () => _act(reject: true),
@@ -219,80 +221,44 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             ),
       child: target == null
           ? const EmptyState(title: 'Open a request from the request list')
-          : ListView(
-              padding: AppTheme.screenPadding,
-              children: [
-                SectionHeader(title: _row.name, subtitle: _row.program),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: StatusBadge(
-                    status: RequestRow.statusVisual(_status),
-                    label: _row.status,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ReferenceCodeRow(code: _row.reference),
-                const SizedBox(height: 24),
-                Text('Student ID: ${_row.data['student_id']}'),
-                if (details?['academic_terms'] != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: BadgePill(
-                      label:
-                          (details!['academic_terms'] as Map)['name'] as String,
-                    ),
-                  ),
-                if (details?['birthdate'] != null)
-                  Text(
-                    'Birthdate: ${displayDate(details!['birthdate'] as String)}',
-                  ),
-                if (details?['email'] != null)
-                  Text(details!['email'] as String),
-                if (details?['student_type_code'] != null)
-                  Text(
-                    RegistrarRequest(details!).kind,
-                    style: AppTheme.requestProgram,
-                  ),
-                Text(
-                  'Submitted ${displayDate(_row.data['submitted_at'] as String?)}',
-                  style: AppTheme.requestTerm,
-                ),
-                if (_row.data['approval_count'] != null)
-                  Text('${_row.data['approval_count']} signatories approved'),
-                if (_row.data['ready_at'] != null)
-                  Text(
-                    'Ready ${displayDate(_row.data['ready_at'] as String)}',
-                    style: AppTheme.requestTerm,
-                  ),
-                if (_row.data['completed_at'] != null)
-                  Text(
-                    'Completed ${displayDate(_row.data['completed_at'] as String)}',
-                    style: AppTheme.requestTerm,
-                  ),
-                if (review != null)
-                  review.when(
+          : RefreshIndicator(
+              onRefresh: () async {
+                if (_busy) return;
+                ref.invalidate(requestDetailProvider(_id));
+                try {
+                  await ref.read(requestDetailProvider(_id).future);
+                } catch (_) {
+                  /* The provider renders the error and Retry action. */
+                }
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: AppTheme.screenPadding,
+                children: [
+                  if (_error != null) InlineMessage(_error!, isError: true),
+                  details!.when(
                     skipLoadingOnRefresh: false,
                     loading: () =>
-                        const LoadingSkeleton(label: 'Loading review details'),
+                        const LoadingSkeleton(label: 'Loading request details'),
                     error: (error, _) => Column(
                       children: [
                         InlineMessage(userMessage(error), isError: true),
                         SecondaryButton(
                           label: 'Retry',
                           onPressed: () =>
-                              ref.invalidate(registrarRequestProvider(_review)),
+                              ref.invalidate(requestDetailProvider(_id)),
                         ),
                       ],
                     ),
-                    data: (request) => request == null
-                        ? const InlineMessage(
-                            'This request is no longer awaiting this review. Go back and refresh the list.',
+                    data: (data) => data == null
+                        ? const EmptyState(
+                            title: 'Request unavailable',
+                            message: 'Go back and refresh the list.',
                           )
-                        : const SizedBox.shrink(),
+                        : RequestDetailsContent(data: data),
                   ),
-                if (_error != null) InlineMessage(_error!, isError: true),
-              ],
+                ],
+              ),
             ),
     );
   }

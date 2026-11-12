@@ -1,3 +1,4 @@
+import '../../core/widgets/app_icon_button.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
@@ -56,16 +57,12 @@ class RequestListHeader extends StatelessWidget {
                 onChanged: (_) => onSearch(),
               ),
             ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Filter requests',
+            const SizedBox(width: 8),
+            AppFilterButton(
               onPressed: () => _filters(context),
-              icon: Badge(
-                isLabelVisible:
-                    studentType != null ||
-                    termId != terms.first['academic_term_id'],
-                child: const Icon(Icons.tune),
-              ),
+              active:
+                  studentType != null ||
+                  termId != terms.first['academic_term_id'],
             ),
           ],
         ),

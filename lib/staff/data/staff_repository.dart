@@ -101,7 +101,7 @@ class SupabaseStaffRepository implements StaffRepository {
 
   static const _columns =
       'id,reference_code,student_name,student_id,'
-      'submitted_at,student_type_code,undergraduate_category,current_step_order,'
+      'submitted_at,registrar_verified_at,student_type_code,undergraduate_category,current_step_order,'
       'programs(name),academic_terms(name),'
       // Requests also link back to their current approval through
       // current_step_exists. Name the request_id relationship so Supabase

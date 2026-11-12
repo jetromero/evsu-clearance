@@ -1,3 +1,4 @@
+import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/requests/presentation/request_row.dart';
 import 'support/request_terms.dart';
@@ -22,6 +23,8 @@ import 'support/fake_repositories.dart';
 class FakeFinalRepository implements RegistrarFinalRepository {
   final request = FinalConfirmationRequest({
     'id': 'final-1',
+    'status': 'awaiting_final_confirmation',
+    'registrar_verified_at': '2026-10-28T03:00:00Z',
     'reference_code': 'EVSU-ABC23456',
     'student_name': 'Test Student',
     'student_id': '2026-001',
@@ -111,8 +114,8 @@ Future<void> press(WidgetTester tester, String label) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
   if (label == 'Reject' &&
-      find.text('Review rejection?').evaluate().isNotEmpty) {
-    await tester.tap(find.widgetWithText(FilledButton, 'Review rejection'));
+      find.widgetWithText(FilledButton, 'Continue').evaluate().isNotEmpty) {
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
   }
 }
@@ -135,6 +138,13 @@ Future<void> openFinal(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
+        requestDetailProvider.overrideWith(
+          (ref, id) async =>
+              (await ref
+                      .watch(registrarRepositoryProvider)
+                      .loadSubmitted(id, status: 'awaiting_final_confirmation'))
+                  ?.data,
+        ),
         authRepositoryProvider.overrideWithValue(auth),
         analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
         registrarQueueProvider(0).overrideWith((ref) async => []),
@@ -237,7 +247,8 @@ void main() {
       final repo = FakeFinalRepository();
       await openFinal(tester, repo);
       expect(find.text('Request details'), findsOneWidget);
-      expect(find.text('3 signatories approved'), findsOneWidget);
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.text('Progress'), findsOneWidget);
       await press(tester, 'Confirm');
       expect(repo.confirmations, 0);
       expect(find.text('Complete clearance?'), findsOneWidget);

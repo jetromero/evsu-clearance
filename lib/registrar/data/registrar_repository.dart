@@ -76,6 +76,12 @@ final registrarRequestProvider = FutureProvider.autoDispose
       if (ref.watch(authControllerProvider.select(_registrarId)) == null) {
         throw const AppException('Registrar access is required.');
       }
+      if (![
+        'submitted',
+        'awaiting_final_confirmation',
+      ].contains(target.status)) {
+        return null;
+      }
       return ref
           .watch(registrarRepositoryProvider)
           .loadSubmitted(target.id, status: target.status, step: target.step);
@@ -199,11 +205,7 @@ class SupabaseRegistrarRepository implements RegistrarRepository {
     String status = 'submitted',
     int? step,
   }) async {
-    if (![
-      'submitted',
-      'in_progress',
-      'awaiting_final_confirmation',
-    ].contains(status)) {
+    if (!['submitted', 'awaiting_final_confirmation'].contains(status)) {
       return null;
     }
     final row = await _client.rpc(
@@ -229,6 +231,11 @@ class SupabaseRegistrarRepository implements RegistrarRepository {
     String status = 'submitted',
     int? step,
   }) async {
+    if (!['submitted', 'awaiting_final_confirmation'].contains(status)) {
+      throw const AppException(
+        'The Registrar can reject only requests awaiting verification or final confirmation.',
+      );
+    }
     if (reason.trim().isEmpty || reason.trim().length > 2000) {
       throw const AppException('Enter a reason of up to 2000 characters.');
     }

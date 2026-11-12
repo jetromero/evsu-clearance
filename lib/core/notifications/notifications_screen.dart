@@ -1,3 +1,4 @@
+import '../widgets/app_icon_button.dart';
 import '../widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +20,7 @@ class InboxBell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(unreadInboxProvider);
-    return IconButton(
+    return AppIconButton(
       tooltip: count == 0 ? 'Notifications' : 'Notifications, $count unread',
       onPressed: enabled ? () => context.push('/notifications') : null,
       icon: Badge(

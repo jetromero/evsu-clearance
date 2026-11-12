@@ -3,11 +3,12 @@ import '../theme/app_theme.dart';
 import 'evsu_logo.dart';
 
 class SummaryCard extends StatelessWidget {
-  const SummaryCard({super.key, required this.child});
+  const SummaryCard({super.key, required this.child, this.padding});
+  final EdgeInsetsGeometry? padding;
   final Widget child;
   @override
   Widget build(BuildContext context) => Container(
-    padding: AppTheme.cardPadding,
+    padding: padding ?? AppTheme.cardPadding,
     decoration: AppTheme.panelDecoration(AppTheme.surfaceCard),
     child: child,
   );

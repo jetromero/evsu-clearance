@@ -64,21 +64,41 @@ void main() {
       expect(rows.single.email, 'test@example.invalid');
     },
   );
-  test('Mid-flow rejection carries the exact viewed status and step', () async {
-    await repository.loadSubmitted('request-1', status: 'in_progress', step: 3);
+  test('Final rejection carries the exact viewed status', () async {
+    await repository.loadSubmitted(
+      'request-1',
+      status: 'awaiting_final_confirmation',
+    );
     await repository.reject(
       'request-1',
       ' Return documents ',
-      status: 'in_progress',
-      step: 3,
+      status: 'awaiting_final_confirmation',
     );
     expect(calls.first.$1, '/rest/v1/rpc/get_registrar_review_request');
     expect(calls.last.$1, '/rest/v1/rpc/reject_reviewed_clearance_request');
     expect(calls.last.$2, {
       'p_request_id': 'request-1',
-      'p_expected_status': 'in_progress',
-      'p_expected_step': 3,
+      'p_expected_status': 'awaiting_final_confirmation',
+      'p_expected_step': null,
       'p_remarks': 'Return documents',
     });
   });
+  test(
+    'In-progress requests cannot load or submit a Registrar rejection',
+    () async {
+      expect(
+        await repository.loadSubmitted(
+          'request-1',
+          status: 'in_progress',
+          step: 3,
+        ),
+        isNull,
+      );
+      await expectLater(
+        repository.reject('request-1', 'No', status: 'in_progress', step: 3),
+        throwsA(isA<Exception>()),
+      );
+      expect(calls, isEmpty);
+    },
+  );
 }

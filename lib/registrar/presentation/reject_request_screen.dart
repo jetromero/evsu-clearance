@@ -40,8 +40,6 @@ class _RejectRequestScreenState extends ConsumerState<RejectRequestScreen> {
   String? _error;
   String get _backFallback => widget.status == 'awaiting_final_confirmation'
       ? '/registrar/final'
-      : widget.status == 'in_progress'
-      ? '/requests'
       : '/registrar';
   ({String id, String status, int? step}) get _target =>
       (id: widget.requestId, status: widget.status, step: widget.step);
