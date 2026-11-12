@@ -1,3 +1,4 @@
+import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,8 +20,9 @@ class ReferenceCodeRow extends StatelessWidget {
           style: dark ? AppTheme.darkCode : AppTheme.referenceCode,
         ),
       ),
-      IconButton(
+      AppIconButton(
         tooltip: 'Copy reference code',
+        foregroundColor: dark ? AppTheme.onDark : null,
         icon: const Icon(Icons.copy_outlined),
         onPressed: () async {
           HapticFeedback.lightImpact();

@@ -6,6 +6,41 @@ import 'package:google_fonts/google_fonts.dart';
 abstract final class AppTheme {
   // Provisional maroon until the school confirms its official brand color.
   // DESIGN.md tokens. Legacy aliases below keep existing screens on one theme.
+  static ButtonStyle plainIconButtonStyle({Color? foreground}) =>
+      IconButton.styleFrom(
+        foregroundColor: foreground ?? text,
+        disabledForegroundColor: mutedSoft,
+        iconSize: 22,
+        fixedSize: const Size(44, 44),
+        minimumSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        side: BorderSide.none,
+        shape: const CircleBorder(),
+        backgroundColor: Colors.transparent,
+      ).copyWith(
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed)
+              ? surfaceSoft
+              : Colors.transparent,
+        ),
+      );
+
+  static ButtonStyle get filterButtonStyle => plainIconButtonStyle().copyWith(
+    fixedSize: const WidgetStatePropertyAll(Size(40, 40)),
+    minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
+    iconSize: const WidgetStatePropertyAll(20),
+    backgroundColor: const WidgetStatePropertyAll(canvas),
+    side: const WidgetStatePropertyAll(BorderSide(color: inputBorderColor)),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+  static const summaryRowPadding = EdgeInsets.symmetric(
+    horizontal: 8,
+    vertical: 12,
+  );
+
   static final qrRadius = BorderRadius.circular(12);
   static const canvas = Color(0xFFFAF9F5);
   static const surfaceSoft = Color(0xFFF5F0E8);
@@ -94,6 +129,8 @@ abstract final class AppTheme {
   static const referenceQrPadding = EdgeInsets.all(16);
   static const cardPadding = EdgeInsets.all(16);
   static const accountAvatarRadius = 16.0;
+  static const profileAvatarRadius = 48.0;
+  static Color get photoCropMask => surfaceDark.withValues(alpha: .6);
   static const listAvatarRadius = 18.0;
   static const compactRowHeight = 64.0;
   static const requestRowPadding = EdgeInsets.symmetric(
@@ -396,16 +433,7 @@ abstract final class AppTheme {
           animationDuration: motion,
         ),
       ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          foregroundColor: muted,
-          iconSize: 20,
-          minimumSize: const Size(48, 48),
-          side: const BorderSide(color: border),
-          shape: const CircleBorder(),
-          animationDuration: motion,
-        ),
-      ),
+      iconButtonTheme: IconButtonThemeData(style: plainIconButtonStyle()),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         isDense: true,

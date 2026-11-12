@@ -115,8 +115,8 @@ void main() {
         await openStaff(tester, repo);
         await press(tester, 'Test Student');
         expect(find.text('First office'), findsOneWidget);
-        expect(find.text('Approved'), findsOneWidget);
-        expect(find.text('Not yet reached'), findsOneWidget);
+        expect(find.textContaining('Approved'), findsWidgets);
+        expect(find.text('Not yet reached'), findsWidgets);
         await tester.enterText(
           find.byType(TextFormField),
           'Documents checked.',

@@ -1,3 +1,4 @@
+import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/requests/presentation/request_row.dart';
 import 'support/request_terms.dart';
@@ -21,6 +22,7 @@ import 'support/fake_repositories.dart';
 class FakeRegistrarRepository implements RegistrarRepository {
   final request = RegistrarRequest({
     'id': 'request-1',
+    'status': 'submitted',
     'reference_code': 'EVSU-ABC23456',
     'student_name': 'Test Student',
     'student_id': '2026-001',
@@ -84,6 +86,11 @@ Future<void> openRegistrar(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        requestDetailProvider.overrideWith(
+          (ref, id) async =>
+              (await ref.watch(registrarRepositoryProvider).loadSubmitted(id))
+                  ?.data,
+        ),
         authRepositoryProvider.overrideWithValue(auth),
         analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
         registrarRepositoryProvider.overrideWithValue(repo),
@@ -114,8 +121,8 @@ Future<void> press(WidgetTester tester, String label) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
   if (label == 'Reject' &&
-      find.text('Review rejection?').evaluate().isNotEmpty) {
-    await tester.tap(find.widgetWithText(FilledButton, 'Review rejection'));
+      find.widgetWithText(FilledButton, 'Continue').evaluate().isNotEmpty) {
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
   }
 }
@@ -146,7 +153,7 @@ void main() {
   ) async {
     final repo = FakeRegistrarRepository()..decision = Completer<void>();
     await openRegistrar(tester, repo);
-    expect(find.text('Birthdate: Jan 2, 2000'), findsOneWidget);
+    expect(find.text('Jan 2, 2000'), findsOneWidget);
     final verify = find.widgetWithText(FilledButton, 'Verify');
     await tester.ensureVisible(verify);
     await tester.pumpAndSettle();

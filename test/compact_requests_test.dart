@@ -1,3 +1,4 @@
+import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/auth/data/auth_repository.dart';
 import 'package:evsu_clearance/auth/domain/staff_profile.dart';
@@ -6,6 +7,9 @@ import 'package:evsu_clearance/core/widgets/csv_export_button.dart';
 import 'package:evsu_clearance/registrar/data/registrar_repository.dart';
 import 'package:evsu_clearance/requests/presentation/request_row.dart';
 import 'package:evsu_clearance/requests/presentation/request_list_data.dart';
+import 'package:evsu_clearance/core/widgets/list_filter_chips.dart';
+import 'package:evsu_clearance/requests/presentation/registrar_queue_timing.dart';
+import 'package:evsu_clearance/requests/data/request_list_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +36,18 @@ Future<void> open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        requestDetailProvider.overrideWith(
+          (ref, id) async =>
+              (await ref
+                      .watch(registrarRepositoryProvider)
+                      .loadSubmitted(
+                        id,
+                        status: id == 'final-1'
+                            ? 'awaiting_final_confirmation'
+                            : 'submitted',
+                      ))
+                  ?.data,
+        ),
         authRepositoryProvider.overrideWithValue(auth),
         analyticsRepositoryProvider.overrideWithValue(RequestTerms()),
         registrarRepositoryProvider.overrideWithValue(verify),
@@ -53,12 +69,64 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  test(
+    'Registrar timing uses the current queue and calendar-day threshold',
+    () {
+      final now = DateTime(2026, 11, 12, 0, 10);
+      final submitted = RequestListRow({
+        'status': 'submitted',
+        'submitted_at': now
+            .subtract(const Duration(hours: 3))
+            .toIso8601String(),
+      });
+      final confirm = RequestListRow({
+        'status': 'awaiting_final_confirmation',
+        'submitted_at': '2026-10-01T00:00:00',
+        'ready_at': now.subtract(const Duration(minutes: 30)).toIso8601String(),
+      });
+      expect(
+        registrarWaitingLabel(registrarActionableAt(submitted), now),
+        '3 hours',
+      );
+      expect(
+        registrarWaitingLabel(registrarActionableAt(confirm), now),
+        'Today',
+      );
+      expect(compareRegistrarQueueRows(submitted, confirm), lessThan(0));
+      confirm.data['became_actionable_at'] = '2026-11-07T23:50:00';
+      expect(
+        registrarQueueOverdue(registrarActionableAt(confirm), now),
+        isTrue,
+      );
+      expect(registrarQueueOverdue(DateTime(2026, 11, 8), now), isFalse);
+      expect(
+        registrarWaitingLabel(now.subtract(const Duration(days: 2)), now),
+        '2 days',
+      );
+      expect(
+        registrarWaitingLabel(now.subtract(const Duration(hours: 1)), now),
+        '1 hour',
+      );
+      expect(
+        registrarWaitingLabel(now.add(const Duration(hours: 1)), now),
+        'Today',
+      );
+      expect(registrarQueueOverdue(null, now), isFalse);
+    },
+  );
+
   testWidgets(
     'Compact verify row hides private fields and opens confirmed fixed actions',
     (tester) async {
       final repo = FakeRegistrarRepository();
       await open(tester, repo, FakeFinalRepository());
       expect(find.byType(RequestRow), findsOneWidget);
+      expect(find.byType(ListFilterChips<String>), findsNothing);
+      expect(find.text('To verify'), findsNothing);
+      expect(
+        tester.widget<RequestRow>(find.byType(RequestRow)).waitingLabel,
+        isNotNull,
+      );
       expect(
         find.textContaining('BSEE · Graduated', findRichText: true),
         findsOneWidget,
@@ -72,7 +140,7 @@ void main() {
         findsNothing,
       );
       expect(tester.getSize(find.byType(TextFormField)).height, 40);
-      expect(find.text('Birthdate: Jan 2, 2000'), findsNothing);
+      expect(find.text('Jan 2, 2000'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Verify'), findsNothing);
       expect(find.byTooltip('Export CSV'), findsOneWidget);
       expect(
@@ -84,7 +152,7 @@ void main() {
         lessThanOrEqualTo(72),
       );
       await tap(tester, find.byType(RequestRow));
-      expect(find.text('Birthdate: Jan 2, 2000'), findsOneWidget);
+      expect(find.text('Jan 2, 2000'), findsOneWidget);
       await tap(tester, find.widgetWithText(FilledButton, 'Verify'));
       await tap(tester, find.text('Cancel'));
       expect(repo.verifications, 0);
@@ -161,10 +229,28 @@ void main() {
         ),
       );
       // Use the same protected review lookup as the rejection flow.
+      expect(find.byType(ListFilterChips<String>), findsNothing);
+      expect(find.text('To confirm'), findsNothing);
+      expect(
+        tester.widget<RequestRow>(find.byType(RequestRow)).waitingLabel,
+        isNotNull,
+      );
       final container = ProviderScope.containerOf(
         tester.element(find.byType(RequestRow)),
       );
       container.updateOverrides([
+        requestDetailProvider.overrideWith(
+          (ref, id) async =>
+              (await ref
+                      .watch(registrarRepositoryProvider)
+                      .loadSubmitted(
+                        id,
+                        status: id == 'final-1'
+                            ? 'awaiting_final_confirmation'
+                            : 'submitted',
+                      ))
+                  ?.data,
+        ),
         authRepositoryProvider.overrideWithValue(
           container.read(authRepositoryProvider),
         ),

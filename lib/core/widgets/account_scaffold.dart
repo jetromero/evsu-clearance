@@ -1,3 +1,4 @@
+import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../utils/app_error.dart';
 import 'app_confirm_dialog.dart';
 import 'offline_banner.dart';
 import '../notifications/notifications_screen.dart';
+import '../../profile/presentation/staff_photo_avatar.dart';
 
 class AccountScaffold extends ConsumerStatefulWidget {
   const AccountScaffold({
@@ -73,6 +75,11 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
               ),
               const SizedBox(height: 24),
               ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profile'),
+                onTap: () => Navigator.of(context).pop(false),
+              ),
+              ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Log out'),
                 onTap: () => Navigator.of(context).pop(true),
@@ -83,6 +90,7 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
       ),
     );
     _asking = false;
+    if (mounted && logout == false) await context.push('/profile');
     if (mounted && logout == true) await _logout();
   }
 
@@ -183,25 +191,32 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: showBack
-              ? IconButton(
+              ? AppIconButton(
                   tooltip: 'Back',
                   icon: const Icon(Icons.arrow_back),
                   onPressed: widget.busy ? null : _back,
                 )
               : null,
           title: Text(widget.title, overflow: TextOverflow.ellipsis),
+          actionsPadding: const EdgeInsets.only(right: 10),
           actions: [
             ...widget.actions,
             if (widget.isRoleTab && widget.showSignOut && !showBack)
               InboxBell(enabled: !widget.busy),
+            if (widget.isRoleTab && widget.showSignOut && !showBack)
+              const SizedBox(width: 8),
             if (widget.showSignOut && !showBack)
-              IconButton(
+              AppIconButton(
                 tooltip: 'Account',
-                icon: AppAvatar(
-                  name: profile?.fullName ?? '',
-                  radius: AppTheme.accountAvatarRadius,
-                  admin: profile?.role.name == 'admin',
-                ),
+                icon: profile == null
+                    ? const AppAvatar(
+                        name: '',
+                        radius: AppTheme.accountAvatarRadius,
+                      )
+                    : StaffPhotoAvatar(
+                        profile: profile,
+                        radius: AppTheme.accountAvatarRadius,
+                      ),
                 onPressed: widget.busy ? null : _showAccount,
               ),
           ],

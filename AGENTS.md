@@ -60,6 +60,12 @@ C. Graduated/Alumni:
 - Daily reminder notification for pending requests
 
 ## Role navigation (structure; see DESIGN.md for the look)
+- Registrar Verify and Confirm tabs are work queues: sorted oldest first, with search and
+  the filter button (term, student type) but NO status chips, since every row has the same
+  status. Rows show the waiting time ("2 days") on the right instead of a status badge,
+  with an amber dot when overdue (5 or more calendar days). The Requests tab keeps the
+  status chips because its statuses differ.
+- Never show a filter, chip, or control that cannot change what is on screen.
 - Role shells use a bottom NavigationBar (max 4 items, count badges for pending work)
   with go_router StatefulShellRoute so tabs keep their state.
   Admin: Staff, Requests, Analytics, Positions.
@@ -152,6 +158,10 @@ Privacy in the UI:
 - Tapping a push notification opens the same destination.
 
 ## Profile pictures (staff only)
+- Account creation has NO photo field. After the forced password change on first login,
+  show a one-time skippable prompt "Add a profile photo (optional)" with Choose photo and
+  Skip; do not show it again once skipped or set. Staff can change or remove their photo
+  anytime from Profile. The Admin can remove any photo but cannot set one for someone else.
 - Avatar shows the staff photo, else initials; Admin default is the EVSU logo.
 - Profile screen (from the avatar sheet): photo, name, email, position, Change photo,
   Change password. Pick from gallery, square crop, resize to 512px JPEG under 300KB.

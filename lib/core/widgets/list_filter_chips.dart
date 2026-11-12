@@ -35,19 +35,22 @@ class _ListFilterChipsState<T> extends State<ListFilterChips<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final chips = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final entry in widget.options.entries) ...[
-            FilterChip(
-              label: Text(entry.value),
-              selected: widget.value == entry.key,
-              onSelected: (_) => widget.onChanged(entry.key),
-            ),
-            const SizedBox(width: 8),
+    final chips = Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final entry in widget.options.entries) ...[
+              FilterChip(
+                label: Text(entry.value),
+                selected: widget.value == entry.key,
+                onSelected: (_) => widget.onChanged(entry.key),
+              ),
+              const SizedBox(width: 8),
+            ],
           ],
-        ],
+        ),
       ),
     );
     if (!widget.fadeEdges) return chips;

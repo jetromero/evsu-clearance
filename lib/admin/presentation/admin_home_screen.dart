@@ -10,7 +10,9 @@ import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/compact_list_row.dart';
-import '../../core/widgets/initials_avatar.dart';
+import '../../profile/presentation/staff_photo_avatar.dart';
+import '../../profile/data/profile_photo_repository.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../core/widgets/list_filter_chips.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
@@ -74,7 +76,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             children: [
               Row(
                 children: [
-                  InitialsAvatar(name: profile.fullName),
+                  StaffPhotoAvatar(profile: profile),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -136,6 +138,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     ? () => Navigator.pop(context, _StaffAction.reassign)
                     : null,
               ),
+              if (profile.photoPath != null)
+                ListTile(
+                  leading: const Icon(Icons.hide_image_outlined),
+                  title: const Text('Remove photo'),
+                  onTap: () => Navigator.pop(context, _StaffAction.removePhoto),
+                ),
             ],
           ),
         ),
@@ -150,6 +158,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         await _sendReset(profile);
       case _StaffAction.reassign:
         context.go('/admin/reassign');
+      case _StaffAction.removePhoto:
+        await _removePhoto(profile);
     }
   }
 
@@ -157,6 +167,44 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   final _resettingIds = <String>{};
   bool _confirming = false;
   bool _extendCreateButton = true;
+
+  Future<void> _removePhoto(StaffProfile profile) async {
+    if (_confirming || _busyIds.isNotEmpty || profile.photoPath == null) return;
+    _confirming = true;
+    final accepted = await showAppConfirmDialog(
+      context,
+      title: 'Remove profile photo?',
+      message:
+          'Remove the photo for ${profile.fullName}? They can add a new one from Profile.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    _confirming = false;
+    if (!accepted || !mounted) return;
+    setState(() => _busyIds.add(profile.id));
+    try {
+      await ref
+          .read(profilePhotoRepositoryProvider)
+          .remove(profile.id, profile.photoPath!);
+      ref.invalidate(profilePhotoUrlProvider(profile.photoPath!));
+      ref.invalidate(staffPageProvider);
+      await ref.read(authControllerProvider.notifier).refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          AppSnackbar(
+            content: Text(userMessage(error)),
+            action: SnackBarAction(
+              label: 'Retry',
+              onPressed: () => _removePhoto(profile),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(profile.id));
+    }
+  }
 
   Future<void> _sendReset(StaffProfile profile) async {
     if (_confirming || _busyIds.contains(profile.id) || !profile.isActive) {
@@ -363,6 +411,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         for (final profile in visible) ...[
           CompactListRow(
             name: profile.fullName,
+            avatar: StaffPhotoAvatar(profile: profile),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -430,4 +479,4 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   }
 }
 
-enum _StaffAction { toggle, reset, reassign }
+enum _StaffAction { toggle, reset, reassign, removePhoto }

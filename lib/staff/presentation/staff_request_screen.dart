@@ -13,11 +13,10 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../core/widgets/reference_code_row.dart';
+import '../../requests/presentation/request_details_content.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
-import '../../student/domain/student_clearance.dart';
 import '../data/staff_repository.dart';
 import '../data/staff_history_repository.dart';
 
@@ -174,22 +173,11 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                SectionHeader(
-                                  title: request.name,
-                                  subtitle: request.program,
-                                ),
-                                const SizedBox(height: 12),
-                                ReferenceCodeRow(code: request.reference),
-                                const SizedBox(height: 12),
-                                Text('Student ID: ${request.studentId}'),
-                                Text(request.term, style: AppTheme.requestTerm),
-                                Text(
-                                  request.kind,
-                                  style: AppTheme.requestProgram,
-                                ),
-                                Text(
-                                  'Submitted ${request.submitted}',
-                                  style: AppTheme.requestTerm,
+                                RequestDetailsContent(
+                                  data: {
+                                    ...request.data,
+                                    'status': 'in_progress',
+                                  },
                                 ),
                                 const SizedBox(height: 24),
                                 SectionHeader(
@@ -236,42 +224,6 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
                                   ),
                                 ],
                                 const SizedBox(height: 24),
-                                const SectionHeader(
-                                  title: 'Signatory sequence',
-                                  compact: true,
-                                ),
-                                const SizedBox(height: 12),
-                                for (final step in request.steps) ...[
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          step['position_name'] as String,
-                                          style: AppTheme.timelineTitle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      StatusBadge(
-                                        status: stepStatus(
-                                          step['status'] as String,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (step['acted_at'] != null)
-                                    Text(
-                                      displayDate(step['acted_at'] as String),
-                                      style: AppTheme.requestTerm,
-                                    ),
-                                  if ((step['remarks'] as String?)
-                                          ?.isNotEmpty ??
-                                      false)
-                                    Text(
-                                      step['remarks'] as String,
-                                      style: AppTheme.requestProgram,
-                                    ),
-                                  const SizedBox(height: 12),
-                                ],
                               ],
                             ),
                           ),
@@ -285,37 +237,33 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
   Widget? _actionBar(AsyncValue<StaffRequest?> state) {
     final request = state.asData?.value;
     if (request == null || state.isLoading || state.hasError) return null;
-    return DecoratedBox(
+    return BottomActionBar(
       key: const ValueKey('review-action-bar'),
-      decoration: AppTheme.fixedActionBarDecoration,
-      child: Padding(
-        padding: AppTheme.screenPadding,
-        child: Row(
-          children: [
-            Expanded(
-              child: SecondaryButton(
-                label: _busy && _rejecting ? 'Rejecting...' : 'Reject',
-                icon: Icons.close,
-                outlined: true,
-                isLoading: _busy && _rejecting,
-                onPressed: _busy || _confirming
-                    ? null
-                    : () => _decide(request, approve: false),
-              ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SecondaryButton(
+              label: _busy && _rejecting ? 'Rejecting...' : 'Reject',
+              icon: Icons.close,
+              outlined: true,
+              isLoading: _busy && _rejecting,
+              onPressed: _busy || _confirming
+                  ? null
+                  : () => _decide(request, approve: false),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: PrimaryButton(
-                label: _busy && !_rejecting ? 'Approving...' : 'Approve',
-                icon: Icons.check,
-                isLoading: _busy && !_rejecting,
-                onPressed: _busy || _confirming
-                    ? null
-                    : () => _decide(request, approve: true),
-              ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: PrimaryButton(
+              label: _busy && !_rejecting ? 'Approving...' : 'Approve',
+              icon: Icons.check,
+              isLoading: _busy && !_rejecting,
+              onPressed: _busy || _confirming
+                  ? null
+                  : () => _decide(request, approve: true),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

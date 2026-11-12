@@ -1,3 +1,4 @@
+import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'dart:convert';
 
@@ -70,7 +71,7 @@ class _CsvExportButtonState extends State<CsvExportButton> {
 
   @override
   Widget build(BuildContext context) => widget.iconOnly
-      ? IconButton(
+      ? AppIconButton(
           tooltip: _busy
               ? 'Exporting...'
               : _error != null

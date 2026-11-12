@@ -13,9 +13,13 @@ class RequestRow extends StatelessWidget {
     required this.studentType,
     required this.status,
     required this.onTap,
+    this.waitingLabel,
+    this.overdue = false,
   });
   final String name, reference, program, studentType, status;
   final VoidCallback onTap;
+  final String? waitingLabel;
+  final bool overdue;
 
   static String statusLabel(String status) => switch (status) {
     'submitted' => 'To verify',
@@ -61,10 +65,37 @@ class RequestRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        StatusIndicator(
-                          status: status,
-                          label: statusLabel(status),
-                        ),
+                        if (waitingLabel != null)
+                          Semantics(
+                            label: overdue
+                                ? 'Overdue, waiting $waitingLabel'
+                                : 'Waiting $waitingLabel',
+                            excludeSemantics: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (overdue) ...[
+                                  Container(
+                                    width: AppTheme.requestStatusDotSize,
+                                    height: AppTheme.requestStatusDotSize,
+                                    decoration: AppTheme.requestStatusDot(
+                                      AppTheme.warning,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text(
+                                  waitingLabel!,
+                                  style: AppTheme.requestMetadata,
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          StatusIndicator(
+                            status: status,
+                            label: statusLabel(status),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 2),

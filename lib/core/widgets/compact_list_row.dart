@@ -11,17 +11,19 @@ class StaffRow extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.trailing,
+    this.avatar,
   });
   final String name;
   final Widget subtitle;
   final Widget? trailing;
+  final Widget? avatar;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
     minTileHeight: AppTheme.compactRowHeight,
     minVerticalPadding: AppTheme.compactRowVerticalPadding,
-    leading: InitialsAvatar(name: name),
+    leading: avatar ?? InitialsAvatar(name: name),
     title: Text(
       name,
       style: AppTheme.listRowTitle,

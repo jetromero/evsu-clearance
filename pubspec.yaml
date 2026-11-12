@@ -21,6 +21,9 @@ dependencies:
   firebase_core: 4.0.0
   firebase_messaging: 16.0.0
   share_plus: 11.1.0
+  image_picker: 1.2.1
+  crop_your_image: 2.0.0
+  image: 4.5.4
 
 dev_dependencies:
   flutter_test:

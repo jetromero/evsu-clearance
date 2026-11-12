@@ -1,4 +1,6 @@
 import 'core/widgets/design_widgets.dart';
+import 'profile/presentation/profile_screen.dart';
+import 'profile/data/profile_photo_repository.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -72,6 +74,10 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: (context, state) =>
         accessRedirect(ref.read(authControllerProvider), state.uri.path),
     routes: [
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
       GoRoute(
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
@@ -289,6 +295,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
       if (next.status == AccessStatus.signedOut &&
           previous?.status != AccessStatus.signedOut) {
         ref.invalidate(inboxProvider);
+        ref.invalidate(profilePhotoUrlProvider);
         _pendingNotification = null;
         ref.invalidate(staffPageProvider);
         ref.invalidate(accountOptionsProvider);

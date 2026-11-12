@@ -87,7 +87,13 @@ setting up to 1.3x without overflow or clipped text.
   18px icon. Pressed = primary-active. Disabled = primary-disabled fill, muted text.
 - `SecondaryButton`: canvas fill, ink text, 1px input-border, same size.
 - `AppTextButton`: no fill, ink text. Inline links are maroon and underline on press.
-- Icon button: 36px visual circle with hairline border, 44px hit area.
+- Icon buttons (`AppIconButton`): borderless and fill-less, 22px icon in ink (muted when
+  secondary), 44px hit area, with a soft surface-soft circle only while pressed. NEVER a
+  ringed or outlined circle. The global IconButtonTheme must not add borders, so Material
+  internals (date picker arrows and edit icon, dialogs, sheets) stay plain too.
+- Framed icon button (`AppFilterButton`): used only beside a search field. Same height as the
+  field (40px), radius 12, 1px input-border, canvas fill, 20px icon, and a small maroon dot
+  when filters are active. Back arrows, bell, export, and copy are plain `AppIconButton`s.
 - Buttons that trigger async work show an 18px spinner plus a progress label
   ("Signing in...") and are disabled while busy.
 
@@ -105,7 +111,10 @@ setting up to 1.3x without overflow or clipped text.
 
 **Cards**
 - Standard card (`AppCard`): canvas fill, 1px hairline, radius 12, padding 16.
-- Summary card (`SummaryCard`): surface-card fill, no border, radius 12, padding 16.
+- Summary card (`SummaryCard`): surface-card fill, no border, radius 12, padding 16. In a row
+  of stat cards (Pending / Overdue / Done today) use equal widths, 8px gaps, 12px vertical
+  padding, and the number in section-title serif above a caption muted label.
+  Cards placed side by side never touch each other.
 - Never nest a card inside a card. Form screens place fields directly on the canvas.
 - Dark card (`DarkCard`): surface-dark fill, on-dark text, radius 16, padding 20. Used ONLY for
   the Completed proof card (and snackbars).
@@ -122,6 +131,7 @@ setting up to 1.3x without overflow or clipped text.
   with the red Rejected dot). Status is never conveyed by color alone.
 
 **Chips and tabs (category-tab)**
+- Chip rows are always left-aligned, never centered, even with only two chips.
 - Inactive: transparent fill, muted text. Active: surface-card fill, ink text.
   Padding 8x14, radius 8, button type at 14. Chip rows have 16px edge padding and fade at the
   clipped edge.
@@ -130,6 +140,8 @@ setting up to 1.3x without overflow or clipped text.
 - App bar: canvas, 52px, flat, appbar-title text, back arrow on pushed screens.
   Role screens show the screen title on the left, then the bell (if enabled) and the account
   avatar on the right. No logo and no refresh icon (use pull-to-refresh).
+  App bar actions: a borderless 22px bell and a 32px avatar (never larger), 8px apart and
+  16px from the right edge; the BadgeMaroon count overlaps the bell's top-right corner.
 - Bottom navigation: canvas, 1px top hairline, 64px tall, max 4 items, nav-label text.
   Active item = surface-card indicator pill with a maroon icon and ink label; inactive = muted.
   Count badges use BadgeMaroon.
@@ -192,6 +204,10 @@ An optional 2px accent-gold line at the top is the only gold on this screen.
   line 1 student name (title-sm) left and status right; line 2 caption muted: reference code
   (mono) - program CODE (for example BSEE, never the full program name) - student type.
   Ellipsis only at the end of line 2. Full details live on the detail screen.
+  Registrar queue rows (Verify and Confirm tabs): the right side shows the waiting time
+  ("2 days") instead of a status, with an amber dot when overdue (5 or more calendar days at
+  that step). Queues are sorted oldest first and have NO status chips, because every row has
+  the same status. Never show a chip or control that cannot change what is on screen.
 - Staff row (about 64px): 36px AppAvatar, name (title-sm), email (caption muted, one line),
   position (caption), status badge on the right.
 - List header: one row with a 40px search field (search icon inside, hint "Search name, ID or
@@ -205,13 +221,6 @@ An optional 2px accent-gold line at the top is the only gold on this screen.
 (canvas, 1px top hairline, 16px padding) holds the actions: Reject (SecondaryButton) and
 Approve (PrimaryButton), Verify/Reject, Confirm, or Review rejection depending on the role.
 Every action opens a confirm dialog.
-Request detail layout: header (student name in serif section-title, program in
-body-sm muted, StatusIndicator), then the reference code row with a copy button, then a
-"Details" block of label/value rows (muted label on the left, value on the right,
-hairline between rows): Student ID, Birthdate, Email, Student type, Term, Submitted.
-Then a "Progress" block with the StatusTimeline widget showing which step is pending.
-When rejected, a surface-card box shows the office, remarks, and date. The fixed bottom
-bar appears only when the current role has actions for the current status.
 
 **Signatory Pending:** a summary strip of three small SummaryCards (Pending, Overdue,
 Done today), oldest request first, a waiting-time caption per row, and an amber dot for overdue.

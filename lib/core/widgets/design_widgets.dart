@@ -3,11 +3,12 @@ import '../theme/app_theme.dart';
 import 'evsu_logo.dart';
 
 class SummaryCard extends StatelessWidget {
-  const SummaryCard({super.key, required this.child});
+  const SummaryCard({super.key, required this.child, this.padding});
+  final EdgeInsetsGeometry? padding;
   final Widget child;
   @override
   Widget build(BuildContext context) => Container(
-    padding: AppTheme.cardPadding,
+    padding: padding ?? AppTheme.cardPadding,
     decoration: AppTheme.panelDecoration(AppTheme.surfaceCard),
     child: child,
   );
@@ -102,9 +103,8 @@ class AppAvatar extends StatelessWidget {
     radius: radius,
     backgroundColor: admin ? AppTheme.canvas : AppTheme.surfaceStrong,
     foregroundImage: photo,
-    child: photo != null
-        ? null
-        : admin
+    onForegroundImageError: photo == null ? null : (_, _) {},
+    child: admin
         ? EvsuLogo(size: radius * 2)
         : Text(
             name
@@ -243,12 +243,16 @@ Future<T?> showAppBottomSheet<T>({
   bool isScrollControlled = false,
   bool useSafeArea = false,
   bool useRootNavigator = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
   BoxConstraints? constraints,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: isScrollControlled,
   useSafeArea: useSafeArea,
   useRootNavigator: useRootNavigator,
+  isDismissible: isDismissible,
+  enableDrag: enableDrag,
   constraints: constraints,
   builder: (context) => AppBottomSheet(child: builder(context)),
 );

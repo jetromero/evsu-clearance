@@ -5,6 +5,9 @@ Staff Login, complete required first-login password setup, and reach their own
 home screens. Admin can create, list, deactivate, and reactivate staff accounts.
 Students can request clearance and check status without an account.
 
+Optional staff photos and the one-time post-password photo prompt require migration
+016. Follow the [profile photo setup and phone tests](docs/profile_photos.md).
+
 Role tabs, account menus, and phone test steps are described in the
 [navigation guide](docs/role_navigation.md).
 
