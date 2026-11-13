@@ -1459,6 +1459,35 @@ try:
     check(sql(f"select photo_path is null and prompted_for_photo from public.profiles where id='{uid('saso')}';") == 't',
           'Admin can remove photos without resetting the onboarding prompt')
 
+    email_migration = (root / 'supabase/migrations/202611130017_student_email_updates.sql').read_text(encoding='utf-8')
+    sql(email_migration)
+    email_request = rpc('submit_clearance_request', submit('EMAIL-ONLY'))['request_id']
+    def student_mail():
+        return json.loads(sql(f"select json_agg(student_email order by created_at,id) from public.notification_log where request_id='{email_request}' and profile_id is null and channel='email';"))
+    check(len(student_mail()) == 1 and student_mail()[0]['action'] == 'submitted', 'Submission queues one confirmation email')
+    check(sql(f"select count(*) from public.notification_log where request_id='{email_request}' and channel='push' and profile_id is null;") == '0', 'Submission adds no student push')
+    # Exercise the audit-trigger contract independently of role reassignment fixtures.
+    sql(f"insert into public.audit_log(request_id,action,actor_role,actor_id) values ('{email_request}','verified','registrar','{uid('registrar')}');")
+    steps = json.loads(sql(f"select json_agg(a order by step_order) from public.clearance_approvals a where request_id='{email_request}';"))
+    for step in steps:
+        sql(f"insert into public.audit_log(request_id,action,step_order,actor_role,actor_id) values ('{email_request}','approved',{step['step_order']},'staff','{uid('accountant')}');")
+    for action in ['rejected','resubmitted','confirmed']:
+        sql(f"insert into public.audit_log(request_id,action,remarks,actor_role) values ('{email_request}','{action}','PRIVATE REMARKS','student');")
+    emails = student_mail()
+    approvals = sorted([e for e in emails if e['action'] == 'approved'], key=lambda e: e['step'])
+    check([e['step'] for e in approvals] == list(range(1,len(steps)+1)), 'Approval emails use ordinal progress from configured steps')
+    check(approvals[-1]['next_role'] is None and approvals[-1]['total'] == len(steps), 'Last approval includes final-confirmation milestone')
+    check(all(e['role'] == step['position_name'] for e,step in zip(approvals,steps)), 'Email uses position roles, never staff names')
+    check(len(emails) == len(steps)+5, 'Exactly one student email per lifecycle event including final approval')
+    check('PRIVATE REMARKS' not in json.dumps(emails) and 'student@example.invalid' not in json.dumps(emails) and '2000-01-02' not in json.dumps(emails), 'Snapshots exclude private student and audit fields')
+    replay = sql(f"select id from public.audit_log where request_id='{email_request}' and action='approved' limit 1;")
+    sql(f"select clearance_private.queue_notification('audit:{replay}', 'request_status', 'Replay', 'Replay', null, '{email_request}');")
+    check(student_mail() == emails, 'Requeuing the same audit event creates no duplicate email')
+    check(sql(f"select count(*) from public.notification_log where request_id='{email_request}' and profile_id is null and channel='push';") == str(len(emails)-1), 'Existing non-submission events still each queue one push')
+    sql(email_migration)
+    check(student_mail() == emails, 'Migration rerun preserves event snapshots and deduplication')
+    sql('select student_email from public.notification_log;', role='anon', error='permission denied')
+
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

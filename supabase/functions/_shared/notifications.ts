@@ -1,4 +1,5 @@
 import { type Clients, createClients } from "./platform.ts";
+import { renderStudentEmail, type StudentEmailEvent } from "./student_email.ts";
 
 export interface Delivery {
   id: string;
@@ -12,6 +13,7 @@ export interface Delivery {
   body: string;
   deduplication_key?: string;
   in_app_notification_id?: string;
+  student_email?: StudentEmailEvent | null;
 }
 
 // Error codes only: provider responses can contain addresses or device tokens.
@@ -77,6 +79,12 @@ async function googleToken(fetcher: typeof fetch) {
 
 export async function sendDelivery(row: Delivery, fetcher: typeof fetch = fetch) {
   if (row.channel === "email") {
+    // Student mail uses only the safe event snapshot, never generic queue copy.
+    const student = !row.profile_id && row.request_id;
+    if (student && !row.student_email) throw new DeliveryError("student_email_event_missing", true);
+    const content = student
+      ? renderStudentEmail(row.student_email!)
+      : { subject: row.title, text: row.body + "\n\nEVSU Ormoc Student Clearance" };
     const response = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(10000),
@@ -88,8 +96,7 @@ export async function sendDelivery(row: Delivery, fetcher: typeof fetch = fetch)
       body: JSON.stringify({
         from: env("NOTIFICATION_FROM_EMAIL"),
         to: [row.recipient],
-        subject: row.title,
-        text: row.body + "\n\nEVSU Ormoc Student Clearance",
+        ...content,
       }),
     });
     if (!response.ok) {

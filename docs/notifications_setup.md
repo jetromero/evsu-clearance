@@ -1,7 +1,7 @@
 # Push and email notifications: setup guide
 
 This phase adds staff login alerts, daily signatory reminders at **8 AM Philippine
-time**, and student updates after verification, every approval, rejection,
+time**, and student emails for submission, verification, every approval, rejection,
 resubmission, and final completion. There is no SMS.
 
 Firebase Cloud Messaging (FCM) sends push notifications. Resend sends application
@@ -329,3 +329,44 @@ creates and removes its own temporary test database. Never point it at productio
 These checks use fake email/FCM transports and an Auth-session table stub; the
 phone steps above still need to be completed against your configured Supabase,
 Firebase, Resend, and (for iOS) Apple accounts.
+
+## Student email update rollout (migration 017)
+
+Pause the `clearance-notification-delivery` cron job during this rollout, then
+resume it after deployment so the old worker cannot send the new confirmation.
+
+1. In Supabase SQL Editor, run the complete contents of
+   `supabase/migrations/202611130017_student_email_updates.sql` after migrations
+   001-016. This adds email-only event snapshots to the existing private queue.
+2. Deploy the workers from this project folder:
+   ```powershell
+   npx.cmd supabase functions deploy send-notifications --no-verify-jwt
+   npx.cmd supabase functions deploy login-alert --no-verify-jwt
+   ```
+3. Keep the existing Resend secrets and cron schedule. No Flutter rebuild is needed.
+
+Using a test inbox you control, submit a new clearance, verify it, approve each
+configured signatory step, then confirm it. Expect one email per action. The last
+signatory's single email says both "step n of m" and "All signatories approved,"
+with Registrar final confirmation as the next step. Also reject a separate test
+request and resubmit it; its emails must omit the rejection remarks.
+
+Check the HTML version (maroon and cream) and the plain-text alternative in your
+mail client's message source. Both must show the reference, status, next step,
+and the exact required footer. No actual Student ID, birthdate, student email,
+student/staff names, rejection remarks, app links, or buttons appear in the
+subject/body. The recipient address necessarily remains in the delivery envelope.
+Plain text has the same content; plain-text email cannot display colors.
+
+Wait for another cron run after delivery: the sent event must not be sent again.
+Check the private notification log using the query above. Event keys, row IDs,
+leases and provider idempotency keys are preserved; push content and triggers
+remain as before. The submission confirmation adds email only. Existing queued
+student emails are upgraded, and historical submissions are not resent. As with
+the existing worker, do not manually replay old deliveries beyond the provider's
+idempotency window.
+
+Automated targeted checks (no real emails are sent):
+```powershell
+npx.cmd --yes deno test --allow-env --config supabase/functions/deno.json supabase/functions/tests/notifications_test.ts supabase/functions/tests/student_email_test.ts
+```
