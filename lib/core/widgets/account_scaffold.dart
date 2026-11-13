@@ -26,8 +26,10 @@ class AccountScaffold extends ConsumerStatefulWidget {
     this.isRoleTab = false,
     this.floatingActionButton,
     this.bottomBar,
+    this.showTitle = true,
   });
   final String title;
+  final bool showTitle;
   final Widget child;
   final bool showSignOut;
   final List<Widget> actions;
@@ -197,7 +199,9 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
                   onPressed: widget.busy ? null : _back,
                 )
               : null,
-          title: Text(widget.title, overflow: TextOverflow.ellipsis),
+          title: widget.showTitle
+              ? Text(widget.title, overflow: TextOverflow.ellipsis)
+              : null,
           actionsPadding: const EdgeInsets.only(right: 10),
           actions: [
             ...widget.actions,

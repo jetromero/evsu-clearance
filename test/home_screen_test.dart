@@ -31,14 +31,14 @@ void main() {
       expect(find.text('EVSU Ormoc Student Clearance'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
 
-      for (final label in ["I'm a Student"]) {
+      for (final label in ["Request clearance"]) {
         final button = find.widgetWithText(OutlinedButton, label);
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
         expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
         await tester.tap(button);
         await tester.pumpAndSettle();
-        expect(find.text('Request clearance'), findsOneWidget);
+        expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
         expect(
           find.text(
             'Student services are unavailable until Supabase is configured.',
@@ -48,7 +48,7 @@ void main() {
         GoRouter.of(tester.element(find.byType(Scaffold))).pop();
         await tester.pumpAndSettle();
       }
-      final staffLogin = find.widgetWithText(TextButton, 'Staff Login');
+      final staffLogin = find.widgetWithText(TextButton, 'Log in');
       await tester.ensureVisible(staffLogin);
       await tester.tap(staffLogin);
       await tester.pumpAndSettle();

@@ -167,9 +167,24 @@ setting up to 1.3x without overflow or clipped text.
   ring. Staff photos are never shown on student-facing screens.
 
 ## 6. Screen patterns
-**Home:** no app bar title. One EVSU logo (about 80px) and the display headline centered.
-The student action ("I'm a Student") sits in the maroon CalloutCard with a cream button;
-"Check Status" is a SecondaryButton; "Staff Login" is an AppTextButton.
+**Home:** no app bar title. At the top, centered: the EVSU logo (about 80px), the display
+headline "EVSU Ormoc Student Clearance", and a muted line with the university and campus.
+In the middle: ONE maroon CalloutCard whose copy describes only the action inside it
+(section-title headline "Need a clearance?", a body-sm line "No account needed. Enter your
+details and get a reference code.", and a cream "Request clearance" button). Below it, a
+full-width SecondaryButton "Check status". Both are student actions, so neither is labeled
+"I'm a Student". Do NOT use a "Welcome / Choose how you would like to continue" card.
+Staff access is never inside the student card: pin a centered footer line to the bottom safe
+area (Spacer above it) reading "Staff, Registrar, or Admin? Log in", where "Log in" is a
+maroon underlined AppTextButton with a 48px tap target. Serif stays on the headline and the
+card title; that is intentional in this system.
+
+**Privacy notice on forms:** never show the full notice as a wall of text. Show a two-line
+summary in body-sm muted ("We use your details only to process this clearance. Updates go to
+the email you provide.") with a maroon "Read full notice" text link that opens the complete
+notice in a bottom sheet, followed by the required consent checkbox row. A "Check status" link
+sits once, at the bottom of the request form ("Already submitted? Check status", with the
+action in maroon and underlined).
 
 **Staff Login and other inner screens:** back arrow only in the app bar (Login body shows the
 logo at about 56px above the display headline "Welcome back"). Fields sit directly on the canvas,
@@ -177,7 +192,10 @@ then the PrimaryButton, then a "Forgot password?" text link and a muted helper l
 Failed login shows a soft inline error box (error-text on a faint error tint) such as
 "Incorrect email or password".
 
-**Forms (for example Request clearance):** screen-title and a muted intro line, fields with
+**Forms (for example Request clearance):** each related screen is reachable one way only (no
+duplicate links in the app bar and at the bottom); the app bar holds just the back arrow because
+the serif screen-title is in the body; a one- or two-line muted intro (rules such as "one active
+request per term" appear as inline messages when they apply, not as intro text); fields with
 labels above, selects as bottom sheets, a full-width PrimaryButton at the end, and the privacy
 notice with its required consent checkbox before submit.
 

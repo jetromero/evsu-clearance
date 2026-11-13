@@ -124,12 +124,17 @@ class AppTextButton extends StatelessWidget {
     super.key,
     required this.child,
     required this.onPressed,
+    this.isLink = false,
   });
   final Widget child;
   final VoidCallback? onPressed;
+  final bool isLink;
   @override
-  Widget build(BuildContext context) =>
-      TextButton(onPressed: onPressed, child: child);
+  Widget build(BuildContext context) => TextButton(
+    style: isLink ? AppTheme.inlineLinkButtonStyle : null,
+    onPressed: onPressed,
+    child: child,
+  );
 }
 
 class SearchField extends StatelessWidget {

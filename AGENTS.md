@@ -52,6 +52,20 @@ C. Graduated/Alumni:
 - Students can revisit anytime to see status/history, including "Completed".
 - Completed screen shows reference code, completion date, and a QR code.
 
+## Student email updates
+- Students are notified by email only for now (no link that opens the app).
+- Send one short email for every status change: submitted (confirmation), Registrar
+  verified, each signatory step approved (role name + "step n of m"), all signatories
+  approved (waiting for final confirmation), rejected, completed. Deduplicate so each event
+  sends once. Use the notification queue. Do not change push behavior.
+- Email content: plain language, reference code, status in words, and the next step, e.g.
+  "Open the EVSU Clearance app and tap Check status. You'll need your Student ID and
+  birthdate." NEVER include the birthdate, Student ID, the student's email, staff names, or
+  rejection remarks (for rejections say "open the app to see the reason and resubmit").
+  Footer: "You received this because a clearance request was submitted with this email
+  address. If this isn't you, contact the Registrar."
+- No buttons or links that open the app.
+
 ## Staff features
 - Login (email + password), forced password change on first login, forgot password
 - Dashboard of pending requests for their position, only when it's their turn
