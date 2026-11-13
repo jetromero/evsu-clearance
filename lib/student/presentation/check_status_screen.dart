@@ -79,6 +79,8 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: 'Check Status',
+    showTitle: false,
+    alwaysShowBack: true,
     busy: _busy,
     hasUnsavedChanges: () => _studentId.text.isNotEmpty || _birthdate != null,
     showSignOut: false,
@@ -178,6 +180,16 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                         ),
                       if (_requests?.isNotEmpty ?? false) ...[
                         const SizedBox(height: 12),
+                        if (_requests!.any(
+                          (request) => const {
+                            'submitted',
+                            'in_progress',
+                            'awaiting_final_confirmation',
+                          }.contains(request.status),
+                        ))
+                          const InlineMessage(
+                            'Only one active request is allowed per student per academic term. Track your existing request below.',
+                          ),
                         const InlineMessage(
                           'Status is shown as of your last check. Pull down or tap Check Status to refresh. Close this screen when finished on a shared phone.',
                         ),

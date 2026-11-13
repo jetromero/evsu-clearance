@@ -222,7 +222,7 @@ void main() {
         activeTypes: options.activeTypes,
       );
       await open(tester, repository);
-      await tap(tester, find.text('Check Status'));
+      await tap(tester, find.text('Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -270,7 +270,7 @@ void main() {
         requestFixture(status: 'rejected', rejectionStage: 'verification'),
       ];
     await open(tester, repository);
-    await tap(tester, find.text('Check Status'));
+    await tap(tester, find.text('Check status'));
     await tester.enterText(field('Student ID'), '2026-001');
     await birthdate(tester);
     await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -291,7 +291,7 @@ void main() {
     (tester) async {
       final repository = FakeStudentRepository()..failSubmit = true;
       await open(tester, repository);
-      await tap(tester, find.text("I'm a Student"));
+      await tap(tester, find.text("Request clearance"));
       await select(tester, 'Student status', 'Graduated');
       await fillIdentity(tester);
       await tap(tester, find.byType(CheckboxListTile));
@@ -331,12 +331,24 @@ void main() {
       final repository = FakeStudentRepository()
         ..requests = [requestFixture(status: 'completed')];
       await open(tester, repository);
-      await tap(tester, find.text("I'm a Student"));
+      await tap(tester, find.text("Request clearance"));
+      expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
+      expect(find.text('Check status'), findsOneWidget);
+      expect(
+        find.textContaining('EVSU Ormoc will use your identity'),
+        findsNothing,
+      );
+      await tap(tester, find.text('Read full notice'));
+      expect(
+        find.textContaining('EVSU Ormoc will use your identity'),
+        findsOneWidget,
+      );
+      await tap(tester, find.widgetWithText(TextButton, 'Close'));
       await select(tester, 'Student status', 'Shiftee');
       await select(tester, 'Reason', 'Other');
       await tap(tester, find.byTooltip('Close'));
       expect(tester.takeException(), isNull);
-      await tap(tester, find.text('Check Status').first);
+      await tap(tester, find.text('Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -385,7 +397,7 @@ void main() {
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
-      await tap(tester, find.text("I'm a Student"));
+      await tap(tester, find.text("Request clearance"));
       await select(tester, 'Student status', 'Graduating');
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions, isEmpty);
@@ -399,7 +411,7 @@ void main() {
       expect(repository.submissions.single.consent, isTrue);
       expect(find.text('Request submitted'), findsOneWidget);
       expect(find.text('EVSU-7K3M9Q2X'), findsOneWidget);
-      expect(find.text('Staff Login'), findsNothing);
+      expect(find.text('Log in'), findsNothing);
     },
   );
 
@@ -408,7 +420,7 @@ void main() {
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
-      await tap(tester, find.text("I'm a Student"));
+      await tap(tester, find.text("Request clearance"));
       await select(tester, 'Student status', 'Shiftee');
       await fillIdentity(tester);
       await tap(tester, find.byType(CheckboxListTile));
@@ -439,7 +451,7 @@ void main() {
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
-      await tap(tester, find.text("I'm a Student"));
+      await tap(tester, find.text("Request clearance"));
       await select(tester, 'Student status', 'Shiftee');
       await fillIdentity(tester);
       await select(tester, 'Reason', 'Other');
@@ -461,7 +473,7 @@ void main() {
   testWidgets('FHE exemption submits no request', (tester) async {
     final repository = FakeStudentRepository();
     await open(tester, repository);
-    await tap(tester, find.text("I'm a Student"));
+    await tap(tester, find.text("Request clearance"));
     await select(
       tester,
       'Student status',
@@ -477,7 +489,7 @@ void main() {
   ) async {
     final repository = FakeStudentRepository()..failOptions = true;
     await open(tester, repository);
-    await tap(tester, find.text("I'm a Student"));
+    await tap(tester, find.text("Request clearance"));
     expect(find.text('Options unavailable.'), findsOneWidget);
     repository.failOptions = false;
     repository.configuredOptions = const StudentOptions(
@@ -506,7 +518,7 @@ void main() {
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(repository.lookups, isEmpty);
       await tester.enterText(field('Student ID'), '2026-001');
@@ -535,7 +547,7 @@ void main() {
   testWidgets('Lookup failures do not retain private results', (tester) async {
     final repository = FakeStudentRepository()..failLookup = true;
     await open(tester, repository);
-    await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
     await tester.enterText(field('Student ID'), '2026-001');
     await birthdate(tester);
     await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -552,7 +564,7 @@ void main() {
           requestFixture(status: 'rejected', rejectionStage: 'signatory'),
         ];
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -585,7 +597,7 @@ void main() {
 
   testWidgets('Birthdate picker does not allow future dates', (tester) async {
     await open(tester, FakeStudentRepository());
-    await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
     await tap(tester, find.text('Choose date'));
     final picker = tester.widget<CalendarDatePicker>(
       find.byType(CalendarDatePicker),
@@ -601,7 +613,7 @@ void main() {
       final repository = FakeStudentRepository()
         ..pendingLookup = Completer<List<StudentRequest>>();
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       // Pulling on an empty form must not submit or show validation errors.
       final refresh = tester.widget<RefreshIndicator>(
         find.byType(RefreshIndicator),
@@ -652,7 +664,7 @@ void main() {
       addTearDown(connection.close);
       final repository = FakeStudentRepository();
       await open(tester, repository, connection: connection.stream);
-      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       connection.add(true);
       await tester.pumpAndSettle();
       expect(find.textContaining("You're offline"), findsOneWidget);
@@ -692,7 +704,7 @@ void main() {
       ];
       final repository = FakeStudentRepository()..requests = [request];
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
@@ -756,7 +768,7 @@ void main() {
           requestFixture(status: 'completed', reference: reference),
         ];
       await open(tester, repository);
-      await tap(tester, find.widgetWithText(OutlinedButton, 'Check Status'));
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
       await birthdate(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));

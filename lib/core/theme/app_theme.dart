@@ -72,6 +72,14 @@ abstract final class AppTheme {
       GoogleFonts.jetBrainsMono(fontSize: 16, color: onDark);
   static TextStyle get calloutTitle => _heading(20).copyWith(color: onPrimary);
   static TextStyle get calloutBody => _ui(13.5, color: onPrimary);
+  static ButtonStyle get inlineLinkButtonStyle => TextButton.styleFrom(
+    foregroundColor: maroon,
+    minimumSize: const Size(48, 48),
+    textStyle: _ui(
+      13.5,
+      weight: FontWeight.w500,
+    ).copyWith(decoration: TextDecoration.underline, decorationColor: maroon),
+  );
   static BoxDecoration panelDecoration(Color color, {double radius = 12}) =>
       BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius));
   static BoxDecoration get focusRing => BoxDecoration(

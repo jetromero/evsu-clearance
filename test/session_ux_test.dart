@@ -44,23 +44,23 @@ void main() {
     tester,
   ) async {
     await open(tester, FakeAuthRepository());
-    await tap(tester, find.text('Staff Login'));
+    await tap(tester, find.text('Log in'));
     await tap(tester, find.byTooltip('Back'));
-    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Need a clearance?'), findsOneWidget);
     final router = GoRouter.of(tester.element(find.byType(Scaffold)));
     router.go('/auth/login');
     await tester.pumpAndSettle();
     expect(find.byTooltip('Back'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Need a clearance?'), findsOneWidget);
   });
 
   testWidgets(
     'Unsaved login input requires discard confirmation on Android back',
     (tester) async {
       await open(tester, FakeAuthRepository());
-      await tap(tester, find.text('Staff Login'));
+      await tap(tester, find.text('Log in'));
       await tester.enterText(
         find.byType(TextFormField).first,
         'staff@example.invalid',
@@ -72,7 +72,7 @@ void main() {
       expect(find.text('staff@example.invalid'), findsOneWidget);
       await tap(tester, find.byTooltip('Back'));
       await tap(tester, find.widgetWithText(FilledButton, 'Discard'));
-      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text('Need a clearance?'), findsOneWidget);
     },
   );
 
@@ -99,10 +99,10 @@ void main() {
       auth.release.complete();
       await tester.pumpAndSettle();
       expect(auth.userId, isNull);
-      expect(find.text('Welcome'), findsOneWidget);
-      await tap(tester, find.text('Staff Login'));
+      expect(find.text('Need a clearance?'), findsOneWidget);
+      await tap(tester, find.text('Log in'));
       await tap(tester, find.byTooltip('Back'));
-      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text('Need a clearance?'), findsOneWidget);
     },
   );
 
@@ -112,7 +112,7 @@ void main() {
     final auth = FakeAuthRepository(profile: testProfile())
       ..pendingProfile = Completer<StaffProfile?>();
     await open(tester, auth);
-    await tap(tester, find.text('Staff Login'));
+    await tap(tester, find.text('Log in'));
     await tester.enterText(
       find.byType(TextFormField).at(0),
       'staff@example.invalid',

@@ -105,7 +105,7 @@ void main() {
   ) async {
     final auth = FakeAuthRepository(profile: testProfile());
     await open(tester, auth, FakeLinks());
-    await tapText(tester, 'Staff Login');
+    await tapText(tester, 'Log in');
     await tapText(tester, 'Forgot password?');
     await tapText(tester, 'Send reset email');
     expect(auth.resetEmails, 0);

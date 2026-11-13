@@ -110,7 +110,7 @@ void main() {
     (tester) async {
       final auth = FakeAuthRepository(profile: testProfile())..failLogin = true;
       await openApp(tester, auth);
-      await press(tester, 'Staff Login');
+      await press(tester, 'Log in');
       await tester.enterText(
         find.byType(TextFormField).at(0),
         'staff@example.invalid',

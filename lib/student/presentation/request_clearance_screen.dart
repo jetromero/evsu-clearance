@@ -42,6 +42,9 @@ class _RequestClearanceScreenState
   bool _busy = false;
   String? _error, _reference;
 
+  static const _privacyNotice =
+      'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.';
+
   bool get _resubmitting => widget.resubmission != null;
 
   @override
@@ -125,6 +128,7 @@ class _RequestClearanceScreenState
     canPop: !_busy,
     child: AccountScaffold(
       title: _resubmitting ? 'Resubmit clearance' : 'Request clearance',
+      showTitle: false,
       alwaysShowBack: true,
       busy: _busy,
       hasUnsavedChanges: () =>
@@ -151,16 +155,6 @@ class _RequestClearanceScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!_resubmitting && _reference == null)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: AppTextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => context.push('/student/status'),
-                            child: const Text('Check Status'),
-                          ),
-                        ),
                       _reference != null
                           ? _receipt()
                           : ref
@@ -195,6 +189,29 @@ class _RequestClearanceScreenState
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _showPrivacyNotice() => showAppBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (context) => SingleChildScrollView(
+      padding: AppTheme.screenPadding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionHeader(title: 'Data privacy notice'),
+          const SizedBox(height: 12),
+          const Text(_privacyNotice),
+          const SizedBox(height: 16),
+          AppTextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
           ),
         ],
       ),
@@ -253,11 +270,15 @@ class _RequestClearanceScreenState
                 : 'Request student clearance',
           ),
           const SizedBox(height: 8),
-          const Text(
-            'No account is needed. Enter your details as they appear in your school records. Only one active request is allowed per student per academic term. If a request was rejected, use Check Status to correct and resubmit it.',
+          Text(
+            'No account is needed. Enter your details as they appear in your school records.',
+            style: AppTheme.requestProgram,
           ),
           const SizedBox(height: 24),
           if (_resubmitting) ...[
+            const InlineMessage(
+              'Correct and resubmit your rejected request. It resumes at the step that rejected it.',
+            ),
             ReferenceCodeRow(code: widget.resubmission!.request.reference),
             Text(
               '${widget.resubmission!.request.program}\n${widget.resubmission!.request.term}\n${_kind!.label}',
@@ -416,8 +437,17 @@ class _RequestClearanceScreenState
                 const SizedBox(height: 12),
                 Column(
                   children: [
-                    const Text(
-                      'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.',
+                    Text(
+                      'We use your details only to process this clearance. Updates go to the email you provide.',
+                      style: AppTheme.requestProgram,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppTextButton(
+                        isLink: true,
+                        onPressed: _showPrivacyNotice,
+                        child: const Text('Read full notice'),
+                      ),
                     ),
                     FormField<bool>(
                       initialValue: _consent,
@@ -468,9 +498,19 @@ class _RequestClearanceScreenState
           ],
           const SizedBox(height: 12),
           if (!_resubmitting)
-            AppTextButton(
-              onPressed: _busy ? null : () => context.push('/student/status'),
-              child: const Text('Already submitted? Check Status'),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Already submitted?', style: AppTheme.requestProgram),
+                AppTextButton(
+                  isLink: true,
+                  onPressed: _busy
+                      ? null
+                      : () => context.push('/student/status'),
+                  child: const Text('Check status'),
+                ),
+              ],
             ),
         ],
       ),
