@@ -1488,6 +1488,9 @@ try:
     check(student_mail() == emails, 'Migration rerun preserves event snapshots and deduplication')
     sql('select student_email from public.notification_log;', role='anon', error='permission denied')
 
+    from deficiency_checks import run as run_deficiency_checks
+    run_deficiency_checks(globals())
+
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

@@ -1,3 +1,5 @@
+import '../../deficiencies/deficiency_section.dart';
+import '../../deficiencies/deficiency_provider.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +44,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
 
   Future<void> _refresh() async {
     if (_busy || _confirming) return;
+    ref.invalidate(deficiencyProvider(widget.requestId));
     ref.invalidate(staffRequestProvider(widget.requestId));
     try {
       await ref.read(staffRequestProvider(widget.requestId).future);
@@ -121,6 +124,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
   Future<void> _refreshAfterFailure() async {
     ref.invalidate(pendingRequestsProvider);
     ref.invalidate(staffHistoryProvider);
+    ref.invalidate(deficiencyProvider(widget.requestId));
     ref.invalidate(staffRequestProvider(widget.requestId));
     try {
       await ref.read(staffRequestProvider(widget.requestId).future);
@@ -178,6 +182,12 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
                                     ...request.data,
                                     'status': 'in_progress',
                                   },
+                                ),
+                                const SizedBox(height: 24),
+                                DeficiencySection(
+                                  requestId: request.id,
+                                  status: 'in_progress',
+                                  enabled: !_busy && !_confirming,
                                 ),
                                 const SizedBox(height: 24),
                                 SectionHeader(

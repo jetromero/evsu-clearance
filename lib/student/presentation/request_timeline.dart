@@ -1,3 +1,4 @@
+import '../../deficiencies/deficiency_details.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -120,6 +121,30 @@ class RequestTimeline extends StatelessWidget {
                 const Text(
                   'QR contains your reference code.',
                   textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if ((data['open_deficiencies'] as List? ?? []).isNotEmpty) ...[
+          SummaryCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Needs attention',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                for (final item in data['open_deficiencies'] as List) ...[
+                  const SizedBox(height: 12),
+                  DeficiencyDetails(
+                    data: Map<String, dynamic>.from(item as Map),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const Text(
+                  'Contact the office responsible for each requirement to complete it. Then check here again for updates.',
                 ),
               ],
             ),

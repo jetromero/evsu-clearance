@@ -8,20 +8,27 @@ class AppDatePickerField extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.enabled = true,
+    this.label = 'Birthdate',
+    this.required = true,
+    this.lastDate,
   });
   final DateTime? value;
   final ValueChanged<DateTime> onChanged;
   final bool enabled;
+  final String label;
+  final bool required;
+  final DateTime? lastDate;
 
   @override
   Widget build(BuildContext context) => FormField<DateTime>(
     key: ValueKey(value),
     initialValue: value,
-    validator: (date) => date == null ? 'Choose your birthdate.' : null,
+    validator: (date) =>
+        required && date == null ? 'Choose your ${label.toLowerCase()}.' : null,
     builder: (field) => AppField(
-      label: 'Birthdate',
+      label: label,
       child: Semantics(
-        label: 'Birthdate',
+        label: label,
         button: true,
         child: InkWell(
           onTap: !enabled
@@ -32,10 +39,12 @@ class AppDatePickerField extends StatelessWidget {
                     context: context,
                     initialDate:
                         value ??
-                        DateTime(today.year - 18, today.month, today.day),
+                        (lastDate == null
+                            ? DateTime(today.year - 18, today.month, today.day)
+                            : today),
                     firstDate: DateTime(1900),
-                    lastDate: today,
-                    helpText: 'Choose your birthdate',
+                    lastDate: lastDate ?? today,
+                    helpText: 'Choose ${label.toLowerCase()}',
                   );
                   if (date != null) {
                     field.didChange(date);

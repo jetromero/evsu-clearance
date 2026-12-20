@@ -1,4 +1,4 @@
-# DESIGN.md: EVSU Ormoc Student Clearance (Mobile)
+# DESIGN.md: EVSU Ormoc Student Clearance (Mobile and Web)
 
 Mobile adaptation of a warm, editorial design system (cream canvas, serif headlines,
 humanist sans body, one accent color) using **EVSU maroon** as the accent.
@@ -13,7 +13,8 @@ Product behavior and features live in AGENTS.md; this file is only about how thi
 - Maroon is scarce: primary buttons, active indicators, links, and small badges only.
 - No third-party UI kits. Material 3 widgets restyled only through
   `core/theme/app_theme.dart`. Never hardcode colors, fonts, or radii inside screens.
-- Do not build desktop/marketing patterns (hero bands, pricing cards, footers, mega menus).
+- Do not build marketing patterns (hero bands, pricing cards, footers, mega menus). Desktop
+  and tablet layouts follow section 10.
 - Brand: EVSU logo only. Never use the Anthropic logo, wordmark, or licensed fonts.
 
 ## 2. Color tokens
@@ -79,7 +80,8 @@ setting up to 1.3x without overflow or clipped text.
   `MaterialTapTargetSize.padded` and expanded hit areas).
 - **Elevation:** flat with hairlines. Shadow only on the floating action button, bottom
   sheets, and snackbars: `0 1px 3px rgba(20,20,19,0.08)`. Pressed states only
-  (primary darkens to primary-active; other items get a surface-soft tint). No hover styling.
+  (primary darkens to primary-active; other items get a surface-soft tint). Hover styling is
+  used only in the desktop web layouts (section 10).
 
 ## 5. Components
 **Buttons**
@@ -268,4 +270,73 @@ AppCard, SummaryCard, DarkCard, CalloutCard, BadgePill, BadgeMaroon, StatusIndic
 PrimaryButton, SecondaryButton, AppTextButton, AppTextField, AppSelectField,
 AppDatePickerField, SearchField, FilterChipRow, RequestRow, StaffRow, StatusTimeline,
 AppAvatar, EmptyState, SectionHeader, AppBottomSheet, BottomActionBar, showAppConfirmDialog,
-AppSnackbar, OfflineBanner, SkeletonBox.
+AppSnackbar, OfflineBanner, SkeletonBox. For desktop web also: AdaptiveShell, SideNavRail,
+AppDataTable, MasterDetailLayout, AppDialogOrPanel.
+
+## 10. Responsive and desktop web
+One codebase and one design system: the same tokens, fonts, and components, with layouts that
+adapt to the window width using Material 3 size classes: **compact** under 600 (phones),
+**medium** 600 to 839 (large phones sideways, small tablets), **expanded** 840 and up
+(laptops and desktops). Phone layouts stay exactly as described in the sections above.
+
+- **Content width:** student screens (Home, Request, Check Status, Login) sit in a centered
+  column, max 560 wide, with the canvas color around it on medium and expanded. Staff screens
+  use up to 1200 wide, centered. Nothing stretches edge to edge on a big monitor, and nothing
+  scrolls sideways from 360 to 1920 wide.
+- **Navigation:** compact keeps the bottom navigation. Expanded replaces it with a left side
+  panel (`SideNavRail`, 240 wide, canvas fill, 1px hairline on its right edge): the EVSU logo
+  and app name at the top, items 44px tall with icon + label (active = surface-card pill with a
+  maroon icon), and the bell, avatar, and Log out in the content header or panel footer.
+  No bottom navigation on expanded. The same tabs and badges as on phones.
+- **Lists:** on expanded, request and staff lists become tables (`AppDataTable`): sticky header
+  row (caption, muted, sortable), 48px rows, hairline dividers, columns such as Name, Reference
+  code, Program, Type, Status or Waiting, Submitted. The search and filter controls sit in one
+  toolbar row above. Compact and medium keep the two-line rows.
+- **Master-detail:** on expanded, the Registrar queues and the Requests tab show the list on the
+  left (about 420 wide) and the selected request's detail on the right, with the actions in the
+  detail's footer bar, instead of navigating to a new screen. On compact the detail is its own
+  screen.
+- **Sheets and dialogs:** on expanded, bottom sheets become centered dialogs (max 480 wide,
+  radius 16) or right-side panels (420 wide) for filters and forms (`AppDialogOrPanel`).
+  Confirm dialogs stay centered. `AppSelectField` opens a popover menu anchored under the field
+  (max height 320) instead of a bottom sheet.
+- **Forms:** single column, max 560. The Admin's create-staff form may use two columns on
+  expanded.
+- **Analytics:** summary cards up to four across and charts in two columns on expanded.
+- **Pointer and keyboard (web only):** hover tint (surface-soft) on rows, buttons, and nav items,
+  pointer cursor on clickable items, the visible focus ring (3px maroon at 15%), sensible tab
+  order, Enter submits forms, Esc closes dialogs, and reference codes are selectable. Controls
+  may be 40px tall on expanded; touch targets stay 48px on compact.
+- **Browser behavior:** back, forward, and refresh work (path URLs, session restored after a
+  refresh), each screen sets a page title, the favicon is the EVSU logo, and there is a friendly
+  "page not found" screen.
+
+## 11. Components added for the panel recommendations
+- **OtpField:** six separate boxes (44 wide, 52 tall, radius 12, 1px input-border, 1.5px maroon
+  border plus the focus ring when active), numeric keyboard, auto-advance, backspace goes back,
+  paste fills all six. Below it: a "Resend code" text button with a 60 second countdown (caption,
+  muted) and an error line in error-text. Auto-submits when the sixth digit is entered.
+- **ApprovalPinSheet:** AppBottomSheet (centered dialog on expanded) with the title "Confirm it's
+  you" (title-md), a body-sm muted line "We sent a 6-digit PIN to your email", the OtpField, a
+  PrimaryButton named after the action ("Approve", "Verify", "Confirm", "Release") and a
+  SecondaryButton "Cancel".
+- **FileUploadTile:** a 1px dashed input-border area (radius 12, padding 16) with an upload icon
+  and "Add photo or PDF" (body-sm), caption muted "JPG, PNG or PDF, up to 5 MB". Chosen files show
+  as rows: icon, name (ellipsis), size caption, AppIconButton to remove, and a 2px maroon progress
+  bar while uploading. Uploaded files can be tapped to open a preview.
+- **HoldBanner:** SummaryCard-style box (surface-card, radius 12, padding 12) with a warning dot,
+  title-sm "Needs action", body-sm text, and a caption "5 days left" (error-text when overdue).
+  Resolved holds are muted with a check icon and the resolved date.
+- **CommentRow:** caption muted line "Accountant Designate - Oct 28, 2026", then body text. Hold
+  comments use the HoldBanner instead.
+- **ApproverLine:** caption "Approved by Name, Position - Oct 28, 2026" with the name in ink. When a
+  delegate acted, add a BadgePill "Acting for Name".
+- **DelegationBadge:** BadgePill "Acting for Name" shown on queue headers and request rows.
+- **QrCard:** DarkCard containing the QR on a cream rounded square (about 180px), the reference
+  number in mono (on-dark), the completion date (on-dark-soft), a cream "Download QR" button, and
+  a muted line "Not transferable. Do not share this QR."
+- **QrVerifyResult:** a large status icon (success or error color) with a section-title in
+  serif ("Valid clearance", "Not valid", "Already released"), a Details block (student, status,
+  completion date, approvers), and a PrimaryButton "Release" when allowed.
+- **TermsConsentRow:** checkbox row like the privacy consent, with a maroon "Read terms" link that
+  opens the terms in a bottom sheet (dialog on expanded).
