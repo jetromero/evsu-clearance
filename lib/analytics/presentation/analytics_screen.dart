@@ -1,9 +1,9 @@
+import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
@@ -115,7 +115,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                 ],
                                 onChanged: (value) {
                                   if (value == null || value == id) return;
-                                  HapticFeedback.lightImpact();
+                                  AppHaptics.lightImpact();
                                   setState(() => _termId = value);
                                 },
                               ),

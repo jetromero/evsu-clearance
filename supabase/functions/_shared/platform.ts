@@ -147,17 +147,42 @@ export function optionalUuid(value: unknown, label: string): string | null {
 }
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
 };
+
+// Native clients have no Origin header. Browser clients must match an exact
+// configured origin, including the port; never reflect arbitrary origins.
+export function corsForOrigin(
+  origin: string | null,
+  allowedOrigins = Deno.env.get("ALLOWED_WEB_ORIGINS") ?? "",
+): Record<string, string> | null {
+  if (origin === null) return { ...cors };
+  const allowed = allowedOrigins.split(",").map((value) => value.trim()).filter((value) => {
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) && url.origin === value;
+    } catch {
+      return false;
+    }
+  });
+  return allowed.includes(origin) ? { ...cors, "Access-Control-Allow-Origin": origin } : null;
+}
 
 export function endpoint(
   action: (req: Request, clients: Clients) => Promise<Record<string, unknown>>,
   factory: () => Clients = createClients,
 ): (req: Request) => Promise<Response> {
   return async (req) => {
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    const headers = corsForOrigin(req.headers.get("Origin"));
+    if (headers === null) {
+      return new Response(JSON.stringify({ message: "This website is not allowed." }), {
+        status: 403,
+        headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
     let status = 200;
     let body: Record<string, unknown>;
     try {
@@ -178,7 +203,7 @@ export function endpoint(
     }
     return new Response(JSON.stringify(body), {
       status,
-      headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   };
 }

@@ -1,13 +1,26 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 /// Keep this identical to the Edge Function redirect and native URL registration.
 const passwordResetRedirect = 'ph.edu.evsu.clearance://auth/reset-password';
 
+String passwordResetRedirectFor({required bool isWeb, required Uri baseUri}) =>
+    isWeb
+    ? baseUri.resolve('/auth/reset-password').toString()
+    : passwordResetRedirect;
+
 bool isPasswordResetLink(Uri uri) =>
-    uri.scheme == 'ph.edu.evsu.clearance' &&
-    uri.host == 'auth' &&
-    uri.path == '/reset-password' &&
-    !uri.hasPort &&
+    (uri.scheme == 'ph.edu.evsu.clearance' &&
+        uri.host == 'auth' &&
+        uri.path == '/reset-password' &&
+        !uri.hasPort &&
+        uri.userInfo.isEmpty) ||
+    (kIsWeb && isBrowserPasswordResetLink(uri, Uri.base));
+
+bool isBrowserPasswordResetLink(Uri uri, Uri baseUri) =>
+    (uri.scheme == 'http' || uri.scheme == 'https') &&
+    uri.origin == baseUri.origin &&
+    uri.path == '/auth/reset-password' &&
     uri.userInfo.isEmpty;
 
 /// A routing hint for restored sessions, not an authorization check.

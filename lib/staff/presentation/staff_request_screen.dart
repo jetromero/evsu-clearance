@@ -1,8 +1,8 @@
+import '../../core/utils/app_haptics.dart';
 import '../../deficiencies/deficiency_section.dart';
 import '../../deficiencies/deficiency_provider.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -74,7 +74,7 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
     if (!mounted) return;
     setState(() => _confirming = false);
     if (!accepted) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     setState(() {
       _busy = true;
       _error = null;

@@ -71,7 +71,7 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
   Future<void> _open(RequestListRow row, String termName) async {
     final home = ref.read(authControllerProvider).profile!.role.homePath;
     await context.push(
-      '$home/request-detail',
+      '$home/request-detail?id=${Uri.encodeQueryComponent(row.data['id'] as String)}',
       extra: RequestDetailTarget(
         RequestListRow({
           ...row.data,

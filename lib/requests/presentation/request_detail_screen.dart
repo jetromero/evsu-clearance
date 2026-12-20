@@ -29,8 +29,9 @@ class RequestDetailTarget {
 }
 
 class RequestDetailScreen extends ConsumerStatefulWidget {
-  const RequestDetailScreen({super.key, required this.target});
+  const RequestDetailScreen({super.key, this.target, this.requestId});
   final RequestDetailTarget? target;
+  final String? requestId;
   @override
   ConsumerState<RequestDetailScreen> createState() =>
       _RequestDetailScreenState();
@@ -39,11 +40,11 @@ class RequestDetailScreen extends ConsumerStatefulWidget {
 class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   bool _busy = false, _saving = false;
   String? _error;
-  RequestListRow get _row => widget.target!.row;
+  String get _reference => _details['reference_code'] as String;
   Map<String, dynamic> get _details =>
       ref.read(requestDetailProvider(_id)).asData!.value!;
   String get _status => _details['status'] as String;
-  String get _id => _row.data['id'] as String;
+  String get _id => widget.requestId ?? widget.target!.row.data['id'] as String;
   ({String id, String status, int? step}) get _review => (
     id: _id,
     status: _status,
@@ -66,7 +67,14 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       _saving = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.pop();
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(
+          '${ref.read(authControllerProvider).profile!.role.homePath}/requests',
+        );
+      }
     });
   }
 
@@ -81,10 +89,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ? 'Complete clearance?'
           : 'Verify request?',
       message: reject
-          ? 'Open the rejection form for ${_row.reference}? You will enter a reason and confirm before rejecting.'
+          ? 'Open the rejection form for $_reference? You will enter a reason and confirm before rejecting.'
           : complete
-          ? 'Confirm ${_row.reference}? This marks the clearance as completed and records its completion date.'
-          : 'Verify ${_row.reference} and send it to the first signatory?',
+          ? 'Confirm $_reference? This marks the clearance as completed and records its completion date.'
+          : 'Verify $_reference and send it to the first signatory?',
       confirmLabel: reject
           ? 'Continue'
           : complete
@@ -166,10 +174,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   Widget build(BuildContext context) {
     final registrar =
         ref.watch(authControllerProvider).profile?.role == StaffRole.registrar;
-    final target = widget.target;
-    final details = target == null
-        ? null
-        : ref.watch(requestDetailProvider(_id));
+    final hasRequest =
+        widget.target != null || widget.requestId?.isNotEmpty == true;
+    final details = !hasRequest ? null : ref.watch(requestDetailProvider(_id));
     final data = details?.asData?.value;
     final status = data?['status'];
     final verify = status == 'submitted';
@@ -222,7 +229,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 ],
               ),
             ),
-      child: target == null
+      child: !hasRequest
           ? const EmptyState(title: 'Open a request from the request list')
           : RefreshIndicator(
               onRefresh: () async {

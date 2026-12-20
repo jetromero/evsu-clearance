@@ -1,6 +1,6 @@
+import '../../core/utils/app_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -52,7 +52,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
 
   Future<void> _lookup() async {
     if (_busy) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     // Clear earlier private results even when the next credentials are invalid.
     _clearResults(changedCredentials: false);
     if (!validateAppForm(_form)) return;

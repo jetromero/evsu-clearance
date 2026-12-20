@@ -1,5 +1,5 @@
+import '../core/utils/app_haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/application/auth_controller.dart';
 import '../auth/domain/staff_profile.dart';
@@ -179,7 +179,7 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
       return;
     }
     try {
-      HapticFeedback.lightImpact();
+      AppHaptics.lightImpact();
       final db = ref.read(supabaseClientProvider)!;
       await db.rpc(
         _resolving ? 'resolve_request_deficiency' : 'add_request_deficiency',

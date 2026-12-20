@@ -1,5 +1,5 @@
+import '../utils/app_haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 
@@ -40,7 +40,7 @@ Future<bool> showAppConfirmDialog(
                           ? AppTheme.destructiveButtonStyle
                           : null,
                       onPressed: () {
-                        HapticFeedback.lightImpact();
+                        AppHaptics.lightImpact();
                         Navigator.pop(context, true);
                       },
                       child: Text(confirmLabel),

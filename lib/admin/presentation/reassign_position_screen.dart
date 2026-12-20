@@ -1,6 +1,6 @@
+import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/staff_profile.dart';
@@ -67,7 +67,7 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
     if (!mounted) return;
     setState(() => _confirming = false);
     if (!accepted) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     setState(() {
       _busy = true;
       _error = null;

@@ -1,16 +1,16 @@
+import '../utils/app_haptics.dart';
 import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../utils/file_export.dart';
 
 import 'inline_message.dart';
 import 'secondary_button.dart';
 import '../theme/app_theme.dart';
 
-/// The platform share sheet lets the user choose where to save/send the CSV.
+/// Download CSV in a browser; keep the existing share sheet on mobile.
 class CsvExportButton extends StatefulWidget {
   const CsvExportButton({
     super.key,
@@ -32,7 +32,7 @@ class _CsvExportButtonState extends State<CsvExportButton> {
 
   Future<void> _export() async {
     if (_busy) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     setState(() {
       _busy = true;
       _error = null;
@@ -41,12 +41,11 @@ class _CsvExportButtonState extends State<CsvExportButton> {
       final csv = await widget.load();
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(utf8.encode(csv), mimeType: 'text/csv')],
-          fileNameOverrides: [widget.filename],
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-        ),
+      await exportFile(
+        bytes: utf8.encode(csv),
+        filename: widget.filename,
+        mimeType: 'text/csv',
+        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
       );
     } catch (_) {
       if (mounted) {

@@ -26,7 +26,7 @@ Future<Uint8List?> chooseProfilePhoto(BuildContext context) async {
   if (ownerId == null) return null;
   final picker = ImagePicker();
   XFile? file;
-  if (defaultTargetPlatform == TargetPlatform.android) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     final lost = await picker.retrieveLostData();
     file = lost.files?.firstOrNull;
     if (lost.exception != null) {

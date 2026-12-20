@@ -1,5 +1,5 @@
+import '../../core/utils/app_haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
@@ -47,7 +47,7 @@ class _ProfilePhotoControlsState extends ConsumerState<ProfilePhotoControls> {
 
   Future<void> _change() async {
     if (_busy || !widget.enabled || !_sameAccount) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     setState(() {
       _busy = true;
       _saving = true;

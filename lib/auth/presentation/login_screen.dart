@@ -1,6 +1,6 @@
+import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -42,7 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await Scrollable.ensureVisible(invalid.first.context);
       return;
     }
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;

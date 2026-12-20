@@ -22,6 +22,16 @@ class MobileRecoveryLinks implements RecoveryLinkSource {
   Future<Uri?> initialLink() => _appLinks.getInitialLink();
 }
 
+/// Browser callbacks are captured before the splash changes the address bar.
+class BrowserRecoveryLinks implements RecoveryLinkSource {
+  const BrowserRecoveryLinks(this.uri);
+  final Uri uri;
+  @override
+  Stream<Uri> get links => const Stream.empty();
+  @override
+  Future<Uri?> initialLink() async => uri;
+}
+
 class NoRecoveryLinks implements RecoveryLinkSource {
   const NoRecoveryLinks();
   @override

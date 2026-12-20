@@ -4,6 +4,8 @@ import 'profile/data/profile_photo_repository.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,6 +22,8 @@ import 'auth/presentation/forgot_password_screen.dart';
 import 'auth/presentation/login_screen.dart';
 import 'auth/presentation/reset_password_screen.dart';
 import 'core/presentation/home_screen.dart';
+import 'core/presentation/not_found_screen.dart';
+import 'core/navigation/page_titles.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/notifications/inbox.dart';
 import 'core/notifications/notification_navigation.dart';
@@ -50,9 +54,10 @@ import 'requests/presentation/request_detail_screen.dart';
 import 'requests/data/request_list_repository.dart';
 
 class ClearanceApp extends ConsumerStatefulWidget {
-  const ClearanceApp({super.key, this.setupMessage});
+  const ClearanceApp({super.key, this.setupMessage, this.initialLocation});
 
   final String? setupMessage;
+  final String? initialLocation;
 
   @override
   ConsumerState<ClearanceApp> createState() => _ClearanceAppState();
@@ -67,12 +72,32 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   Uri? _lastLink;
   final _rootNavigatorKey = GlobalKey<NavigatorState>();
+  String? _restoringLocation;
+
+  String? _redirect(BuildContext context, GoRouterState state) {
+    // Unknown URLs need the friendly error page, including when signed out.
+    if (state.error != null) return null;
+    final access = ref.read(authControllerProvider);
+    if (access.status == AccessStatus.loading &&
+        state.uri.path != '/auth/check') {
+      // Auth callbacks are consumed separately; never copy their tokens here.
+      _restoringLocation ??= state.uri.removeFragment().toString();
+    } else if (access.status != AccessStatus.loading &&
+        state.uri.path == '/auth/check' &&
+        _restoringLocation != null) {
+      final destination = _restoringLocation;
+      _restoringLocation = null;
+      return destination;
+    }
+    return accessRedirect(access, state.uri.path);
+  }
+
   late final GoRouter _router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/',
-    overridePlatformDefaultLocation: true,
-    redirect: (context, state) =>
-        accessRedirect(ref.read(authControllerProvider), state.uri.path),
+    initialLocation: widget.initialLocation ?? (kIsWeb ? null : '/'),
+    overridePlatformDefaultLocation: widget.initialLocation != null || !kIsWeb,
+    redirect: _redirect,
+    errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
       GoRoute(
         path: '/profile',
@@ -86,6 +111,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         GoRoute(
           path: '/$role/request-detail',
           builder: (context, state) => RequestDetailScreen(
+            requestId: state.uri.queryParameters['id'],
             target: state.extra is RequestDetailTarget
                 ? state.extra as RequestDetailTarget
                 : null,
@@ -338,6 +364,26 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
         .catchError((Object _) {
           /* No raw link or token is logged. */
         });
+    if (kIsWeb) {
+      _router.routerDelegate.addListener(_updatePageTitle);
+      _updatePageTitle();
+    }
+  }
+
+  void _updatePageTitle() {
+    // Router notifications can arrive during a frame. Update the browser after
+    // the active route settles, without rebuilding the navigation tree.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      SystemChrome.setApplicationSwitcherDescription(
+        ApplicationSwitcherDescription(
+          label: pageTitleForPath(
+            _router.routerDelegate.currentConfiguration.uri.path,
+          ),
+          primaryColor: AppTheme.canvas.toARGB32(),
+        ),
+      );
+    });
   }
 
   void _receiveLink(Uri uri) {
@@ -417,6 +463,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     _linkSubscription?.cancel();
     _notificationSubscription?.cancel();
     _notificationOpenSubscription?.cancel();
+    if (kIsWeb) _router.routerDelegate.removeListener(_updatePageTitle);
     _router.dispose();
     super.dispose();
   }

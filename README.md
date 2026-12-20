@@ -1,6 +1,8 @@
 # EVSU Ormoc Student Clearance
 
-Android-first Flutter app, compatible with iOS. Staff, Registrar, and Admin share
+Flutter app for web and Android, compatible with iOS. Web is the primary platform
+for staff, Registrar, and Admin. See the [Chrome setup, package audit, hosting, and
+web test guide](docs/web_support.md). Staff, Registrar, and Admin share
 Staff Login, complete required first-login password setup, and reach their own
 home screens. Admin can create, list, deactivate, and reactivate staff accounts.
 Students can request clearance and check status without an account.

@@ -1,3 +1,4 @@
+import '../utils/app_haptics.dart';
 import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ class ReferenceCodeRow extends StatelessWidget {
         foregroundColor: dark ? AppTheme.onDark : null,
         icon: const Icon(Icons.copy_outlined),
         onPressed: () async {
-          HapticFeedback.lightImpact();
+          AppHaptics.lightImpact();
           try {
             await Clipboard.setData(ClipboardData(text: code));
             if (!context.mounted) return;
