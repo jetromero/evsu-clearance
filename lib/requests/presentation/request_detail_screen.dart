@@ -1,3 +1,5 @@
+import '../../deficiencies/deficiency_section.dart';
+import '../../deficiencies/deficiency_provider.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,6 +56,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     ref.invalidate(requestListProvider);
     ref.invalidate(executiveRequestsProvider);
     ref.invalidate(registrarRequestProvider);
+    ref.invalidate(deficiencyProvider(_id));
     ref.invalidate(requestDetailProvider(_id));
   }
 
@@ -224,6 +227,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           : RefreshIndicator(
               onRefresh: () async {
                 if (_busy) return;
+                ref.invalidate(deficiencyProvider(_id));
                 ref.invalidate(requestDetailProvider(_id));
                 try {
                   await ref.read(requestDetailProvider(_id).future);
@@ -255,7 +259,20 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                             title: 'Request unavailable',
                             message: 'Go back and refresh the list.',
                           )
-                        : RequestDetailsContent(data: data),
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              RequestDetailsContent(data: data),
+                              if (registrar) ...[
+                                const SizedBox(height: 24),
+                                DeficiencySection(
+                                  requestId: _id,
+                                  status: data['status'] as String,
+                                  enabled: !_busy,
+                                ),
+                              ],
+                            ],
+                          ),
                   ),
                 ],
               ),

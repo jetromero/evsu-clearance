@@ -43,7 +43,7 @@ class _RequestClearanceScreenState
   String? _error, _reference;
 
   static const _privacyNotice =
-      'EVSU Ormoc will use your identity, birthdate, email, program, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.';
+      'EVSU Ormoc will use your identity, birthdate, email, program, academic standing information, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.';
 
   bool get _resubmitting => widget.resubmission != null;
 
