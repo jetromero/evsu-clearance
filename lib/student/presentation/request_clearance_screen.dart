@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/notifications/notification_service.dart';
+import 'email_verification.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_card.dart';
@@ -35,7 +35,8 @@ class _RequestClearanceScreenState
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _other = TextEditingController();
-  DateTime? _birthdate;
+  final _website = TextEditingController();
+  String? _verificationToken;
   StudentKind? _kind;
   String? _program, _term, _reason, _destination;
   bool _consent = false;
@@ -43,7 +44,7 @@ class _RequestClearanceScreenState
   String? _error, _reference;
 
   static const _privacyNotice =
-      'EVSU Ormoc will use your identity, birthdate, email, program, academic standing information, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.';
+      'EVSU Ormoc will use your identity, email, program, academic standing information, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email. Contact the Registrar about corrections or privacy concerns.';
 
   bool get _resubmitting => widget.resubmission != null;
 
@@ -52,8 +53,6 @@ class _RequestClearanceScreenState
     super.initState();
     final saved = widget.resubmission;
     if (saved != null) {
-      _studentId.text = saved.studentId;
-      _birthdate = saved.birthdate;
       _program = saved.request.data['program_id'] as String?;
       _kind = StudentKind.values.firstWhere(
         (k) =>
@@ -65,8 +64,7 @@ class _RequestClearanceScreenState
 
   @override
   void dispose() {
-    NotificationService.instance.clearStudentCredentials();
-    for (final controller in [_studentId, _name, _email, _other]) {
+    for (final controller in [_studentId, _name, _email, _other, _website]) {
       controller.dispose();
     }
     super.dispose();
@@ -77,6 +75,10 @@ class _RequestClearanceScreenState
     final invalid = _form.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
       await Scrollable.ensureVisible(invalid.first.context);
+      return;
+    }
+    if (_verificationToken == null) {
+      setState(() => _error = 'Verify your email before submitting.');
       return;
     }
     AppHaptics.lightImpact();
@@ -92,7 +94,8 @@ class _RequestClearanceScreenState
       final submission = StudentSubmission(
         studentId: _studentId.text,
         name: _name.text,
-        birthdate: _birthdate!,
+        verificationToken: _verificationToken!,
+        website: _website.text,
         email: _email.text,
         programId: _program ?? '',
         termId: _term ?? '',
@@ -136,7 +139,6 @@ class _RequestClearanceScreenState
           ([_name, _email, _other].any((c) => c.text.isNotEmpty) ||
               (!_resubmitting &&
                   (_studentId.text.isNotEmpty ||
-                      _birthdate != null ||
                       _kind != null ||
                       _program != null ||
                       _term != null)) ||
@@ -235,7 +237,7 @@ class _RequestClearanceScreenState
         Text(
           _resubmitting
               ? 'Your reference code is unchanged. Your request resumes at the step that rejected it. Earlier approvals are kept.'
-              : 'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using your Student ID and birthdate.',
+              : 'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using this reference number.',
         ),
         const SizedBox(height: 24),
         PrimaryButton(
@@ -344,27 +346,23 @@ class _RequestClearanceScreenState
                   : null,
             ),
             const SizedBox(height: 12),
-            if (!_resubmitting)
-              BirthdateField(
-                value: _birthdate,
-                enabled: !_busy,
-                onChanged: (date) => setState(() => _birthdate = date),
-              ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _email,
+            EmailVerification(
+              emailController: _email,
               enabled: !_busy,
-              maxLength: 254,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              label: 'Email',
-              textInputAction: TextInputAction.done,
-              validator: (value) =>
-                  RegExp(
-                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                  ).hasMatch(value?.trim() ?? '')
-                  ? null
-                  : 'Enter a valid email address.',
+              website: () => _website.text,
+              onVerified: (token) => setState(() => _verificationToken = token),
+            ),
+            // Hidden bot trap; excluded from keyboard and accessibility navigation.
+            Offstage(
+              child: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: TextField(
+                    controller: _website,
+                    autofillHints: const [],
+                    decoration: const InputDecoration(labelText: 'Website'),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (!_resubmitting)

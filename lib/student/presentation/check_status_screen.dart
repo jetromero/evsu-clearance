@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validation.dart';
-import '../../core/notifications/notification_service.dart';
+import 'email_verification.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -17,7 +17,6 @@ import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
 import '../domain/student_clearance.dart';
 import 'request_timeline.dart';
-import 'student_fields.dart';
 
 class CheckStatusScreen extends ConsumerStatefulWidget {
   const CheckStatusScreen({super.key});
@@ -27,23 +26,19 @@ class CheckStatusScreen extends ConsumerStatefulWidget {
 
 class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
   final _form = GlobalKey<FormState>();
-  final _studentId = TextEditingController();
-  DateTime? _birthdate;
+  final _reference = TextEditingController();
+
   List<StudentRequest>? _requests;
   String? _error;
   bool _busy = false;
 
   @override
   void dispose() {
-    NotificationService.instance.clearStudentCredentials();
-    _studentId.dispose();
+    _reference.dispose();
     super.dispose();
   }
 
   void _clearResults({bool changedCredentials = true}) {
-    if (changedCredentials) {
-      NotificationService.instance.clearStudentCredentials();
-    }
     setState(() {
       _requests = null;
       _error = null;
@@ -61,7 +56,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     try {
       final requests = await ref
           .read(studentRepositoryProvider)
-          .checkStatus(_studentId.text, _birthdate!);
+          .checkStatus(_reference.text);
       if (mounted) setState(() => _requests = requests);
     } catch (error) {
       if (mounted) {
@@ -82,7 +77,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     showTitle: false,
     alwaysShowBack: true,
     busy: _busy,
-    hasUnsavedChanges: () => _studentId.text.isNotEmpty || _birthdate != null,
+    hasUnsavedChanges: () => _reference.text.isNotEmpty,
     showSignOut: false,
     child: Column(
       children: [
@@ -90,8 +85,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
           child: RefreshIndicator(
             onRefresh: () async {
               // No background lookups, credential persistence, or extra API calls.
-              if (validateStudentId(_studentId.text) == null &&
-                  _birthdate != null) {
+              if (_reference.text.trim().isNotEmpty) {
                 await _lookup();
               }
             },
@@ -115,30 +109,24 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 const Text(
-                                  'Enter your Student ID and birthdate to see your requests, including completed clearances.',
+                                  'Enter your reference number to see your clearance status.',
                                 ),
                                 const SizedBox(height: 24),
                                 AppTextField(
-                                  controller: _studentId,
+                                  controller: _reference,
                                   enabled: !_busy,
                                   maxLength: 40,
                                   autocorrect: false,
                                   textCapitalization:
                                       TextCapitalization.characters,
-                                  label: 'Student ID',
-                                  validator: validateStudentId,
+                                  label: 'Reference number',
+                                  validator: (value) =>
+                                      (value?.trim().isEmpty ?? true)
+                                      ? 'Enter your reference number.'
+                                      : null,
                                   onChanged: (_) => _clearResults(),
                                 ),
                                 const SizedBox(height: 12),
-                                BirthdateField(
-                                  value: _birthdate,
-                                  enabled: !_busy,
-                                  onChanged: (date) {
-                                    _clearResults();
-                                    setState(() => _birthdate = date);
-                                  },
-                                ),
-                                const SizedBox(height: 24),
                                 PrimaryButton(
                                   label: _busy ? 'Checking...' : 'Check Status',
                                   isLoading: _busy,
@@ -149,6 +137,15 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => showDialog<void>(
+                                context: context,
+                                builder: (_) => const FindReferencesDialog(),
+                              ),
+                        child: const Text('Find my reference number'),
                       ),
                       if (_busy)
                         const Padding(
@@ -174,7 +171,8 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                           padding: EdgeInsets.only(top: 24),
                           child: EmptyState(
                             title: 'No matching requests found.',
-                            message: 'Check your Student ID and birthdate.',
+                            message:
+                                'Check your reference number or try again later.',
                             icon: Icons.search_off_outlined,
                           ),
                         ),
@@ -200,11 +198,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                                 ? () async {
                                     await context.push<bool>(
                                       '/student/resubmit',
-                                      extra: StudentResubmission(
-                                        request,
-                                        _studentId.text,
-                                        _birthdate!,
-                                      ),
+                                      extra: StudentResubmission(request),
                                     );
                                     if (mounted) await _lookup();
                                   }

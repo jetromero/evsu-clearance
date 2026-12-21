@@ -27,3 +27,22 @@ verify_jwt = false
 
 [functions.send-notifications]
 verify_jwt = false
+
+# Validates the signed-in user and requires an active, fully set-up Admin.
+[functions.admin-test-email]
+verify_jwt = false
+
+[functions.student-send-otp]
+verify_jwt = false
+
+[functions.student-verify-otp]
+verify_jwt = false
+
+[functions.student-submit-request]
+verify_jwt = false
+
+[functions.student-check-status]
+verify_jwt = false
+
+[functions.student-find-references]
+verify_jwt = false

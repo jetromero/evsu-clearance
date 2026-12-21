@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:evsu_clearance/student/presentation/email_verification.dart';
 
 import 'package:evsu_clearance/app.dart';
 import 'package:evsu_clearance/core/utils/app_error.dart';
@@ -92,6 +93,21 @@ StudentRequest requestFixture({
 });
 
 class FakeStudentRepository implements StudentRepository {
+  @override
+  Future<String> sendOtp(
+    String email, {
+    String purpose = 'submit',
+    String website = '',
+  }) async => 'challenge';
+  @override
+  Future<String> verifyOtp(
+    String email,
+    String id,
+    String code, {
+    String purpose = 'submit',
+  }) async => 'verified-token';
+  @override
+  Future<void> findReferences(String token) async {}
   StudentOptions configuredOptions = options;
   final resubmissions = <StudentSubmission>[];
   String? resubmittedId;
@@ -130,11 +146,8 @@ class FakeStudentRepository implements StudentRepository {
   }
 
   @override
-  Future<List<StudentRequest>> checkStatus(
-    String studentId,
-    DateTime birthdate,
-  ) async {
-    lookups.add('${studentId.trim()}:${dateOnly(birthdate)}');
+  Future<List<StudentRequest>> checkStatus(String studentId) async {
+    lookups.add(studentId.trim());
     if (failLookup) {
       throw const AppException(
         'Too many status checks. Wait 15 minutes before trying again.',
@@ -163,6 +176,7 @@ Future<void> open(
     ),
   );
   await tester.pumpAndSettle();
+  addTearDown(() async => tester.pumpWidget(const SizedBox()));
 }
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
@@ -174,7 +188,10 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 
 Finder field(String label) => find.descendant(
   of: find.byWidgetPredicate(
-    (widget) => widget is AppTextField && widget.label == label,
+    (widget) =>
+        widget is AppTextField &&
+        (widget.label == label ||
+            (label == 'Student ID' && widget.label == 'Reference number')),
   ),
   matching: find.byType(TextFormField),
 );
@@ -187,21 +204,23 @@ Future<void> select(WidgetTester tester, String label, String value) async {
   await tap(tester, find.text(value).last);
 }
 
-Future<void> birthdate(WidgetTester tester) async {
-  final dateField = find.byType(BirthdateField);
-  await tester.ensureVisible(dateField);
-  final callback = tester.widget<BirthdateField>(dateField).onChanged;
-  // Exercise form validation/state without coupling these tests to the SDK's
-  // localized calendar UI. A separate test checks the real date-picker bounds.
-  callback(DateTime(2000, 1, 2));
+Future<void> verifyEmail(WidgetTester tester) async {
+  await tap(tester, find.text('Send verification code'));
+  await tester.enterText(
+    find
+        .descendant(of: find.byType(OtpField), matching: find.byType(TextField))
+        .first,
+    '123456',
+  );
   await tester.pumpAndSettle();
 }
 
 Future<void> fillIdentity(WidgetTester tester) async {
   await tester.enterText(field('Student ID'), '2026-001');
   await tester.enterText(field('Full name'), 'Student Example');
-  await birthdate(tester);
+
   await tester.enterText(field('Email'), 'student@example.invalid');
+  await verifyEmail(tester);
   await select(tester, 'Program', 'BSIT - Information Technology');
   await select(tester, 'Academic term', 'AY 2026-2027, First semester');
 }
@@ -224,7 +243,7 @@ void main() {
       await open(tester, repository);
       await tap(tester, find.text('Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       await tap(tester, find.text('Correct and resubmit'));
       expect(find.text('Return your library book.'), findsOneWidget);
@@ -233,6 +252,7 @@ void main() {
       expect(find.text('Program'), findsNothing);
       await tester.enterText(field('Full name'), 'Corrected Student');
       await tester.enterText(field('Email'), 'corrected@example.invalid');
+      await verifyEmail(tester);
       await select(tester, 'Reason', 'Financial Difficulties');
       await select(tester, 'Destination course', 'BSED - Education');
       await tap(tester, find.text('Resubmit request'));
@@ -248,7 +268,7 @@ void main() {
       repository.failSubmit = false;
       await tap(tester, find.text('Resubmit request'));
       expect(repository.resubmittedId, 'request');
-      expect(repository.resubmissions.single.studentId, '2026-001');
+      expect(repository.resubmissions.single.studentId, '');
       expect(repository.resubmissions.single.programId, 'program-a');
       expect(repository.resubmissions.single.kind, StudentKind.shiftee);
       expect(repository.submissions, isEmpty);
@@ -272,7 +292,7 @@ void main() {
     await open(tester, repository);
     await tap(tester, find.text('Check status'));
     await tester.enterText(field('Student ID'), '2026-001');
-    await birthdate(tester);
+
     await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
     await tap(tester, find.text('Correct and resubmit'));
     await tester.enterText(field('Full name'), 'Correction');
@@ -350,7 +370,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tap(tester, find.text('Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       await tester.ensureVisible(find.byType(QrImageView));
       await tester.pumpAndSettle();
@@ -369,7 +389,7 @@ void main() {
         final body = StudentSubmission(
           studentId: ' ab123 ',
           name: ' Name ',
-          birthdate: DateTime(2000, 1, 2),
+          verificationToken: 'verified-token',
           email: 'student@example.invalid',
           programId: 'a',
           termId: 'term',
@@ -378,22 +398,22 @@ void main() {
           reasonId: 'stale-reason',
           destinationId: 'stale-destination',
           otherReason: 'stale-text',
-        ).toRpc();
-        expect(body['p_student_id'], 'AB123');
-        expect(body['p_birthdate'], '2000-01-02');
+        ).toDetails();
+        expect(body['student_id'], 'AB123');
+        expect(body.containsKey('birthdate'), false);
         expect(
-          body['p_student_type_code'],
+          body['student_type_code'],
           kind == StudentKind.graduated ? 'alumni' : kind.type,
         );
-        expect(body['p_reason_id'], isNull);
-        expect(body['p_destination_program_id'], isNull);
-        expect(body['p_other_reason'], isNull);
+        expect(body['reason_id'], isNull);
+        expect(body['destination_program_id'], isNull);
+        expect(body['other_reason'], isNull);
       }
     },
   );
 
   testWidgets(
-    'No-login request validates identity, birthdate and consent before submitting',
+    'No-login request validates identity, email and consent before submitting',
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
@@ -401,7 +421,7 @@ void main() {
       await select(tester, 'Student status', 'Graduating');
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions, isEmpty);
-      expect(find.text('Choose your birthdate.'), findsOneWidget);
+      expect(find.byType(BirthdateField), findsNothing);
       expect(find.text('Your consent is required to submit.'), findsOneWidget);
       await fillIdentity(tester);
       await tap(tester, find.byType(CheckboxListTile));
@@ -514,7 +534,7 @@ void main() {
   });
 
   testWidgets(
-    'Check Status requires both credentials and clears results when credentials change',
+    'Check Status requires a reference and clears results when credentials change',
     (tester) async {
       final repository = FakeStudentRepository();
       await open(tester, repository);
@@ -522,9 +542,9 @@ void main() {
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(repository.lookups, isEmpty);
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
-      expect(repository.lookups.single, '2026-001:2000-01-02');
+      expect(repository.lookups.single, '2026-001');
       expect(find.text('EVSU-7K3M9Q2X'), findsOneWidget);
       expect(find.text('Custom School Office'), findsOneWidget);
       final topFirst = tester.getTopLeft(find.text('Accountant Designate')).dy;
@@ -549,7 +569,7 @@ void main() {
     await open(tester, repository);
     await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
     await tester.enterText(field('Student ID'), '2026-001');
-    await birthdate(tester);
+
     await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
     expect(find.textContaining('Wait 15 minutes'), findsOneWidget);
     expect(find.byType(RequestTimeline), findsNothing);
@@ -566,7 +586,7 @@ void main() {
       await open(tester, repository);
       await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(find.byType(RequestTimeline), findsNWidgets(2));
       expect(find.text('Completion date: Oct 28, 2026'), findsOneWidget);
@@ -595,16 +615,11 @@ void main() {
     },
   );
 
-  testWidgets('Birthdate picker does not allow future dates', (tester) async {
+  testWidgets('Status collects only the reference number', (tester) async {
     await open(tester, FakeStudentRepository());
     await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
-    await tap(tester, find.text('Choose date'));
-    final picker = tester.widget<CalendarDatePicker>(
-      find.byType(CalendarDatePicker),
-    );
-    expect(picker.firstDate, DateTime(1900));
-    expect(picker.lastDate, DateUtils.dateOnly(DateTime.now()));
-    await tap(tester, find.text('Cancel'));
+    expect(field('Reference number'), findsOneWidget);
+    expect(find.byType(BirthdateField), findsNothing);
   });
 
   testWidgets(
@@ -621,7 +636,7 @@ void main() {
       await refresh.onRefresh();
       expect(repository.lookups, isEmpty);
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tester.ensureVisible(
         find.widgetWithText(FilledButton, 'Check Status'),
       );
@@ -649,10 +664,7 @@ void main() {
         const Offset(0, 600),
       );
       await tester.pumpAndSettle();
-      expect(repository.lookups, [
-        '2026-001:2000-01-02',
-        '2026-001:2000-01-02',
-      ]);
+      expect(repository.lookups, ['2026-001', '2026-001']);
       expect(find.text('Completion date: Oct 28, 2026'), findsOneWidget);
     },
   );
@@ -706,7 +718,7 @@ void main() {
       await open(tester, repository);
       await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(
         calls.any(
@@ -770,7 +782,7 @@ void main() {
       await open(tester, repository);
       await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
       await tester.enterText(field('Student ID'), '2026-001');
-      await birthdate(tester);
+
       await tap(tester, find.widgetWithText(FilledButton, 'Check Status'));
       expect(find.text(reference), findsOneWidget);
       await tap(tester, find.byTooltip('Copy reference code'));

@@ -44,7 +44,7 @@ void main() {
   StudentSubmission submission(StudentKind kind) => StudentSubmission(
     studentId: ' 2026-abc ',
     name: ' Corrected Student ',
-    birthdate: DateTime(2000, 1, 2),
+    verificationToken: 'verified-token',
     email: 'student@example.invalid',
     programId: 'fixed-origin',
     termId: 'closed-term',
@@ -68,15 +68,15 @@ void main() {
           await repo.resubmit('existing-request', submission(kind)),
           'EVSU-ABC23456',
         );
-        expect(path, '/rest/v1/rpc/resubmit_clearance_request');
-        expect(body['p_request_id'], 'existing-request');
-        expect(body['p_student_id'], '2026-ABC');
-        expect(body['p_birthdate'], '2000-01-02');
-        expect(body['p_student_name'], 'Corrected Student');
-        expect(body['p_privacy_consent'], true);
-        expect(body['p_reason_id'], kind.needsSurvey ? 'other' : null);
+        expect(path, '/functions/v1/student-submit-request');
+        expect(body['request_id'], 'existing-request');
+        expect(body['details']['student_id'], '2026-ABC');
+        expect(body['verification_token'], 'verified-token');
+        expect(body['details']['student_name'], 'Corrected Student');
+        expect(body['details']['privacy_consent'], true);
+        expect(body['details']['reason_id'], kind.needsSurvey ? 'other' : null);
         expect(
-          body['p_destination_program_id'],
+          body['details']['destination_program_id'],
           kind == StudentKind.shiftee ? 'destination' : null,
         );
         for (final key in [
@@ -94,7 +94,8 @@ void main() {
   test(
     'An unavailable or already resumed request never produces a success receipt',
     () async {
-      response = {'accepted': false, 'message': 'Request unavailable.'};
+      status = 400;
+      response = {'message': 'Request unavailable.'};
       await expectLater(
         SupabaseStudentRepository(
           client,

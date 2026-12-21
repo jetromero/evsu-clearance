@@ -35,12 +35,13 @@ class StudentOptions {
   final Set<String> activeTypes;
 }
 
-// These values remain in memory; birthdates never go into navigation URLs.
+// Verification tokens remain in memory, never navigation URLs or local storage.
 class StudentSubmission {
   const StudentSubmission({
     required this.studentId,
     required this.name,
-    required this.birthdate,
+    required this.verificationToken,
+    this.website = '',
     required this.email,
     required this.programId,
     required this.termId,
@@ -51,26 +52,23 @@ class StudentSubmission {
     this.destinationId,
   });
   final String studentId, name, email, programId, termId;
-  final DateTime birthdate;
+  final String verificationToken, website;
   final StudentKind kind;
   final bool consent;
   final String? reasonId, otherReason, destinationId;
 
-  Map<String, dynamic> toRpc({String? pushToken}) => {
-    'p_student_id': studentId.trim().toUpperCase(),
-    'p_student_name': name.trim(),
-    'p_birthdate': dateOnly(birthdate),
-    'p_email': email.trim(),
-    'p_program_id': programId,
-    'p_academic_term_id': termId,
-    'p_student_type_code': kind.type,
-    'p_undergraduate_category': kind.category,
-    'p_privacy_consent': consent,
-    'p_privacy_notice_version': 'student-v2',
-    'p_device_push_token': pushToken,
-    'p_reason_id': kind.needsSurvey ? reasonId : null,
-    'p_other_reason': kind.needsSurvey ? otherReason : null,
-    'p_destination_program_id': kind == StudentKind.shiftee
+  Map<String, dynamic> toDetails() => {
+    'student_id': studentId.trim().toUpperCase(),
+    'student_name': name.trim(),
+    'program_id': programId,
+    'academic_term_id': termId,
+    'student_type_code': kind.type,
+    'undergraduate_category': kind.category,
+    'privacy_consent': consent,
+    'privacy_notice_version': 'student-v2',
+    'reason_id': kind.needsSurvey ? reasonId : null,
+    'other_reason': kind.needsSurvey ? otherReason : null,
+    'destination_program_id': kind == StudentKind.shiftee
         ? destinationId
         : null,
   };
@@ -139,8 +137,6 @@ class StudentRequest {
 
 // Passed in memory only: never put student credentials into a route URL.
 class StudentResubmission {
-  const StudentResubmission(this.request, this.studentId, this.birthdate);
+  const StudentResubmission(this.request);
   final StudentRequest request;
-  final String studentId;
-  final DateTime birthdate;
 }

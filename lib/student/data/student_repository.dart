@@ -2,18 +2,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_provider.dart';
-import '../../core/notifications/notification_service.dart';
+import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils/app_error.dart';
 import '../domain/student_clearance.dart';
 
 abstract class StudentRepository {
   Future<StudentOptions> loadOptions();
+  Future<String> sendOtp(
+    String email, {
+    String purpose = 'submit',
+    String website = '',
+  });
+  Future<String> verifyOtp(
+    String email,
+    String id,
+    String code, {
+    String purpose = 'submit',
+  });
+  Future<void> findReferences(String token);
   Future<String> submit(StudentSubmission submission);
   Future<String> resubmit(String requestId, StudentSubmission submission);
-  Future<List<StudentRequest>> checkStatus(
-    String studentId,
-    DateTime birthdate,
-  );
+  Future<List<StudentRequest>> checkStatus(String reference);
 }
 
 final studentRepositoryProvider = Provider<StudentRepository>(
@@ -84,34 +94,79 @@ class SupabaseStudentRepository implements StudentRepository {
     );
   }
 
-  @override
-  Future<String> submit(StudentSubmission submission) async {
+  // Random identifier is supplementary; server-enforced IP limits remain primary.
+  static final Future<String> _deviceId = (() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('student_lookup_device');
+    if (saved != null) return saved;
+    final r = Random.secure();
+    final h = List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
+    final id =
+        '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+    await prefs.setString('student_lookup_device', id);
+    return id;
+  })();
+
+  Future<Map<String, dynamic>> _invoke(
+    String name,
+    Map<String, dynamic> body,
+  ) async {
     try {
-      final token =
-          pushToken ?? await NotificationService.instance.requestToken();
-      final result = await _client.rpc(
-        'submit_clearance_request',
-        params: submission.toRpc(pushToken: token),
-      );
-      if (result is Map && result['reference_code'] is String) {
-        await NotificationService.instance.rememberStudent(
-          submission.studentId,
-          dateOnly(submission.birthdate),
-        );
-        return result['reference_code'] as String;
-      }
-      throw const AppException(
-        'Submission was not confirmed. Use Check Status before trying again.',
-      );
-    } on PostgrestException catch (error) {
-      if (error.code == 'P0001') {
-        // Database validation messages are deliberately safe for students.
-        throw AppException(error.message);
-      }
-      throw const AppException(
-        'Submission could not be confirmed. Check your details or use Check Status before trying again.',
+      final response = await _client.functions.invoke(name, body: body);
+      return Map<String, dynamic>.from(response.data as Map);
+    } on FunctionException catch (error) {
+      final details = error.details;
+      throw AppException(
+        details is Map && details['message'] is String
+            ? details['message'] as String
+            : 'Student services are temporarily unavailable.',
       );
     }
+  }
+
+  @override
+  Future<String> sendOtp(
+    String email, {
+    String purpose = 'submit',
+    String website = '',
+  }) async {
+    final data = await _invoke('student-send-otp', {
+      'email': email.trim().toLowerCase(),
+      'purpose': purpose,
+      'website': website,
+    });
+    return data['verification_id'] as String;
+  }
+
+  @override
+  Future<String> verifyOtp(
+    String email,
+    String id,
+    String code, {
+    String purpose = 'submit',
+  }) async {
+    final data = await _invoke('student-verify-otp', {
+      'email': email.trim().toLowerCase(),
+      'verification_id': id,
+      'code': code,
+      'purpose': purpose,
+    });
+    return data['verification_token'] as String;
+  }
+
+  @override
+  Future<void> findReferences(String token) async {
+    await _invoke('student-find-references', {'verification_token': token});
+  }
+
+  @override
+  Future<String> submit(StudentSubmission submission) async {
+    final data = await _invoke('student-submit-request', {
+      'verification_token': submission.verificationToken,
+      'details': submission.toDetails(),
+      'website': submission.website,
+    });
+    return data['reference_code'] as String;
   }
 
   @override
@@ -119,68 +174,29 @@ class SupabaseStudentRepository implements StudentRepository {
     String requestId,
     StudentSubmission submission,
   ) async {
-    try {
-      final token =
-          pushToken ?? await NotificationService.instance.requestToken();
-      final params = submission.toRpc(pushToken: token)
-        ..remove('p_program_id')
-        ..remove('p_academic_term_id')
-        ..remove('p_student_type_code')
-        ..remove('p_undergraduate_category')
-        ..['p_request_id'] = requestId;
-      final result = await _client.rpc(
-        'resubmit_clearance_request',
-        params: params,
-      );
-      if (result is Map &&
-          result['accepted'] == true &&
-          result['reference_code'] is String) {
-        await NotificationService.instance.rememberStudent(
-          submission.studentId,
-          dateOnly(submission.birthdate),
-        );
-        return result['reference_code'] as String;
-      }
-      throw const AppException(
-        'This request cannot be resubmitted right now. Return to Check Status and refresh before trying again.',
-      );
-    } on PostgrestException catch (error) {
-      throw AppException(
-        error.code == 'P0001'
-            ? error.message
-            : 'Resubmission could not be confirmed. Check Status before trying again.',
-      );
-    }
+    final data = await _invoke('student-submit-request', {
+      'request_id': requestId,
+      'verification_token': submission.verificationToken,
+      'details': submission.toDetails(),
+      'website': submission.website,
+    });
+    return data['reference_code'] as String;
   }
 
   @override
-  Future<List<StudentRequest>> checkStatus(
-    String studentId,
-    DateTime birthdate,
-  ) async {
-    final result = await _client.rpc(
-      'get_student_clearance_history',
-      params: {
-        'p_student_id': studentId.trim().toUpperCase(),
-        'p_birthdate': dateOnly(birthdate),
-      },
-    );
-    if (result is! Map || result['requests'] is! List) {
-      throw const AppException('Status could not be loaded. Please try again.');
-    }
-    if (result['temporarily_unavailable'] == true) {
+  Future<List<StudentRequest>> checkStatus(String reference) async {
+    try {
+      final data = await _invoke('student-check-status', {
+        'reference': reference.trim(),
+        'device_id': await _deviceId,
+      });
+      return (data['requests'] as List)
+          .map((r) => StudentRequest(Map<String, dynamic>.from(r as Map)))
+          .toList();
+    } catch (_) {
       throw const AppException(
-        'Too many status checks. Wait 15 minutes before trying again.',
+        'Unable to find this request. Check your reference number or try again later.',
       );
     }
-    if ((result['requests'] as List).isNotEmpty) {
-      await NotificationService.instance.rememberStudent(
-        studentId,
-        dateOnly(birthdate),
-      );
-    }
-    return (result['requests'] as List)
-        .map((r) => StudentRequest(Map<String, dynamic>.from(r as Map)))
-        .toList();
   }
 }

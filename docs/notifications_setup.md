@@ -4,8 +4,10 @@ This phase adds staff login alerts, daily signatory reminders at **8 AM Philippi
 time**, and student emails for submission, verification, every approval, rejection,
 resubmission, and final completion. There is no SMS.
 
-Firebase Cloud Messaging (FCM) sends push notifications. Resend sends application
-email. Your existing Supabase Auth email settings still handle invites and password
+Firebase Cloud Messaging (FCM) sends push notifications. One shared sender uses
+Resend or SMTP for application email. Follow the [email provider setup and Admin test guide](email_setup.md)
+for Resend, Gmail app passwords, daily limits, and switching providers.
+Your existing Supabase Auth email settings still handle invites and password
 resets; configuring Resend below does not change those settings.
 
 The code is ready locally. You must supply your project's configuration and deploy
@@ -72,12 +74,13 @@ with a stable idempotency key for retries. Emails contain plain text.
 
 ## 4. Add Supabase Edge Function secrets
 
-Open your Supabase project → **Edge Functions → Secrets**. Add these four secrets:
+Open your Supabase project → **Edge Functions → Secrets**. For Resend add these secrets:
 
 | Name | Value |
 | --- | --- |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | The entire private service-account JSON from step 2 |
 | `RESEND_API_KEY` | Your Resend sending API key |
+| `EMAIL_PROVIDER` | `resend` (use the email guide for `smtp`) |
 | `NOTIFICATION_FROM_EMAIL` | Your verified sender, such as `EVSU Clearance <clearance@YOUR-VERIFIED-DOMAIN>` |
 | `NOTIFICATION_WORKER_SECRET` | A new random secret used only by the notification scheduler |
 

@@ -152,7 +152,7 @@ void main() {
         lessThanOrEqualTo(72),
       );
       await tap(tester, find.byType(RequestRow));
-      expect(find.text('Jan 2, 2000'), findsOneWidget);
+      expect(find.text('Jan 2, 2000'), findsNothing);
       await tap(tester, find.widgetWithText(FilledButton, 'Verify'));
       await tap(tester, find.text('Cancel'));
       expect(repo.verifications, 0);

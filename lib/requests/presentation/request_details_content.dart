@@ -36,8 +36,6 @@ class RequestDetailsContent extends StatelessWidget {
     });
     final fields = <String, String>{
       'Student ID': data['student_id'] as String? ?? '',
-      if (data['birthdate'] != null)
-        'Birthdate': displayDate(data['birthdate'] as String),
       if (data['email'] != null) 'Email': data['email'] as String,
       'Student type': row.studentTypeLabel,
       'Term': (data['academic_terms'] as Map?)?['name'] as String? ?? '',

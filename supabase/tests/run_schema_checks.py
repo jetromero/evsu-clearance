@@ -1491,6 +1491,8 @@ try:
     from deficiency_checks import run as run_deficiency_checks
     run_deficiency_checks(globals())
 
+    from student_identity_checks import run as run_identity_checks
+    run_identity_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

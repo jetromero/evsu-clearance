@@ -129,8 +129,8 @@ void main() {
           );
           expect(find.text('Review rejection'), findsNothing);
           expect(find.byType(StatusTimeline), findsOneWidget);
-          expect(find.text('Birthdate'), findsOneWidget);
-          expect(find.text('Jan 2, 2000'), findsOneWidget);
+          expect(find.text('Birthdate'), findsNothing);
+          expect(find.text('Jan 2, 2000'), findsNothing);
           if (status == 'rejected') {
             await tester.ensureVisible(find.text('Rejected by Library'));
             expect(find.text('Return the library book.'), findsOneWidget);

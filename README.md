@@ -1,5 +1,8 @@
 # EVSU Ormoc Student Clearance
 
+Application email supports Resend and Gmail SMTP. Follow the
+[provider setup and Admin email test guide](docs/email_setup.md).
+
 Flutter app for web and Android, compatible with iOS. Web is the primary platform
 for staff, Registrar, and Admin. See the [Chrome setup, package audit, hosting, and
 web test guide](docs/web_support.md). Staff, Registrar, and Admin share
@@ -208,3 +211,5 @@ Xcode and the Flutter iOS toolchain; Windows cannot build the iPhone app.
 On a Mac, run `flutter doctor`, `flutter pub get`, start an iOS simulator or
 connect a signed iPhone, prepare the public settings, then use `flutter devices`
 and `flutter run -d DEVICE_ID --dart-define-from-file=.dart_tool/public_config.json`.
+
+Student verification and deployment: [student identity setup](docs/student_identity_setup.md).

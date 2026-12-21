@@ -16,7 +16,7 @@ class RegistrarRequest {
   String get reference => data['reference_code'] as String;
   String get name => data['student_name'] as String;
   String get studentId => data['student_id'] as String;
-  String get birthdate => displayDate(data['birthdate'] as String);
+  String get birthdate => displayDate(data['birthdate'] as String?);
   String get email => data['email'] as String;
   String get submitted => displayDate(data['submitted_at'] as String);
   String get program => (data['programs'] as Map)['name'] as String;

@@ -10,7 +10,7 @@ export interface StudentEmailEvent {
 export const studentEmailFooter =
   "You received this because a clearance request was submitted with this email address. If this isn't you, contact the Registrar.";
 const instructions =
-  "Open the EVSU Clearance app and tap Check status. You'll need your Student ID and birthdate.";
+  "Open the EVSU Clearance website or app and check your status with your reference number.";
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
