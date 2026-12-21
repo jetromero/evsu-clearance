@@ -205,7 +205,7 @@ Future<void> select(WidgetTester tester, String label, String value) async {
 }
 
 Future<void> verifyEmail(WidgetTester tester) async {
-  await tap(tester, find.text('Send verification code'));
+  await tap(tester, find.text('Send code'));
   await tester.enterText(
     find
         .descendant(of: find.byType(OtpField), matching: find.byType(TextField))
@@ -226,6 +226,24 @@ Future<void> fillIdentity(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'Reference recovery verifies email then shows only inbox confirmation',
+    (tester) async {
+      await open(tester, FakeStudentRepository());
+      await tap(tester, find.text('Check status'));
+      await tap(tester, find.text('Find my reference number'));
+      await tester.enterText(field('Email'), 'student@example.com');
+      await verifyEmail(tester);
+      await tap(tester, find.text('Email my references'));
+      expect(
+        find.textContaining('Check your inbox for your reference numbers.'),
+        findsOneWidget,
+      );
+      expect(field('Email'), findsNothing);
+      expect(find.byType(OtpField), findsNothing);
+    },
+  );
+
   testWidgets(
     'Rejected request resubmits with fixed identity and same reference, then refreshes status',
     (tester) async {
@@ -422,7 +440,14 @@ void main() {
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions, isEmpty);
       expect(find.byType(BirthdateField), findsNothing);
-      expect(find.text('Your consent is required to submit.'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Submit request'),
+            )
+            .onPressed,
+        isNull,
+      );
       await fillIdentity(tester);
       await tap(tester, find.byType(CheckboxListTile));
       expect(find.text('Your consent is required to submit.'), findsNothing);

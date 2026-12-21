@@ -187,7 +187,7 @@ class SupabaseStudentRepository implements StudentRepository {
   Future<List<StudentRequest>> checkStatus(String reference) async {
     try {
       final data = await _invoke('student-check-status', {
-        'reference': reference.trim(),
+        'reference': normalizeReference(reference),
         'device_id': await _deviceId,
       });
       return (data['requests'] as List)
@@ -199,4 +199,17 @@ class SupabaseStudentRepository implements StudentRepository {
       );
     }
   }
+}
+
+// New references accept arbitrary casing and omitted separators. Keep legacy
+// references verbatim apart from case so previously issued codes still work.
+String normalizeReference(String value) {
+  final compact = value.trim().toUpperCase().replaceAll('-', '');
+  if (RegExp(
+    r'^EVSU[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$',
+  ).hasMatch(compact)) {
+    final code = compact.substring(4);
+    return 'EVSU-${code.substring(0, 4)}-${code.substring(4, 8)}-${code.substring(8)}';
+  }
+  return value.trim().toUpperCase();
 }

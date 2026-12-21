@@ -491,7 +491,9 @@ class _RequestClearanceScreenState
                   : 'Submit request',
               isLoading: _busy,
               icon: Icons.send_outlined,
-              onPressed: _busy || !available ? null : () => _submit(options),
+              onPressed: _busy || !available || _verificationToken == null
+                  ? null
+                  : () => _submit(options),
             ),
           ],
           const SizedBox(height: 12),

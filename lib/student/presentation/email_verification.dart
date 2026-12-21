@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../core/widgets/otp_field.dart';
+import '../../core/widgets/inline_message.dart';
+import '../../core/widgets/design_widgets.dart';
+export '../../core/widgets/otp_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -46,6 +49,7 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
       _error = null;
     });
     widget.onVerified(null);
+    setState(() => _verified = false);
     try {
       final id = await ref
           .read(studentRepositoryProvider)
@@ -148,18 +152,18 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
       ),
       if (_verified) ...[
         const Text('Email verified'),
-        TextButton(
+        AppTextButton(
           onPressed: widget.enabled && !_busy && _remaining == 0 ? _send : null,
           child: const Text('Verify again'),
         ),
       ] else ...[
-        TextButton(
+        AppTextButton(
           onPressed: widget.enabled && !_busy && _remaining == 0 ? _send : null,
           child: Text(
             _remaining > 0
                 ? 'Resend code in ${_remaining}s'
                 : _id == null
-                ? 'Send verification code'
+                ? 'Send code'
                 : 'Resend code',
           ),
         ),
@@ -172,97 +176,15 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
               if (value.length == 6) _verify();
             },
           ),
-          TextButton(
+          AppTextButton(
             onPressed: widget.enabled && !_busy ? _verify : null,
             child: const Text('Verify email'),
           ),
         ],
       ],
       if (_busy) const LinearProgressIndicator(),
-      if (_error != null)
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+      if (_error != null) InlineMessage(_error!, isError: true),
     ],
-  );
-}
-
-class OtpField extends StatefulWidget {
-  const OtpField({super.key, required this.onChanged, required this.enabled});
-  final ValueChanged<String> onChanged;
-  final bool enabled;
-  @override
-  State<OtpField> createState() => _OtpFieldState();
-}
-
-class _OtpFieldState extends State<OtpField> {
-  final _digits = List.generate(6, (_) => TextEditingController());
-  final _focus = List.generate(6, (_) => FocusNode());
-  @override
-  void dispose() {
-    for (final c in _digits) {
-      c.dispose();
-    }
-    for (final f in _focus) {
-      f.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 4,
-    runSpacing: 4,
-    children: List.generate(
-      6,
-      (i) => SizedBox(
-        width: 44,
-        height: 52,
-        child: Focus(
-          onKeyEvent: (_, event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.backspace &&
-                _digits[i].text.isEmpty &&
-                i > 0) {
-              _digits[i - 1].clear();
-              _focus[i - 1].requestFocus();
-              widget.onChanged(_digits.map((c) => c.text).join());
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: TextField(
-            controller: _digits[i],
-            focusNode: _focus[i],
-            enabled: widget.enabled,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            autofillHints: i == 0 ? const [AutofillHints.oneTimeCode] : null,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            decoration: InputDecoration(
-              counterText: '',
-              semanticCounterText: 'Code digit ${i + 1}',
-            ),
-            onChanged: (value) {
-              if (value.length > 1) {
-                final start = value.length == 6 ? 0 : i;
-                for (var j = 0; j < value.length && start + j < 6; j++) {
-                  _digits[start + j].text = value[j];
-                }
-                _focus[(start + value.length).clamp(0, 5)].requestFocus();
-              } else if (value.isNotEmpty && i < 5) {
-                _focus[i + 1].requestFocus();
-              }
-              widget.onChanged(_digits.map((c) => c.text).join());
-            },
-          ),
-        ),
-      ),
-    ),
   );
 }
 
@@ -276,7 +198,7 @@ class FindReferencesDialog extends ConsumerStatefulWidget {
 class _FindReferencesDialogState extends ConsumerState<FindReferencesDialog> {
   final _email = TextEditingController();
   String? _token, _message;
-  bool _busy = false;
+  bool _busy = false, _sent = false;
   @override
   void dispose() {
     _email.dispose();
@@ -292,54 +214,57 @@ class _FindReferencesDialogState extends ConsumerState<FindReferencesDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            EmailVerification(
-              emailController: _email,
-              purpose: 'recover',
-              enabled: !_busy,
-              onVerified: (v) => setState(() => _token = v),
-            ),
+            if (!_sent)
+              EmailVerification(
+                emailController: _email,
+                purpose: 'recover',
+                enabled: !_busy,
+                onVerified: (v) => setState(() => _token = v),
+              ),
             if (_message != null) Text(_message!),
-            PrimaryButton(
-              label: 'Email my references',
-              isLoading: _busy,
-              onPressed: _token == null || _busy
-                  ? null
-                  : () async {
-                      setState(() => _busy = true);
-                      try {
-                        await ref
-                            .read(studentRepositoryProvider)
-                            .findReferences(_token!);
-                        if (mounted) {
-                          setState(
-                            () => _message =
-                                'Check your inbox for your reference numbers.',
-                          );
+            if (!_sent)
+              PrimaryButton(
+                label: 'Email my references',
+                isLoading: _busy,
+                onPressed: _token == null || _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        try {
+                          await ref
+                              .read(studentRepositoryProvider)
+                              .findReferences(_token!);
+                          if (mounted) {
+                            setState(() {
+                              _sent = true;
+                              _message =
+                                  'Check your inbox for your reference numbers. If you do not see the email, check Spam.';
+                            });
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            setState(
+                              () => _message = e is AppException
+                                  ? e.message
+                                  : 'Could not send the email. Try again.',
+                            );
+                          }
+                        } finally {
+                          if (mounted) {
+                            setState(() {
+                              _busy = false;
+                              _token = null;
+                            });
+                          }
                         }
-                      } catch (e) {
-                        if (mounted) {
-                          setState(
-                            () => _message = e is AppException
-                                ? e.message
-                                : 'Could not send the email. Try again.',
-                          );
-                        }
-                      } finally {
-                        if (mounted) {
-                          setState(() {
-                            _busy = false;
-                            _token = null;
-                          });
-                        }
-                      }
-                    },
-            ),
+                      },
+              ),
           ],
         ),
       ),
     ),
     actions: [
-      TextButton(
+      AppTextButton(
         onPressed: _busy ? null : () => Navigator.pop(context),
         child: const Text('Close'),
       ),
