@@ -130,6 +130,54 @@ functions. The Phase 2 migration creates these functions and tables when applied
 Supabase. All its tables have Row Level Security enabled. Staff login uses Supabase
 Auth now; account management also requires the deployed Phase 3 Edge Functions.
 
+## Run or build the website
+
+Web and Android both read `SUPABASE_URL` and `SUPABASE_ANON_KEY` using
+`String.fromEnvironment` at compile time. A plain `flutter run -d chrome` supplies
+neither value, so student services and staff sign-in are disabled. The working
+Android build already received these public settings when it was compiled.
+
+Use the git-ignored `env/web.json` for the website. It contains only the two public
+values. For a fresh checkout:
+
+```powershell
+Copy-Item env/web.example.json env/web.json
+```
+
+Replace its placeholders with your project URL and public publishable/anon key.
+Do not overwrite an existing configured file with the example. Then run:
+
+```powershell
+flutter run -d chrome --web-port=7357 --dart-define-from-file=env/web.json
+```
+
+Build the release website with:
+
+```powershell
+flutter build web --dart-define-from-file=env/web.json
+python tool/check_release_secrets.py build/web
+```
+
+The output is `build/web`. Stop and restart Flutter after changing the JSON;
+hot reload cannot replace compile-time settings. `env/web.json` survives
+`flutter clean`. The `.env` file is not a Flutter asset and is never bundled.
+The JSON file is a compiler input, not a deployed asset; its two public values
+are included in the compiled app. Server credentials stay in Edge Functions.
+
+To refresh the web file from your existing local `.env`, export only the validated
+public settings (never pass the whole `.env` to Flutter):
+
+```powershell
+dart run tool/prepare_public_config.dart
+Copy-Item .dart_tool/public_config.json env/web.json
+```
+
+Test at `http://localhost:7357`: the configuration warnings should disappear,
+student form options should load, and staff sign-in should reach Supabase.
+Refresh the browser and check the same behavior. In browser Network tools, verify
+no `.env` or `env/web.json` asset is requested. If an Edge Function reports CORS,
+ensure its existing allowed origins include `http://localhost:7357`.
+
 ## Run on an Android phone
 
 1. Install Flutter and Android Studio (with the Android SDK). Run

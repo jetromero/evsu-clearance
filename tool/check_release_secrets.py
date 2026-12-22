@@ -1,6 +1,7 @@
-"""Check app inputs or an APK for known server credentials; never print values.
+"""Check app inputs, a web output directory, or an APK for known server credentials; never print values.
 
 Source: python tool/check_release_secrets.py
+Web:    python tool/check_release_secrets.py build/web
 APK:    python tool/check_release_secrets.py build/app/outputs/flutter-apk/app-release.apk
 This is a targeted release check, not proof against every possible secret format.
 """
@@ -77,8 +78,12 @@ def source_entries():
 def main():
     if len(sys.argv) == 1:
         return check(source_entries())
+    if len(sys.argv) == 2 and Path(sys.argv[1]).is_dir():
+        folder = Path(sys.argv[1])
+        return check((path.relative_to(folder).as_posix(), path.read_bytes())
+                     for path in sorted(folder.rglob('*')) if path.is_file())
     if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():
-        print('Usage: python tool/check_release_secrets.py [path/to/app-release.apk]')
+        print('Usage: python tool/check_release_secrets.py [build/web | path/to/app-release.apk]')
         return 1
     try:
         with zipfile.ZipFile(sys.argv[1]) as apk:

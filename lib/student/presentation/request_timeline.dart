@@ -1,6 +1,7 @@
 import '../../deficiencies/deficiency_details.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
+import '../../student/data/request_choices.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -166,6 +167,13 @@ class RequestTimeline extends StatelessWidget {
               const SizedBox(height: 12),
               if (!completed) ReferenceCodeRow(code: request.reference),
               const SizedBox(height: 24),
+              Text(
+                'Documents requested: ${requestedDocuments(request.data).isEmpty ? 'Not recorded' : requestedDocuments(request.data)}',
+              ),
+              Text(
+                'Purpose: ${requestedPurpose(request.data).isEmpty ? 'Not recorded' : requestedPurpose(request.data)}',
+              ),
+              const SizedBox(height: 12),
               ...progress,
               if (request.status == 'rejected' && onResubmit != null) ...[
                 const Text(

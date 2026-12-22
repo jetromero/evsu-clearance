@@ -102,7 +102,7 @@ class SupabaseStaffRepository implements StaffRepository {
   static const _columns =
       'id,reference_code,student_name,student_id,'
       'submitted_at,registrar_verified_at,student_type_code,undergraduate_category,current_step_order,'
-      'programs(name),academic_terms(name),'
+      'programs(name),academic_terms(name),purpose_id,purpose_label,purpose_other_text,request_documents(document_type_id,label),'
       // Requests also link back to their current approval through
       // current_step_exists. Name the request_id relationship so Supabase
       // returns the whole sequence without an ambiguous-relationship error.

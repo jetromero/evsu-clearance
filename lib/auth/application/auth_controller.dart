@@ -237,7 +237,14 @@ String? accessRedirect(AccessState state, String path) {
               (path == '/registrar/final' ||
                   RegExp(r'^/registrar/reject/[^/]+$').hasMatch(path))) ||
           (profile.role == StaffRole.admin &&
-              (path == '/admin/create' || path == '/admin/reassign'));
+              (path == '/admin/create' ||
+                  path == '/admin/reassign' ||
+                  const {
+                    '/admin/reassign/positions',
+                    '/admin/reassign/document_types',
+                    '/admin/reassign/clearance_purposes',
+                    '/admin/reassign/consent',
+                  }.contains(path)));
       return allowed ? null : home;
   }
 }

@@ -65,11 +65,13 @@ void main() {
       );
       final link = find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Positions'),
+        matching: find.text('Setup'),
       );
       await tester.ensureVisible(link);
       await tester.pumpAndSettle();
       await tester.tap(link);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Positions'));
       await tester.pumpAndSettle();
       Future<void> choose(String label, String option) async {
         final field = find.byWidgetPredicate(

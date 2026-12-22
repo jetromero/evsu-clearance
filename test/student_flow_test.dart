@@ -1,3 +1,4 @@
+import 'package:evsu_clearance/student/data/request_choices.dart';
 import 'dart:async';
 import 'package:evsu_clearance/student/presentation/email_verification.dart';
 
@@ -168,6 +169,23 @@ Future<void> open(
       retry: (_, _) => null,
       overrides: [
         studentRepositoryProvider.overrideWithValue(repository),
+        requestChoicesProvider.overrideWith(
+          (ref) async => RequestChoices(
+            [
+              {'id': 'doc', 'label': 'TOR'},
+            ],
+            [
+              {
+                'id': 'purpose',
+                'label': 'Employment',
+                'requires_other_text': false,
+              },
+            ],
+            'v1',
+            'Non-transferable clearance and QR.',
+            'Academic standing information is processed.',
+          ),
+        ),
         offlineProvider.overrideWith(
           (ref) => connection ?? Stream.value(false),
         ),
@@ -226,6 +244,42 @@ Future<void> fillIdentity(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Request requires documents, purpose and both consent choices', (
+    tester,
+  ) async {
+    final repository = FakeStudentRepository();
+    await open(tester, repository);
+    await tap(tester, find.text('Request clearance'));
+    await select(tester, 'Student status', 'Graduating');
+    await fillIdentity(tester);
+    await tap(tester, find.text('Submit request'));
+    expect(repository.submissions, isEmpty);
+    expect(find.text('Choose at least one document.'), findsOneWidget);
+    expect(find.text('Choose a purpose.'), findsOneWidget);
+    expect(find.text('Accept the terms to submit.'), findsOneWidget);
+    await tap(tester, find.widgetWithText(CheckboxListTile, 'TOR'));
+    await select(tester, 'Purpose', 'Employment');
+    await tap(
+      tester,
+      find.widgetWithText(
+        CheckboxListTile,
+        'I accept the terms and conditions.',
+      ),
+    );
+    await tap(
+      tester,
+      find.widgetWithText(
+        CheckboxListTile,
+        'I have read the notice and consent to processing my data for clearance.',
+      ),
+    );
+    await tap(tester, find.text('Submit request'));
+    expect(repository.submissions.single.toDetails()['document_type_ids'], [
+      'doc',
+    ]);
+    expect(repository.submissions.single.toDetails()['purpose_id'], 'purpose');
+    expect(repository.submissions.single.toDetails()['terms_version'], 'v1');
+  });
   testWidgets(
     'Reference recovery verifies email then shows only inbox confirmation',
     (tester) async {
@@ -275,7 +329,22 @@ void main() {
       await select(tester, 'Destination course', 'BSED - Education');
       await tap(tester, find.text('Resubmit request'));
       expect(repository.resubmissions, isEmpty);
-      await tap(tester, find.byType(CheckboxListTile));
+      await tap(tester, find.widgetWithText(CheckboxListTile, 'TOR'));
+      await select(tester, 'Purpose', 'Employment');
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I accept the terms and conditions.',
+        ),
+      );
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I have read the notice and consent to processing my data for clearance.',
+        ),
+      );
       repository.failSubmit = true;
       await tap(tester, find.text('Resubmit request'));
       expect(find.text('Resubmission unavailable.'), findsOneWidget);
@@ -332,7 +401,22 @@ void main() {
       await tap(tester, find.text("Request clearance"));
       await select(tester, 'Student status', 'Graduated');
       await fillIdentity(tester);
-      await tap(tester, find.byType(CheckboxListTile));
+      await tap(tester, find.widgetWithText(CheckboxListTile, 'TOR'));
+      await select(tester, 'Purpose', 'Employment');
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I accept the terms and conditions.',
+        ),
+      );
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I have read the notice and consent to processing my data for clearance.',
+        ),
+      );
       await tap(tester, find.text('Submit request'));
       expect(
         find.textContaining('Submission could not be accepted.'),
@@ -373,12 +457,12 @@ void main() {
       expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
       expect(find.text('Check status'), findsOneWidget);
       expect(
-        find.textContaining('EVSU Ormoc will use your identity'),
+        find.textContaining('Academic standing information is processed.'),
         findsNothing,
       );
       await tap(tester, find.text('Read full notice'));
       expect(
-        find.textContaining('EVSU Ormoc will use your identity'),
+        find.textContaining('Academic standing information is processed.'),
         findsOneWidget,
       );
       await tap(tester, find.widgetWithText(TextButton, 'Close'));
@@ -449,7 +533,22 @@ void main() {
         isNull,
       );
       await fillIdentity(tester);
-      await tap(tester, find.byType(CheckboxListTile));
+      await tap(tester, find.widgetWithText(CheckboxListTile, 'TOR'));
+      await select(tester, 'Purpose', 'Employment');
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I accept the terms and conditions.',
+        ),
+      );
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I have read the notice and consent to processing my data for clearance.',
+        ),
+      );
       expect(find.text('Your consent is required to submit.'), findsNothing);
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions.single.kind, StudentKind.graduating);
@@ -468,7 +567,22 @@ void main() {
       await tap(tester, find.text("Request clearance"));
       await select(tester, 'Student status', 'Shiftee');
       await fillIdentity(tester);
-      await tap(tester, find.byType(CheckboxListTile));
+      await tap(tester, find.widgetWithText(CheckboxListTile, 'TOR'));
+      await select(tester, 'Purpose', 'Employment');
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I accept the terms and conditions.',
+        ),
+      );
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I have read the notice and consent to processing my data for clearance.',
+        ),
+      );
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions, isEmpty);
       expect(find.text('Choose reason.'), findsOneWidget);
@@ -507,7 +621,22 @@ void main() {
       expect(find.text('Destination course'), findsNothing);
       expect(field('Other reason'), findsNothing);
       await select(tester, 'Reason', 'Financial Difficulties');
-      await tap(tester, find.byType(CheckboxListTile));
+      await tap(tester, find.widgetWithText(CheckboxListTile, 'TOR'));
+      await select(tester, 'Purpose', 'Employment');
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I accept the terms and conditions.',
+        ),
+      );
+      await tap(
+        tester,
+        find.widgetWithText(
+          CheckboxListTile,
+          'I have read the notice and consent to processing my data for clearance.',
+        ),
+      );
       await tap(tester, find.text('Submit request'));
       expect(repository.submissions.single.destinationId, isNull);
       expect(repository.submissions.single.otherReason, isNull);

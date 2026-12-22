@@ -251,16 +251,34 @@ Future<T?> showAppBottomSheet<T>({
   bool isDismissible = true,
   bool enableDrag = true,
   BoxConstraints? constraints,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: isScrollControlled,
-  useSafeArea: useSafeArea,
-  useRootNavigator: useRootNavigator,
-  isDismissible: isDismissible,
-  enableDrag: enableDrag,
-  constraints: constraints,
-  builder: (context) => AppBottomSheet(child: builder(context)),
-);
+}) {
+  if (MediaQuery.sizeOf(context).width >= AppTheme.expandedBreakpoint) {
+    return showDialog<T>(
+      context: context,
+      useRootNavigator: useRootNavigator,
+      useSafeArea: useSafeArea,
+      barrierDismissible: isDismissible,
+      builder: (context) => Dialog(
+        constraints: AppTheme.modalConstraints,
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: constraints ?? const BoxConstraints(),
+          child: AppBottomSheet(child: builder(context)),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    useRootNavigator: useRootNavigator,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    constraints: constraints,
+    builder: (context) => AppBottomSheet(child: builder(context)),
+  );
+}
 
 class AppFocusRing extends StatefulWidget {
   const AppFocusRing({super.key, required this.child});

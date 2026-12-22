@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -47,6 +46,7 @@ import 'staff/presentation/staff_request_screen.dart';
 import 'staff/data/staff_repository.dart';
 import 'student/presentation/check_status_screen.dart';
 import 'student/domain/student_clearance.dart';
+import 'admin/presentation/request_setup_screen.dart';
 import 'admin/presentation/reassign_position_screen.dart';
 import 'student/presentation/request_clearance_screen.dart';
 import 'requests/presentation/request_list_screen.dart';
@@ -73,6 +73,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   Uri? _lastLink;
   final _rootNavigatorKey = GlobalKey<NavigatorState>();
   String? _restoringLocation;
+  String _pageTitle = 'EVSU Clearance';
 
   String? _redirect(BuildContext context, GoRouterState state) {
     // Unknown URLs need the friendly error page, including when signed out.
@@ -219,8 +220,34 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
             routes: [
               GoRoute(
                 path: '/admin/reassign',
-                builder: (context, state) =>
-                    const ReassignPositionScreen(isRoleTab: true),
+                builder: (context, state) => const RequestSetupScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'positions',
+                    builder: (context, state) => const ReassignPositionScreen(),
+                  ),
+                  GoRoute(
+                    path: 'document_types',
+                    builder: (context, state) => const RequestSetupEditor(
+                      title: 'Document types',
+                      table: 'document_types',
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'clearance_purposes',
+                    builder: (context, state) => const RequestSetupEditor(
+                      title: 'Purposes',
+                      table: 'clearance_purposes',
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'consent',
+                    builder: (context, state) => const RequestSetupEditor(
+                      title: 'Terms and privacy text',
+                      table: 'consent',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -371,18 +398,13 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   }
 
   void _updatePageTitle() {
-    // Router notifications can arrive during a frame. Update the browser after
-    // the active route settles, without rebuilding the navigation tree.
+    // Redirects may notify during build; update Flutter's Title after the frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      SystemChrome.setApplicationSwitcherDescription(
-        ApplicationSwitcherDescription(
-          label: pageTitleForPath(
-            _router.routerDelegate.currentConfiguration.uri.path,
-          ),
-          primaryColor: AppTheme.canvas.toARGB32(),
-        ),
+      final title = pageTitleForPath(
+        _router.routerDelegate.currentConfiguration.uri.path,
       );
+      if (title != _pageTitle) setState(() => _pageTitle = title);
     });
   }
 
@@ -470,7 +492,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: 'EVSU Clearance',
+    title: _pageTitle,
     scaffoldMessengerKey: _messenger,
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,

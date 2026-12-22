@@ -14,6 +14,10 @@ Future<bool> showAppConfirmDialog(
     await showDialog<bool>(
       context: context,
       builder: (context) => Dialog(
+        constraints:
+            MediaQuery.sizeOf(context).width >= AppTheme.expandedBreakpoint
+            ? AppTheme.modalConstraints
+            : null,
         child: Padding(
           padding: AppTheme.dialogPadding,
           child: Column(

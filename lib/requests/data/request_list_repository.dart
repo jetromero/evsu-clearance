@@ -6,6 +6,7 @@ import '../../auth/domain/staff_profile.dart';
 import '../../core/config/supabase_provider.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/utils/csv_export.dart';
+import '../../student/data/request_choices.dart';
 import '../../student/domain/student_clearance.dart';
 
 class RequestListRow {
@@ -68,7 +69,7 @@ class SupabaseRequestListRepository implements RequestListRepository {
         .from('clearance_requests')
         .select(
           'id,reference_code,student_id,student_name,student_type_code,'
-          'undergraduate_category,status,current_step_order,submitted_at,completed_at,programs(name)',
+          'undergraduate_category,status,current_step_order,submitted_at,completed_at,programs(name),purpose_label,purpose_other_text,request_documents(label)',
         )
         .eq('academic_term_id', termId)
         .order('submitted_at')
@@ -93,6 +94,8 @@ String requestsCsv(String term, List<RequestListRow> rows) => encodeCsv([
     'Status',
     'Submitted',
     'Completed',
+    'Documents requested',
+    'Purpose',
   ],
   for (final row in rows)
     [
@@ -106,5 +109,7 @@ String requestsCsv(String term, List<RequestListRow> rows) => encodeCsv([
       row.status,
       displayDate(row.data['submitted_at'] as String?),
       displayDate(row.data['completed_at'] as String?),
+      requestedDocuments(row.data),
+      requestedPurpose(row.data),
     ],
 ]);

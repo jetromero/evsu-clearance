@@ -47,8 +47,13 @@ npx.cmd --yes supabase@2 functions deploy student-check-status
 npx.cmd --yes supabase@2 functions deploy student-find-references
 npx.cmd --yes supabase@2 functions deploy send-notifications
 npx.cmd --yes supabase@2 functions deploy login-alert
-flutter run -d chrome --web-port 7357
+flutter run -d chrome --web-port=7357 --dart-define-from-file=env/web.json
 ```
+
+Use the configured public-only `env/web.json` described in the README. Stop any
+older Flutter run before using this command: browser refresh and hot reload do
+not add missing compile-time settings to an already running build. A run without
+these settings opens the screens but cannot contact Supabase.
 
 The public functions do not require a student account. CORS allows only configured
 browser origins. SQL RPCs are service-role only. The verification table has RLS

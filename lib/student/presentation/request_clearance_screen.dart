@@ -1,6 +1,8 @@
 import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
+import '../data/request_choices.dart';
+import '../../core/widgets/terms_consent_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -39,12 +41,13 @@ class _RequestClearanceScreenState
   String? _verificationToken;
   StudentKind? _kind;
   String? _program, _term, _reason, _destination;
+  final _purposeOther = TextEditingController();
+  final _documents = <String>{};
+  String? _purpose, _acceptedTermsVersion;
+  bool _termsAccepted = false;
   bool _consent = false;
   bool _busy = false;
   String? _error, _reference;
-
-  static const _privacyNotice =
-      'EVSU Ormoc will use your identity, email, program, academic standing information, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email. Contact the Registrar about corrections or privacy concerns.';
 
   bool get _resubmitting => widget.resubmission != null;
 
@@ -64,7 +67,14 @@ class _RequestClearanceScreenState
 
   @override
   void dispose() {
-    for (final controller in [_studentId, _name, _email, _other, _website]) {
+    for (final controller in [
+      _studentId,
+      _name,
+      _email,
+      _other,
+      _website,
+      _purposeOther,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -100,7 +110,11 @@ class _RequestClearanceScreenState
         programId: _program ?? '',
         termId: _term ?? '',
         kind: _kind!,
-        consent: _consent,
+        consent: _consent && _termsAccepted,
+        documentTypeIds: _documents.toList(),
+        purposeId: _purpose,
+        purposeOtherText: _purposeOther.text.trim(),
+        consentVersion: _acceptedTermsVersion,
         reasonId: _reason,
         otherReason: other ? _other.text.trim() : null,
         destinationId: _destination,
@@ -144,7 +158,10 @@ class _RequestClearanceScreenState
                       _term != null)) ||
               _reason != null ||
               _destination != null ||
-              _consent),
+              _consent ||
+              _termsAccepted ||
+              _documents.isNotEmpty ||
+              _purpose != null),
       showSignOut: false,
       child: Column(
         children: [
@@ -209,7 +226,7 @@ class _RequestClearanceScreenState
         children: [
           const SectionHeader(title: 'Data privacy notice'),
           const SizedBox(height: 12),
-          const Text(_privacyNotice),
+          Text(ref.read(requestChoicesProvider).asData?.value.privacy ?? ''),
           const SizedBox(height: 16),
           AppTextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -255,12 +272,14 @@ class _RequestClearanceScreenState
   );
 
   Widget _requestForm(StudentOptions options) {
+    final choices = ref.watch(requestChoicesProvider);
     final kinds = StudentKind.values
         .where((k) => options.activeTypes.contains(k.type))
         .toList();
     final available =
-        _resubmitting ||
-        (options.programs.isNotEmpty && options.terms.isNotEmpty);
+        choices.hasValue &&
+        (_resubmitting ||
+            (options.programs.isNotEmpty && options.terms.isNotEmpty));
     return Form(
       key: _form,
       child: Column(
@@ -385,6 +404,84 @@ class _RequestClearanceScreenState
                 enabled: !_busy,
                 onChanged: (value) => setState(() => _term = value),
               ),
+            const SizedBox(height: 12),
+            choices.when(
+              loading: () =>
+                  const LoadingSkeleton(label: 'Loading request choices'),
+              error: (_, _) => Column(
+                children: [
+                  const InlineMessage(
+                    'Could not load documents and consent text.',
+                    isError: true,
+                  ),
+                  AppTextButton(
+                    onPressed: () => ref.invalidate(requestChoicesProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+              data: (choices) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHeader(
+                    title: 'Documents requested',
+                    compact: true,
+                  ),
+                  FormField<Set<String>>(
+                    validator: (_) => _documents.isEmpty
+                        ? 'Choose at least one document.'
+                        : null,
+                    builder: (field) => Column(
+                      children: [
+                        for (final document in choices.documents)
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(document['label'] as String),
+                            value: _documents.contains(document['id']),
+                            onChanged: _busy
+                                ? null
+                                : (value) => setState(() {
+                                    if (value == true) {
+                                      _documents.add(document['id'] as String);
+                                    } else {
+                                      _documents.remove(document['id']);
+                                    }
+                                    field.didChange(_documents);
+                                  }),
+                          ),
+                        if (field.hasError)
+                          Text(
+                            field.errorText!,
+                            style: AppTheme.errorText(context),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppSelectField<String>(
+                    label: 'Purpose',
+                    initialValue: _purpose,
+                    otherController: _purposeOther,
+                    otherLabel: 'Other purpose',
+                    options: choices.purposes
+                        .map(
+                          (p) => AppSelectOption(
+                            value: p['id'] as String,
+                            label: p['label'] as String,
+                            requiresText: p['requires_other_text'] == true,
+                          ),
+                        )
+                        .toList(),
+                    validator: (value) =>
+                        value == null ? 'Choose a purpose.' : null,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _purpose = value),
+                  ),
+                ],
+              ),
+            ),
             if (_kind?.needsSurvey ?? false) ...[
               const SizedBox(height: 24),
               Column(
@@ -447,6 +544,22 @@ class _RequestClearanceScreenState
                         child: const Text('Read full notice'),
                       ),
                     ),
+                    if (choices.asData?.value case final texts?)
+                      TermsConsentRow(
+                        accepted:
+                            _termsAccepted &&
+                            _acceptedTermsVersion == texts.version,
+                        terms: texts.terms,
+                        version: texts.version,
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() {
+                                _termsAccepted = value;
+                                _acceptedTermsVersion = value
+                                    ? texts.version
+                                    : null;
+                              }),
+                      ),
                     FormField<bool>(
                       initialValue: _consent,
                       autovalidateMode: AutovalidateMode.onUserInteraction,

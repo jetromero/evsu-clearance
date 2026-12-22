@@ -1493,6 +1493,8 @@ try:
 
     from student_identity_checks import run as run_identity_checks
     run_identity_checks(globals())
+    from document_choices_checks import run as run_document_checks
+    run_document_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

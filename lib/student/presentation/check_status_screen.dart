@@ -77,7 +77,6 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     showTitle: false,
     alwaysShowBack: true,
     busy: _busy,
-    hasUnsavedChanges: () => _reference.text.isNotEmpty,
     showSignOut: false,
     child: Column(
       children: [

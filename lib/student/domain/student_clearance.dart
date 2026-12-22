@@ -47,6 +47,10 @@ class StudentSubmission {
     required this.termId,
     required this.kind,
     required this.consent,
+    this.documentTypeIds = const [],
+    this.purposeId,
+    this.purposeOtherText,
+    this.consentVersion,
     this.reasonId,
     this.otherReason,
     this.destinationId,
@@ -56,6 +60,8 @@ class StudentSubmission {
   final StudentKind kind;
   final bool consent;
   final String? reasonId, otherReason, destinationId;
+  final List<String> documentTypeIds;
+  final String? purposeId, purposeOtherText, consentVersion;
 
   Map<String, dynamic> toDetails() => {
     'student_id': studentId.trim().toUpperCase(),
@@ -65,7 +71,11 @@ class StudentSubmission {
     'student_type_code': kind.type,
     'undergraduate_category': kind.category,
     'privacy_consent': consent,
-    'privacy_notice_version': 'student-v2',
+    'privacy_notice_version': consentVersion ?? 'student-v2',
+    'terms_version': consentVersion,
+    'document_type_ids': documentTypeIds,
+    'purpose_id': purposeId,
+    'purpose_other_text': purposeOtherText,
     'reason_id': kind.needsSurvey ? reasonId : null,
     'other_reason': kind.needsSurvey ? otherReason : null,
     'destination_program_id': kind == StudentKind.shiftee

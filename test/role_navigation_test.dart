@@ -49,7 +49,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final labels = switch (role) {
-        StaffRole.admin => ['Staff', 'Requests', 'Analytics', 'Positions'],
+        StaffRole.admin => ['Staff', 'Requests', 'Analytics', 'Setup'],
         StaffRole.registrar => ['Verify', 'Confirm', 'Requests', 'Analytics'],
         StaffRole.staff => ['Pending', 'History'],
       };
@@ -98,7 +98,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Positions');
+    await selectTab(tester, 'Setup');
+    await tester.tap(find.widgetWithText(ListTile, 'Positions'));
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byWidgetPredicate(
         (w) => w is AppSelectField && w.label == 'Position',
@@ -108,7 +110,7 @@ void main() {
     await tester.tap(find.text('Accountant Designate').last);
     await tester.pumpAndSettle();
     await selectTab(tester, 'Staff');
-    await selectTab(tester, 'Positions');
+    await selectTab(tester, 'Setup');
     expect(find.text('Accountant Designate'), findsOneWidget);
     expect(find.text('Current holders: Test Staff'), findsOneWidget);
     expect(find.text('Discard changes?'), findsNothing);
@@ -215,6 +217,10 @@ void main() {
         '/admin/requests',
         '/admin/analytics',
         '/admin/reassign',
+        '/admin/reassign/positions',
+        '/admin/reassign/document_types',
+        '/admin/reassign/clearance_purposes',
+        '/admin/reassign/consent',
       ],
       StaffRole.registrar: [
         '/registrar',

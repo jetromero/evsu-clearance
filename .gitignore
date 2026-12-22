@@ -63,3 +63,6 @@ supabase/secrets.env
 **/*.jks
 **/*.keystore
 **/*.p12
+
+# Local web build settings (public values only).
+/env/web.json

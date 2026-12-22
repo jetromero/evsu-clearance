@@ -4,6 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Single source of brand colors, typography, shapes, and component styles.
 abstract final class AppTheme {
+  static const studentContentMaxWidth = 560.0;
+  static const expandedBreakpoint = 840.0;
+  static const modalConstraints = BoxConstraints(maxWidth: 480);
+
   // Provisional maroon until the school confirms its official brand color.
   // DESIGN.md tokens. Legacy aliases below keep existing screens on one theme.
   static ButtonStyle plainIconButtonStyle({Color? foreground}) =>

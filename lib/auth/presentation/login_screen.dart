@@ -67,8 +67,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       title: '',
       alwaysShowBack: true,
       busy: _busy,
-      hasUnsavedChanges: () =>
-          _email.text.isNotEmpty || _password.text.isNotEmpty,
       showSignOut: false,
       child: SingleChildScrollView(
         padding: AppTheme.screenPadding,

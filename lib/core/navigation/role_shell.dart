@@ -57,7 +57,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
         _tab('Staff', Icons.people_outline),
         _tab('Requests', Icons.list_alt_outlined),
         _tab('Analytics', Icons.bar_chart_outlined),
-        _tab('Positions', Icons.swap_horiz),
+        _tab('Setup', Icons.settings_outlined),
       ],
       StaffRole.registrar => [
         _tab('Verify', Icons.fact_check_outlined, count: _verify),

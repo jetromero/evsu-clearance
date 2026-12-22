@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../student/data/request_choices.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/design_widgets.dart';
 import '../../core/widgets/reference_code_row.dart';
@@ -35,6 +36,12 @@ class RequestDetailsContent extends StatelessWidget {
       'history': <Map<String, dynamic>>[],
     });
     final fields = <String, String>{
+      'Documents requested': requestedDocuments(data).isEmpty
+          ? 'Not recorded'
+          : requestedDocuments(data),
+      'Purpose': requestedPurpose(data).isEmpty
+          ? 'Not recorded'
+          : requestedPurpose(data),
       'Student ID': data['student_id'] as String? ?? '',
       if (data['email'] != null) 'Email': data['email'] as String,
       'Student type': row.studentTypeLabel,

@@ -157,7 +157,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       case _StaffAction.reset:
         await _sendReset(profile);
       case _StaffAction.reassign:
-        context.go('/admin/reassign');
+        context.go('/admin/reassign/positions');
       case _StaffAction.removePhoto:
         await _removePhoto(profile);
     }
