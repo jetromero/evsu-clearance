@@ -8,6 +8,7 @@ import '../../student/domain/student_clearance.dart';
 import '../../student/presentation/request_timeline.dart';
 import '../data/request_list_repository.dart';
 import 'request_list_data.dart';
+import 'attachments_section.dart';
 
 /// Shared by executive and signatory detail screens. Private fields are rendered
 /// only when supplied by the role-guarded backend; never fetched for signatories.
@@ -120,6 +121,11 @@ class RequestDetailsContent extends StatelessWidget {
         const SectionHeader(title: 'Progress', compact: true),
         const SizedBox(height: 16),
         StatusTimeline(request: timeline, stepsOnly: true),
+        const SizedBox(height: 24),
+        AttachmentsSection(
+          key: ValueKey(data['id']),
+          requestId: data['id'] as String,
+        ),
       ],
     );
   }

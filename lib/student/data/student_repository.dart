@@ -95,6 +95,7 @@ class SupabaseStudentRepository implements StudentRepository {
   }
 
   // Random identifier is supplementary; server-enforced IP limits remain primary.
+  static Future<String> get attachmentDeviceId => _deviceId;
   static final Future<String> _deviceId = (() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString('student_lookup_device');

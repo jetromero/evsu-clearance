@@ -28,6 +28,9 @@ dependencies:
   image_picker: 1.2.1
   crop_your_image: 2.0.0
   image: 4.5.4
+  file_selector: ^1.1.0
+  url_launcher: ^6.3.2
+  http: ^1.7.0
 
 dev_dependencies:
   image_picker_platform_interface: ^2.11.1

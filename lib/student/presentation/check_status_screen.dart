@@ -17,6 +17,7 @@ import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
 import '../domain/student_clearance.dart';
 import 'request_timeline.dart';
+import '../../requests/presentation/attachments_section.dart';
 
 class CheckStatusScreen extends ConsumerStatefulWidget {
   const CheckStatusScreen({super.key});
@@ -202,6 +203,17 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                                     if (mounted) await _lookup();
                                   }
                                 : null,
+                          ),
+                          const SizedBox(height: 24),
+                          AttachmentsSection(
+                            key: ValueKey(request.reference),
+                            reference: request.reference,
+                            canModify: const {
+                              'submitted',
+                              'in_progress',
+                              'awaiting_final_confirmation',
+                              'rejected',
+                            }.contains(request.status),
                           ),
                           const SizedBox(height: 24),
                         ],
