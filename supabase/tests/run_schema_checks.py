@@ -1495,6 +1495,8 @@ try:
     run_identity_checks(globals())
     from document_choices_checks import run as run_document_checks
     run_document_checks(globals())
+    from attachment_checks import run as run_attachment_checks
+    run_attachment_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

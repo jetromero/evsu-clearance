@@ -46,3 +46,11 @@ verify_jwt = false
 
 [functions.student-find-references]
 verify_jwt = false
+
+# Student reference / staff JWT authorization is checked inside the handler.
+[functions.request-attachments]
+verify_jwt = false
+
+# Server-only cron endpoint, authenticated with NOTIFICATION_WORKER_SECRET.
+[functions.cleanup-request-attachments]
+verify_jwt = false
