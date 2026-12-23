@@ -190,6 +190,34 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
                                   enabled: !_busy && !_confirming,
                                 ),
                                 const SizedBox(height: 24),
+                                SecondaryButton(
+                                  label: 'Approve with hold',
+                                  onPressed: _busy || _confirming
+                                      ? null
+                                      : () async {
+                                          try {
+                                            final saved = await showAddHold(
+                                              context,
+                                              ref,
+                                              request.id,
+                                              'in_progress',
+                                            );
+                                            if (saved && mounted) {
+                                              await _decide(
+                                                request,
+                                                approve: true,
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (mounted) {
+                                              setState(
+                                                () => _error = userMessage(e),
+                                              );
+                                            }
+                                          }
+                                        },
+                                ),
+                                const SizedBox(height: 12),
                                 SectionHeader(
                                   title: 'Your review',
                                   subtitle: request.position,

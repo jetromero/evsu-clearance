@@ -1,3 +1,5 @@
+import '../../core/widgets/comment_row.dart';
+import '../../core/widgets/hold_banner.dart';
 import '../../core/utils/app_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -205,6 +207,41 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                                 : null,
                           ),
                           const SizedBox(height: 24),
+                          if ((request.data['comments'] as List? ?? [])
+                                  .isNotEmpty ||
+                              (request.data['holds'] as List? ?? [])
+                                  .isNotEmpty) ...[
+                            const SectionHeader(
+                              title: 'Comments and holds',
+                              compact: true,
+                            ),
+                            for (final comment
+                                in (request.data['comments'] as List? ?? []))
+                              if (!(request.data['holds'] as List? ?? []).any(
+                                (h) => h['comment_id'] == comment['id'],
+                              ))
+                                CommentRow(
+                                  data: Map<String, dynamic>.from(
+                                    comment as Map,
+                                  ),
+                                ),
+                            for (final hold
+                                in (request.data['holds'] as List? ?? [])) ...[
+                              const SizedBox(height: 12),
+                              HoldBanner(
+                                data: Map<String, dynamic>.from(hold as Map),
+                                body:
+                                    (request.data['comments'] as List? ?? [])
+                                            .where(
+                                              (c) =>
+                                                  c['id'] == hold['comment_id'],
+                                            )
+                                            .firstOrNull?['body']
+                                        as String?,
+                              ),
+                            ],
+                            const SizedBox(height: 24),
+                          ],
                           AttachmentsSection(
                             key: ValueKey(request.reference),
                             reference: request.reference,

@@ -36,6 +36,12 @@ export function renderStudentEmail(event: StudentEmailEvent) {
     ? `Your request is waiting for ${event.next_role} review.`
     : "Your request is waiting for Registrar final confirmation.";
   switch (event.action) {
+    case "note_added":
+      return {
+        subject: "EVSU Clearance: Request note",
+        text: "A signatory added a note. Open the system to view it\n\n" + studentEmailFooter,
+        html: "<p>A signatory added a note. Open the system to view it</p><p>" + studentEmailFooter + "</p>",
+      };
     case "submitted":
       status = "Request submitted";
       next = "The Registrar will verify your request before signatory review.";

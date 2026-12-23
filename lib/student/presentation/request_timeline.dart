@@ -128,7 +128,8 @@ class RequestTimeline extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        if ((data['open_deficiencies'] as List? ?? []).isNotEmpty) ...[
+        if (data['holds'] == null &&
+            (data['open_deficiencies'] as List? ?? []).isNotEmpty) ...[
           SummaryCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1497,6 +1497,8 @@ try:
     run_document_checks(globals())
     from attachment_checks import run as run_attachment_checks
     run_attachment_checks(globals())
+    from comment_hold_checks import run as run_comment_hold_checks
+    run_comment_hold_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

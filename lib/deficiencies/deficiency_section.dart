@@ -7,7 +7,8 @@ import '../core/config/supabase_provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/app_error.dart';
 import '../core/widgets/app_confirm_dialog.dart';
-import '../core/widgets/app_date_picker_field.dart';
+import '../core/widgets/comment_row.dart';
+import '../core/widgets/hold_banner.dart';
 import '../core/widgets/app_select_field.dart';
 import '../core/widgets/app_text_field.dart';
 import '../core/widgets/design_widgets.dart';
@@ -15,7 +16,7 @@ import '../core/widgets/inline_message.dart';
 import '../core/widgets/primary_button.dart';
 import '../core/widgets/secondary_button.dart';
 import '../student/domain/student_clearance.dart';
-import 'deficiency_details.dart';
+
 import 'deficiency_provider.dart';
 
 class DeficiencySection extends ConsumerWidget {
@@ -32,12 +33,12 @@ class DeficiencySection extends ConsumerWidget {
     final state = ref.watch(deficiencyProvider(requestId));
     final profile = ref.watch(authControllerProvider).profile;
     return state.when(
-      loading: () => const Text('Loading deficiencies...'),
+      loading: () => const Text('Loading comments and holds...'),
       error: (e, _) => Column(
         children: [
           InlineMessage(userMessage(e), isError: true),
           SecondaryButton(
-            label: 'Retry deficiencies',
+            label: 'Retry comments and holds',
             onPressed: () => ref.invalidate(deficiencyProvider(requestId)),
           ),
         ],
@@ -67,18 +68,52 @@ class DeficiencySection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Deficiencies', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Comments and holds',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (enabled)
+              SecondaryButton(
+                label: 'Add comment',
+                onPressed: () async {
+                  await showAppBottomSheet<bool>(
+                    context: context,
+                    isScrollControlled: true,
+                    isDismissible: false,
+                    enableDrag: false,
+                    builder: (_) => _DeficiencyForm(
+                      requestId: requestId,
+                      status: status,
+                      types: types,
+                      commentOnly: true,
+                    ),
+                  );
+                  ref.invalidate(deficiencyProvider(requestId));
+                },
+              ),
+            for (final comment in (data['comments'] as List? ?? []))
+              if (!(data['deficiencies'] as List).any(
+                (h) => h['comment_id'] == comment['id'],
+              ))
+                CommentRow(data: Map<String, dynamic>.from(comment as Map)),
             if (editable && types.isNotEmpty)
               SecondaryButton(
-                label: 'Add deficiency',
+                label: 'Add hold',
                 icon: Icons.add,
                 onPressed: () => open(),
               ),
             if ((data['deficiencies'] as List).isEmpty)
-              const Text('No deficiencies recorded.'),
+              const Text('No holds recorded.'),
             for (final row in data['deficiencies'] as List) ...[
               const SizedBox(height: 12),
-              DeficiencyDetails(data: Map<String, dynamic>.from(row as Map)),
+              HoldBanner(
+                data: Map<String, dynamic>.from(row as Map),
+                body:
+                    (data['comments'] as List? ?? [])
+                            .where((c) => c['id'] == row['comment_id'])
+                            .firstOrNull?['body']
+                        as String?,
+              ),
               if (row['resolved_at'] != null)
                 Text(
                   'Resolved · ${displayDate(row['resolved_at'] as String)}',
@@ -86,7 +121,7 @@ class DeficiencySection extends ConsumerWidget {
                 )
               else if (editable &&
                   (profile?.role == StaffRole.registrar ||
-                      (data['allowed'] as List).contains(row['type'])))
+                      profile?.id == row['created_by']))
                 SecondaryButton(
                   label: 'Mark resolved',
                   onPressed: () => open(Map<String, dynamic>.from(row)),
@@ -100,13 +135,38 @@ class DeficiencySection extends ConsumerWidget {
   }
 }
 
+Future<bool> showAddHold(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+  String status,
+) async {
+  final data = await ref.read(deficiencyProvider(id).future);
+  if (!context.mounted) return false;
+  final saved = await showAppBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => _DeficiencyForm(
+      requestId: id,
+      status: status,
+      types: (data['types'] as List).cast<Map<String, dynamic>>(),
+    ),
+  );
+  ref.invalidate(deficiencyProvider(id));
+  return saved == true;
+}
+
 class _DeficiencyForm extends ConsumerStatefulWidget {
   const _DeficiencyForm({
     required this.requestId,
     required this.status,
     required this.types,
     this.item,
+    this.commentOnly = false,
   });
+  final bool commentOnly;
   final String requestId, status;
   final List<Map<String, dynamic>> types;
   final Map<String, dynamic>? item;
@@ -119,7 +179,8 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
   final _fields = List.generate(5, (_) => TextEditingController());
   final _keys = List.generate(5, (_) => GlobalKey());
   String? _type, _error;
-  DateTime? _deadline;
+  String? _semester, _year;
+  bool _proof = false;
   bool _busy = false, _dirty = false, _saved = false;
   bool get _resolving => widget.item != null;
   bool get _academic => widget.types.any(
@@ -139,7 +200,7 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
         await showAppConfirmDialog(
           context,
           title: 'Discard changes?',
-          message: 'Your unsaved deficiency details will be discarded.',
+          message: 'Your unsaved note will be discarded.',
           confirmLabel: 'Discard',
         )) {
       if (mounted) {
@@ -167,11 +228,19 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
     setState(() => _busy = true);
     final accepted = await showAppConfirmDialog(
       context,
-      title: _resolving ? 'Mark deficiency resolved?' : 'Add deficiency?',
+      title: _resolving
+          ? 'Mark hold resolved?'
+          : widget.commentOnly
+          ? 'Add comment?'
+          : 'Add hold?',
       message: _resolving
           ? 'Record that this requirement has been resolved?'
           : 'The student will see these details in Check Status.',
-      confirmLabel: _resolving ? 'Mark resolved' : 'Add deficiency',
+      confirmLabel: _resolving
+          ? 'Mark resolved'
+          : widget.commentOnly
+          ? 'Add comment'
+          : 'Add hold',
     );
     if (!mounted) return;
     if (!accepted) {
@@ -182,22 +251,30 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
       AppHaptics.lightImpact();
       final db = ref.read(supabaseClientProvider)!;
       await db.rpc(
-        _resolving ? 'resolve_request_deficiency' : 'add_request_deficiency',
+        widget.commentOnly
+            ? 'add_request_comment'
+            : _resolving
+            ? 'resolve_request_hold'
+            : 'add_request_hold',
         params: {
-          'p_expected_status': widget.status,
-          'p_remarks': _fields[4].text.trim(),
-          if (_resolving)
-            'p_deficiency_id': widget.item!['id']
-          else ...{
+          if (widget.commentOnly) ...{
             'p_request_id': widget.requestId,
-            'p_type': _type,
-            'p_subject_code': _academic ? _fields[0].text.trim() : null,
-            'p_subject_title': _academic ? _fields[1].text.trim() : null,
-            'p_term_received': _academic ? _fields[2].text.trim() : null,
-            'p_description': _academic ? null : _fields[3].text.trim(),
-            'p_deadline': _academic && _deadline != null
-                ? dateOnly(_deadline!)
-                : null,
+            'p_body': _fields[4].text.trim(),
+          } else ...{
+            'p_expected_status': widget.status,
+            if (_resolving) ...{
+              'p_hold_id': widget.item!['id'],
+              'p_resolution_note': _fields[4].text.trim(),
+            } else ...{
+              'p_request_id': widget.requestId,
+              'p_type_id': _type,
+              'p_body': _fields[4].text.trim(),
+              'p_subject_code': _academic ? _fields[0].text.trim() : null,
+              'p_subject_title': _academic ? _fields[1].text.trim() : null,
+              'p_term_received': _academic ? '$_semester, $_year' : null,
+              'p_days_to_comply': int.tryParse(_fields[3].text),
+              'p_requires_proof': _proof,
+            },
           },
         },
       );
@@ -260,11 +337,15 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  _resolving ? 'Mark resolved' : 'Add deficiency',
+                  _resolving
+                      ? 'Mark resolved'
+                      : widget.commentOnly
+                      ? 'Add comment'
+                      : 'Add hold',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
-                if (!_resolving) ...[
+                if (!_resolving && !widget.commentOnly) ...[
                   AppSelectField<String>(
                     label: 'Type',
                     options: widget.types
@@ -287,35 +368,77 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
                   if (_academic) ...[
                     _field(0, 'Subject code', 100),
                     _field(1, 'Subject title', 300),
-                    _field(2, 'Term received', 200),
-                    AppDatePickerField(
-                      label: 'Deadline (optional)',
-                      required: false,
-                      value: _deadline,
-                      enabled: !_busy,
-                      lastDate: DateTime(2200),
-                      onChanged: (v) => setState(() {
-                        _deadline = v;
-                        _dirty = true;
-                      }),
+                    AppSelectField<String>(
+                      label: 'Semester',
+                      options: const [
+                        AppSelectOption(
+                          value: '1st Semester',
+                          label: '1st Semester',
+                        ),
+                        AppSelectOption(
+                          value: '2nd Semester',
+                          label: '2nd Semester',
+                        ),
+                        AppSelectOption(value: 'Summer', label: 'Summer'),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() {
+                              _semester = v;
+                              _dirty = true;
+                            }),
+                      validator: (v) => v == null ? 'Choose a semester.' : null,
                     ),
-                    if (_deadline != null)
-                      SecondaryButton(
-                        label: 'Clear deadline',
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                _deadline = null;
-                                _dirty = true;
-                              }),
-                      ),
                     const SizedBox(height: 12),
-                  ] else if (_type != null)
-                    _field(3, 'Description', 2000, multiline: true),
+                    AppSelectField<String>(
+                      label: 'School year',
+                      options: List.generate(80, (i) {
+                        final year = DateTime.now().year + 1 - i;
+                        return AppSelectOption(
+                          value: '$year-${year + 1}',
+                          label: '$year-${year + 1}',
+                        );
+                      }),
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() {
+                              _year = v;
+                              _dirty = true;
+                            }),
+                      validator: (v) =>
+                          v == null ? 'Choose a school year.' : null,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    label: 'Days to comply (optional)',
+                    controller: _fields[3],
+                    enabled: !_busy,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() => _dirty = true),
+                    validator: (v) =>
+                        (v ?? '').isEmpty ||
+                            (int.tryParse(v!) != null &&
+                                int.parse(v) >= 0 &&
+                                int.parse(v) <= 3650)
+                        ? null
+                        : 'Enter 0 to 3650 days.',
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Require proof'),
+                    value: _proof,
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() {
+                            _proof = v ?? false;
+                            _dirty = true;
+                          }),
+                  ),
                 ],
                 _field(
                   4,
-                  _resolving ? 'Resolution remarks' : 'Remarks',
+                  _resolving ? 'Resolution note' : 'Details',
                   2000,
                   multiline: true,
                 ),
@@ -325,7 +448,9 @@ class _DeficiencyFormState extends ConsumerState<_DeficiencyForm> {
                       ? 'Saving...'
                       : _resolving
                       ? 'Mark resolved'
-                      : 'Add deficiency',
+                      : widget.commentOnly
+                      ? 'Add comment'
+                      : 'Add hold',
                   isLoading: _busy,
                   onPressed: _busy ? null : _save,
                 ),
