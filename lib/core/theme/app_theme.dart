@@ -4,6 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Single source of brand colors, typography, shapes, and component styles.
 abstract final class AppTheme {
+  static const sidePanelDecoration = BoxDecoration(
+    color: canvas,
+    border: Border(right: BorderSide(color: hairlineSoft)),
+  );
+  static const tableRowDecoration = BoxDecoration(
+    border: Border(bottom: BorderSide(color: hairlineSoft)),
+  );
   static const studentContentMaxWidth = 560.0;
   static const expandedBreakpoint = 840.0;
   static const modalConstraints = BoxConstraints(maxWidth: 480);
@@ -328,7 +335,8 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: color, width: width),
         );
     return ThemeData(
-      hoverColor: Colors.transparent,
+      hoverColor: surfaceSoft,
+      focusColor: maroon.withValues(alpha: .15),
       highlightColor: surfaceSoft,
       splashColor: surfaceSoft,
       useMaterial3: true,

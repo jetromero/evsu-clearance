@@ -1,3 +1,4 @@
+import 'responsive_layout.dart';
 import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,9 @@ class AccountScaffold extends ConsumerStatefulWidget {
     this.floatingActionButton,
     this.bottomBar,
     this.showTitle = true,
+    this.embedded = false,
   });
+  final bool embedded;
   final String title;
   final bool showTitle;
   final Widget child;
@@ -179,6 +182,7 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
   @override
   Widget build(BuildContext context) {
     final showBack =
+        !widget.embedded &&
         !widget.isRoleTab &&
         (widget.alwaysShowBack || GoRouter.of(context).canPop());
     final profile = ref.watch(authControllerProvider).profile;
@@ -226,16 +230,84 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
           ],
         ),
         floatingActionButton: widget.floatingActionButton,
-        body: SafeArea(
-          child: Column(
-            children: [
-              const OfflineBanner(),
-              Expanded(child: widget.child),
-              if (widget.bottomBar != null) widget.bottomBar!,
-            ],
+        body: _desktop(
+          SafeArea(
+            child: Column(
+              children: [
+                const OfflineBanner(),
+                Expanded(
+                  child: AdaptiveShell(
+                    student: !widget.showSignOut,
+                    child: widget.child,
+                  ),
+                ),
+                if (widget.bottomBar != null) widget.bottomBar!,
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _desktop(Widget body) {
+    final profile = ref.watch(authControllerProvider).profile;
+    if (widget.isRoleTab ||
+        widget.embedded ||
+        !widget.showSignOut ||
+        profile == null ||
+        sizeClass(context) != AppSizeClass.expanded) {
+      return body;
+    }
+    final home = profile.role.homePath;
+    final paths = home == '/admin'
+        ? ['/admin', '/admin/requests', '/admin/analytics', '/admin/reassign']
+        : home == '/registrar'
+        ? [
+            '/registrar',
+            '/registrar/final',
+            '/registrar/requests',
+            '/registrar/analytics',
+          ]
+        : ['/staff', '/staff/history'];
+    final labels = home == '/admin'
+        ? ['Staff', 'Requests', 'Analytics', 'Setup']
+        : home == '/registrar'
+        ? ['Verify', 'Confirm', 'Requests', 'Analytics']
+        : ['Pending', 'History'];
+    return Row(
+      children: [
+        SideNavRail(
+          items: [
+            for (final label in labels)
+              NavigationDestination(
+                icon: const Icon(Icons.chevron_right),
+                label: label,
+              ),
+          ],
+          selected: paths
+              .lastIndexWhere(
+                (p) =>
+                    GoRouterState.of(context).uri.path == p ||
+                    GoRouterState.of(context).uri.path.startsWith('$p/'),
+              )
+              .clamp(0, paths.length - 1),
+          onSelected: (i) async {
+            if (widget.busy) return;
+            if ((widget.hasUnsavedChanges?.call() ?? false) &&
+                !await showAppConfirmDialog(
+                  context,
+                  title: 'Discard changes?',
+                  message: 'Leave this page and discard unsaved input?',
+                  confirmLabel: 'Discard',
+                )) {
+              return;
+            }
+            if (mounted) context.go(paths[i]);
+          },
+        ),
+        Expanded(child: body),
+      ],
     );
   }
 }

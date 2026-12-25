@@ -72,6 +72,61 @@ class _AppSelectFieldState<T> extends FormFieldState<T> {
   Future<void> _open() async {
     FocusScope.of(context).unfocus();
     setState(() => _focused = true);
+    if (MediaQuery.sizeOf(context).width >= AppTheme.expandedBreakpoint) {
+      final box = context.findRenderObject() as RenderBox;
+      final overlay =
+          Navigator.of(context).overlay!.context.findRenderObject()
+              as RenderBox;
+      final top = box.localToGlobal(
+        Offset(0, box.size.height),
+        ancestor: overlay,
+      );
+      final picked = await showMenu<T>(
+        context: context,
+        constraints: BoxConstraints(
+          minWidth: box.size.width,
+          maxWidth: box.size.width,
+          maxHeight: 320,
+        ),
+        position: RelativeRect.fromLTRB(
+          top.dx,
+          top.dy,
+          overlay.size.width - top.dx - box.size.width,
+          0,
+        ),
+        items: [
+          for (final option in widget.options)
+            PopupMenuItem(value: option.value, child: Text(option.label)),
+        ],
+      );
+      if (mounted && picked != null) {
+        if (widget.options.any((o) => o.value == picked && o.requiresText)) {
+          final draft = await showAppBottomSheet<_SelectResult<T>>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => _SelectSheet<T>(
+              title: widget.label,
+              options: widget.options,
+              selected: picked,
+              otherText: widget.otherController?.text ?? '',
+              otherLabel: widget.otherLabel,
+            ),
+          );
+          if (mounted && draft != null) {
+            didChange(draft.value);
+            widget.onChanged!(draft.value);
+            widget.otherController?.text = draft.otherText;
+          }
+        } else {
+          didChange(picked);
+          widget.onChanged!(picked);
+        }
+      }
+      if (mounted) {
+        setState(() => _focused = false);
+      }
+      return;
+    }
     final result = await showAppBottomSheet<_SelectResult<T>>(
       context: context,
       isScrollControlled: true,

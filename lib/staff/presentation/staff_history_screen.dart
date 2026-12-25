@@ -1,3 +1,4 @@
+import '../../core/widgets/responsive_layout.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'dart:async';
 
@@ -160,29 +161,39 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
                             'Your saved approvals and rejections appear here.',
                         icon: Icons.history,
                       ),
-                    for (final entry in page.entries) ...[
-                      CompactListRow(
-                        name: entry.name,
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              entry.program,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(_date(entry)),
-                          ],
+                    if (sizeClass(context) == AppSizeClass.expanded)
+                      AppDataTable(
+                        headers: const ['Student', 'Program', 'Action', 'Date'],
+                        rows: [
+                          for (final e in page.entries)
+                            [e.name, e.program, e.action, _date(e)],
+                        ],
+                        onTap: (i) => _showEntry(page.entries[i]),
+                      )
+                    else
+                      for (final entry in page.entries) ...[
+                        CompactListRow(
+                          name: entry.name,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                entry.program,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(_date(entry)),
+                            ],
+                          ),
+                          trailing: StatusBadge(
+                            status: entry.action == 'approved'
+                                ? ClearanceStatus.approved
+                                : ClearanceStatus.rejected,
+                          ),
+                          onTap: () => _showEntry(entry),
                         ),
-                        trailing: StatusBadge(
-                          status: entry.action == 'approved'
-                              ? ClearanceStatus.approved
-                              : ClearanceStatus.rejected,
-                        ),
-                        onTap: () => _showEntry(entry),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
+                        const SizedBox(height: 8),
+                      ],
                     if (_page > 0 || page.totalCount > staffHistoryPageSize)
                       Row(
                         children: [

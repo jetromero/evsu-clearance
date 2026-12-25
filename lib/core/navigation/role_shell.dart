@@ -1,3 +1,4 @@
+import '../widgets/responsive_layout.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,16 +74,29 @@ class _RoleShellState extends ConsumerState<RoleShell> {
 
     return ProfilePhotoPromptHost(
       child: Scaffold(
-        body: widget.navigationShell,
-        bottomNavigationBar: DecoratedBox(
-          decoration: AppTheme.fixedActionBarDecoration,
-          child: NavigationBar(
-            selectedIndex: widget.navigationShell.currentIndex,
-            // Reselecting a tab also preserves its current state.
-            onDestinationSelected: widget.navigationShell.goBranch,
-            destinations: tabs,
-          ),
-        ),
+        body: sizeClass(context) == AppSizeClass.expanded
+            ? Row(
+                children: [
+                  SideNavRail(
+                    items: tabs,
+                    selected: widget.navigationShell.currentIndex,
+                    onSelected: widget.navigationShell.goBranch,
+                  ),
+                  Expanded(child: widget.navigationShell),
+                ],
+              )
+            : widget.navigationShell,
+        bottomNavigationBar: sizeClass(context) == AppSizeClass.expanded
+            ? null
+            : DecoratedBox(
+                decoration: AppTheme.fixedActionBarDecoration,
+                child: NavigationBar(
+                  selectedIndex: widget.navigationShell.currentIndex,
+                  // Reselecting a tab also preserves its current state.
+                  onDestinationSelected: widget.navigationShell.goBranch,
+                  destinations: tabs,
+                ),
+              ),
       ),
     );
   }

@@ -83,6 +83,7 @@ class _VerifyQrScreenState extends ConsumerState<VerifyQrScreen> {
                   const SectionHeader(title: 'Verify QR'),
                   AppTextField(
                     label: 'Reference number',
+                    onSubmitted: _busy ? null : _verify,
                     controller: _reference,
                     enabled: !_busy,
                     autocorrect: false,

@@ -31,7 +31,13 @@ class RequestDetailTarget {
 }
 
 class RequestDetailScreen extends ConsumerStatefulWidget {
-  const RequestDetailScreen({super.key, this.target, this.requestId});
+  const RequestDetailScreen({
+    super.key,
+    this.target,
+    this.requestId,
+    this.onClosed,
+  });
+  final VoidCallback? onClosed;
   final RequestDetailTarget? target;
   final String? requestId;
   @override
@@ -70,6 +76,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.onClosed != null) {
+        widget.onClosed!();
+        return;
+      }
       if (context.canPop()) {
         context.pop();
       } else {
@@ -204,6 +214,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         details?.hasError == false &&
         (verify || complete);
     return AccountScaffold(
+      embedded: widget.onClosed != null,
       title: 'Request details',
       alwaysShowBack: true,
       showSignOut: false,

@@ -1,3 +1,4 @@
+import '../../core/widgets/responsive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,21 +23,25 @@ class RequestSetupScreen extends ConsumerWidget {
     child: ListView(
       padding: AppTheme.screenPadding,
       children: [
-        for (final entry in {
-          'Positions and step order': 'positions',
-          'Delegations': 'delegations',
-          'Hold types': 'hold_types',
-          'Allowed email domains': 'domains',
-          'Settings': 'settings',
-          'Document types': 'document_types',
-          'Purposes': 'clearance_purposes',
-          'Terms and privacy text': 'consent',
-        }.entries)
-          ListTile(
-            title: Text(entry.key),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/admin/reassign/${entry.value}'),
-          ),
+        ResponsiveGrid(
+          children: [
+            for (final entry in {
+              'Positions and step order': 'positions',
+              'Delegations': 'delegations',
+              'Hold types': 'hold_types',
+              'Allowed email domains': 'domains',
+              'Settings': 'settings',
+              'Document types': 'document_types',
+              'Purposes': 'clearance_purposes',
+              'Terms and privacy text': 'consent',
+            }.entries)
+              ListTile(
+                title: Text(entry.key),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/admin/reassign/${entry.value}'),
+              ),
+          ],
+        ),
       ],
     ),
   );

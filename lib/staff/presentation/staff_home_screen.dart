@@ -1,3 +1,4 @@
+import '../../core/widgets/responsive_layout.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -196,35 +197,49 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
               }),
             ),
         ],
-        for (final request in visible) ...[
-          CompactListRow(
-            name: request.name,
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${request.program} \u00b7 ${requestKind(request)?.label ?? 'Student'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  waitingLabel(request, now),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+        if (sizeClass(context) == AppSizeClass.expanded)
+          AppDataTable(
+            headers: const ['Name', 'Reference', 'Program', 'Waiting'],
+            rows: [
+              for (final r in visible)
+                [r.name, r.reference, r.program, waitingLabel(r, now)],
+            ],
+            onTap: (i) {
+              if (!_opening) {
+                _open(visible.elementAt(i));
+              }
+            },
+          )
+        else
+          for (final request in visible) ...[
+            CompactListRow(
+              name: request.name,
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${request.program} \u00b7 ${requestKind(request)?.label ?? 'Student'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    waitingLabel(request, now),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+              trailing: isOverdue(request, now, overdueLimit)
+                  ? const StatusBadge(
+                      status: ClearanceStatus.rejected,
+                      label: 'Overdue',
+                      icon: Icons.schedule,
+                    )
+                  : null,
+              onTap: _opening ? null : () => _open(request),
             ),
-            trailing: isOverdue(request, now, overdueLimit)
-                ? const StatusBadge(
-                    status: ClearanceStatus.rejected,
-                    label: 'Overdue',
-                    icon: Icons.schedule,
-                  )
-                : null,
-            onTap: _opening ? null : () => _open(request),
-          ),
-          const SizedBox(height: 8),
-        ],
+            const SizedBox(height: 8),
+          ],
         if (lastPage > 0)
           Row(
             children: [

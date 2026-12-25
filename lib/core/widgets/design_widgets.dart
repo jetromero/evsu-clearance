@@ -1,3 +1,4 @@
+import 'responsive_layout.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'evsu_logo.dart';
@@ -258,9 +259,7 @@ Future<T?> showAppBottomSheet<T>({
       useRootNavigator: useRootNavigator,
       useSafeArea: useSafeArea,
       barrierDismissible: isDismissible,
-      builder: (context) => Dialog(
-        constraints: AppTheme.modalConstraints,
-        clipBehavior: Clip.antiAlias,
+      builder: (context) => AppDialogOrPanel(
         child: ConstrainedBox(
           constraints: constraints ?? const BoxConstraints(),
           child: AppBottomSheet(child: builder(context)),
