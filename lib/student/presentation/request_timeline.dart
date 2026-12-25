@@ -1,3 +1,4 @@
+import '../../core/widgets/approver_line.dart';
 import '../../deficiencies/deficiency_details.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
@@ -50,13 +51,17 @@ class RequestTimeline extends StatelessWidget {
         date: data['registrar_verified_at'] as String?,
         remarks: verificationRejected ? request.rejection : null,
       ),
-      for (final step in request.steps)
+      for (final step in request.steps) ...[
         _TimelineItem(
           title: step['position'] as String,
           status: stepStatus(step['status'] as String),
           date: step['acted_at'] as String?,
           remarks: step['remarks'] as String?,
         ),
+        if (step['status'] == 'approved' &&
+            (stepsOnly || data['show_approver_names_to_students'] != false))
+          ApproverLine(data: step),
+      ],
       _TimelineItem(
         title: 'Registrar final confirmation',
         status: completed

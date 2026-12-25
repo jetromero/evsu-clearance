@@ -1,4 +1,5 @@
 import 'core/widgets/design_widgets.dart';
+import 'auth/application/web_inactivity_guard.dart';
 import 'profile/presentation/profile_screen.dart';
 import 'profile/data/profile_photo_repository.dart';
 import 'dart:async';
@@ -498,5 +499,7 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     theme: AppTheme.light,
     themeMode: ThemeMode.light,
     routerConfig: _router,
+    builder: (context, child) =>
+        WebInactivityGuard(child: child ?? const SizedBox.shrink()),
   );
 }

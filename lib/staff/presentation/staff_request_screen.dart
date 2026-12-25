@@ -1,3 +1,4 @@
+import '../../core/widgets/approval_pin_sheet.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../deficiencies/deficiency_section.dart';
 import '../../deficiencies/deficiency_provider.dart';
@@ -80,14 +81,33 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
       _error = null;
     });
     try {
-      final status = await ref
-          .read(staffRepositoryProvider)
-          .decide(
-            request.id,
-            request.currentStep,
-            approve: approve,
-            remarks: _remarks.text,
-          );
+      String status;
+      if (approve) {
+        final result = await showApprovalPinSheet(
+          context,
+          ref,
+          requestId: request.id,
+          action: 'approve',
+          rpc: 'review_signatory_clearance_request',
+          params: {
+            'p_request_id': request.id,
+            'p_step_order': request.currentStep,
+            'p_action': 'approve',
+            'p_remarks': _remarks.text,
+          },
+        );
+        if (result == null) return;
+        status = result['status'] as String;
+      } else {
+        status = await ref
+            .read(staffRepositoryProvider)
+            .decide(
+              request.id,
+              request.currentStep,
+              approve: false,
+              remarks: _remarks.text,
+            );
+      }
       if (!mounted) return;
       ref.invalidate(pendingRequestsProvider);
       ref.invalidate(staffHistoryProvider);

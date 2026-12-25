@@ -1,3 +1,5 @@
+import '../../core/widgets/approval_pin_sheet.dart';
+import 'release_section.dart';
 import '../../deficiencies/deficiency_section.dart';
 import '../../deficiencies/deficiency_provider.dart';
 import '../../core/widgets/design_widgets.dart';
@@ -127,9 +129,28 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       _error = null;
     });
     try {
+      final result = await showApprovalPinSheet(
+        context,
+        ref,
+        requestId: _id,
+        action: complete ? 'confirm' : 'verify',
+        rpc: complete
+            ? 'confirm_clearance_completion'
+            : 'review_submitted_clearance_request',
+        params: {'p_request_id': _id, if (!complete) 'p_action': 'verify'},
+      );
+      if (result == null) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _saving = false;
+          });
+        }
+        return;
+      }
       final message = complete
-          ? 'Clearance completed · ${displayDate(await ref.read(registrarFinalRepositoryProvider).confirm(_id))}'
-          : await _verify();
+          ? 'Clearance completed - ${displayDate(result['completed_at'] as String?)}'
+          : 'Request verified. Sent to the first signatory.';
       if (!mounted) return;
       _invalidate();
       ScaffoldMessenger.of(
@@ -163,11 +184,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         });
       }
     }
-  }
-
-  Future<String> _verify() async {
-    await ref.read(registrarRepositoryProvider).verify(_id);
-    return 'Request verified. Sent to the first signatory.';
   }
 
   @override
@@ -270,6 +286,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               RequestDetailsContent(data: data),
+                              if (data['status'] == 'completed')
+                                ReleaseSection(requestId: _id, enabled: !_busy),
                               if (registrar) ...[
                                 const SizedBox(height: 24),
                                 DeficiencySection(

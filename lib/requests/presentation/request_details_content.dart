@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/config/supabase_provider.dart';
+import '../../core/widgets/approver_line.dart';
 import 'package:flutter/material.dart';
 import '../../student/data/request_choices.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,12 +15,12 @@ import 'attachments_section.dart';
 
 /// Shared by executive and signatory detail screens. Private fields are rendered
 /// only when supplied by the role-guarded backend; never fetched for signatories.
-class RequestDetailsContent extends StatelessWidget {
+class RequestDetailsContent extends ConsumerWidget {
   const RequestDetailsContent({super.key, required this.data});
   final Map<String, dynamic> data;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final row = RequestListRow(data);
     final status = data['status'] as String;
     final steps = (data['clearance_approvals'] as List? ?? const [])
@@ -121,6 +124,20 @@ class RequestDetailsContent extends StatelessWidget {
         const SectionHeader(title: 'Progress', compact: true),
         const SizedBox(height: 16),
         StatusTimeline(request: timeline, stepsOnly: true),
+        ref
+            .watch(_approverHistory(data['id'] as String))
+            .when(
+              data: (rows) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final row in rows) ApproverLine(data: row)],
+              ),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => TextButton(
+                onPressed: () =>
+                    ref.invalidate(_approverHistory(data['id'] as String)),
+                child: const Text('Retry approver history'),
+              ),
+            ),
         const SizedBox(height: 24),
         AttachmentsSection(
           key: ValueKey(data['id']),
@@ -130,3 +147,17 @@ class RequestDetailsContent extends StatelessWidget {
     );
   }
 }
+
+final _approverHistory = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, id) async {
+      final db = ref.watch(supabaseClientProvider);
+      if (db == null) return [];
+      return await db
+          .from('clearance_approvals')
+          .select(
+            'approver_name,approver_position,acted_for_name,acted_for_position,acted_at',
+          )
+          .eq('request_id', id)
+          .eq('status', 'approved')
+          .order('step_order');
+    });

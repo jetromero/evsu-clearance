@@ -54,3 +54,6 @@ verify_jwt = false
 # Server-only cron endpoint, authenticated with NOTIFICATION_WORKER_SECRET.
 [functions.cleanup-request-attachments]
 verify_jwt = false
+
+[functions.request-approval-pin]
+verify_jwt = false
