@@ -71,7 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'Positions'));
+      await tester.tap(find.widgetWithText(ListTile, 'Positions and step order'));
       await tester.pumpAndSettle();
       Future<void> choose(String label, String option) async {
         final field = find.byWidgetPredicate(

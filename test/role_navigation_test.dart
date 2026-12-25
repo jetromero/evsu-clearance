@@ -99,7 +99,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await selectTab(tester, 'Setup');
-    await tester.tap(find.widgetWithText(ListTile, 'Positions'));
+    await tester.tap(find.widgetWithText(ListTile, 'Positions and step order'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.byWidgetPredicate(

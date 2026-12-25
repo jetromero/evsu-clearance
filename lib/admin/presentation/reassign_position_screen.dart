@@ -1,3 +1,4 @@
+import '../../core/config/supabase_provider.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,16 @@ import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/admin_repository.dart';
+
+final setupStepsProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+      (ref) async => await ref
+          .watch(supabaseClientProvider)!
+          .from('clearance_steps')
+          .select('student_type_code,step_order,positions(name)')
+          .order('student_type_code')
+          .order('step_order'),
+    );
 
 class ReassignPositionScreen extends ConsumerStatefulWidget {
   const ReassignPositionScreen({super.key, this.isRoleTab = false});
@@ -120,6 +131,29 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
         _position != null || _staff != null || _department != null,
     child: Column(
       children: [
+        ref
+            .watch(setupStepsProvider)
+            .when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => TextButton(
+                onPressed: () => ref.invalidate(setupStepsProvider),
+                child: const Text('Retry step order'),
+              ),
+              data: (rows) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionHeader(
+                    title: 'Configured step order',
+                    compact: true,
+                  ),
+                  for (final r in rows)
+                    Text(
+                      '${r['student_type_code']} ? ${r['step_order']}. ${r['positions']['name']}',
+                    ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,

@@ -245,6 +245,10 @@ String? accessRedirect(AccessState state, String path) {
                     '/admin/reassign/document_types',
                     '/admin/reassign/clearance_purposes',
                     '/admin/reassign/consent',
+                    '/admin/reassign/delegations',
+                    '/admin/reassign/hold_types',
+                    '/admin/reassign/domains',
+                    '/admin/reassign/settings',
                   }.contains(path)));
       return allowed ? null : home;
   }

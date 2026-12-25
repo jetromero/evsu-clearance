@@ -1,3 +1,4 @@
+import 'admin/presentation/setup_management_screen.dart';
 import 'requests/presentation/verify_qr_screen.dart';
 import 'core/widgets/design_widgets.dart';
 import 'auth/application/web_inactivity_guard.dart';
@@ -232,6 +233,17 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
                 path: '/admin/reassign',
                 builder: (context, state) => const RequestSetupScreen(),
                 routes: [
+                  for (final section in [
+                    'delegations',
+                    'hold_types',
+                    'domains',
+                    'settings',
+                  ])
+                    GoRoute(
+                      path: section,
+                      builder: (_, _) =>
+                          SetupManagementScreen(section: section),
+                    ),
                   GoRoute(
                     path: 'positions',
                     builder: (context, state) => const ReassignPositionScreen(),

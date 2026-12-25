@@ -1503,6 +1503,15 @@ try:
     run_approval_security_checks(globals())
     from claiming_checks import run as run_claiming_checks
     run_claiming_checks(globals())
+    from delegation_checks import run as run_delegation_checks
+    run_delegation_checks(globals())
+    sql((root/'supabase/migrations/202612250028_setup_audit.sql').read_text())
+    rpc('save_setup_settings',dict(p_values='{"approval_pin_required":false,"web_inactivity_minutes":15}'),role='authenticated',actor=uid('admin'))
+    check(sql("select count(*) from public.setup_audit_log where table_name='app_settings' and actor_id is not null;")=='2','Setup setting changes are audited atomically')
+    rpc('save_setup_settings',dict(p_values='{"approval_pin_required":true}'),role='authenticated',actor=uid('registrar'),error='Admin required')
+    rpc('save_setup_settings',dict(p_values='{"allowed_student_email_domains":["bad domain"]}'),role='authenticated',actor=uid('admin'),error='valid lowercase')
+    sql("insert into public.setup_audit_log(table_name,operation) values('fake','fake');",role='authenticated',actor=uid('admin'),error='permission denied')
+    check(sql('select count(*) from public.setup_audit_log;',role='authenticated',actor=uid('registrar'))=='0','Setup audit is Admin-only')
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

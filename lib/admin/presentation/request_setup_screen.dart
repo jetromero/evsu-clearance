@@ -23,7 +23,11 @@ class RequestSetupScreen extends ConsumerWidget {
       padding: AppTheme.screenPadding,
       children: [
         for (final entry in {
-          'Positions': 'positions',
+          'Positions and step order': 'positions',
+          'Delegations': 'delegations',
+          'Hold types': 'hold_types',
+          'Allowed email domains': 'domains',
+          'Settings': 'settings',
           'Document types': 'document_types',
           'Purposes': 'clearance_purposes',
           'Terms and privacy text': 'consent',
