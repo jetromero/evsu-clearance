@@ -29,9 +29,11 @@ class ReleaseSection extends ConsumerWidget {
     super.key,
     required this.requestId,
     this.enabled = true,
+    this.onChanged,
   });
   final String requestId;
   final bool enabled;
+  final VoidCallback? onChanged;
   @override
   Widget build(BuildContext context, WidgetRef ref) => ref
       .watch(releaseRecordProvider(requestId))
@@ -45,7 +47,7 @@ class ReleaseSection extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 24),
           child: released
               ? const Text('Already released')
-              : SecondaryButton(
+              : PrimaryButton(
                   label: 'Release',
                   onPressed: !enabled
                       ? null
@@ -58,6 +60,7 @@ class ReleaseSection extends ConsumerWidget {
                             builder: (_) => _ReleaseForm(id: requestId),
                           );
                           ref.invalidate(releaseRecordProvider(requestId));
+                          onChanged?.call();
                         },
                 ),
         ),

@@ -16,6 +16,7 @@ class AttachmentRepository {
     String? reference,
     String? id,
     XFile? file,
+    String? comment,
   }) async {
     if (client == null) throw StateError('Unavailable');
     final body = <String, dynamic>{
@@ -23,6 +24,7 @@ class AttachmentRepository {
       if (reference != null)
         'device_id': await SupabaseStudentRepository.attachmentDeviceId,
       if (id != null) 'attachment_id': id,
+      if (comment != null) 'comment': comment,
     };
     final response = await client!.functions.invoke(
       'request-attachments',

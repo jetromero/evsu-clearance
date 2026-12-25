@@ -3,7 +3,7 @@ import '../../deficiencies/deficiency_details.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../student/data/request_choices.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../core/widgets/qr_card.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
@@ -93,44 +93,12 @@ class RequestTimeline extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (completed) ...[
-          DarkCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Clearance completed', style: AppTheme.darkTitle),
-                const SizedBox(height: 12),
-                ReferenceCodeRow(code: request.reference, dark: true),
-                const SizedBox(height: 8),
-                Text(
-                  'Completion date: ${displayDate(request.completedAt)}',
-                  style: AppTheme.darkCaption,
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: ClipRRect(
-                    borderRadius: AppTheme.qrRadius,
-                    child: QrImageView(
-                      data: request.reference,
-                      size: AppTheme.referenceQrSize,
-                      padding: AppTheme.referenceQrPadding,
-                      backgroundColor: AppTheme.canvas,
-                      eyeStyle: const QrEyeStyle(color: AppTheme.text),
-                      dataModuleStyle: const QrDataModuleStyle(
-                        color: AppTheme.text,
-                      ),
-                      semanticsLabel:
-                          'Completed clearance reference code: ${request.reference}',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'QR contains your reference code.',
-                  textAlign: TextAlign.center,
-                ),
-              ],
+          if (data['qr_eligible'] == true &&
+              data['qr_content'] == request.reference)
+            QrCard(
+              reference: request.reference,
+              completedAt: request.completedAt,
             ),
-          ),
           const SizedBox(height: 16),
         ],
         if (data['holds'] == null &&

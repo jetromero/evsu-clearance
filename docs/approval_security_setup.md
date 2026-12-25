@@ -34,6 +34,11 @@ The new `release_clearance_request` takes `p_request_id`, `p_claimant_name`,
 identifies it as claimed. Reject uses the existing remarks/confirmation flow and
 does not require a PIN.
 
+Migration 026 renames the physical table to `releases` and retains
+`request_releases` as a protected compatibility view. See
+[completion and claiming](completion_and_claiming_setup.md) for QR verification,
+completed comments and authorization attachments.
+
 **Treat `{error: "..."}` as failure.** Wrong PINs return this shape rather than a
 SQL exception so the failed-attempt count commits. No action, approval or audit
 success is recorded on failure. Exceptions still indicate unauthorized/stale

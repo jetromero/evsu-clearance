@@ -89,6 +89,15 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
         ref.watch(requestProgramCodesProvider).asData?.value ??
         <String, String>{};
     return AccountScaffold(
+      actions: [
+        IconButton(
+          tooltip: 'Verify QR',
+          icon: const Icon(Icons.qr_code_scanner),
+          onPressed: () => context.push(
+            '${ref.read(authControllerProvider).profile!.role.homePath}/verify-qr',
+          ),
+        ),
+      ],
       title: switch (widget.kind) {
         RequestListKind.verify => 'Verify',
         RequestListKind.confirm => 'Final confirmation',

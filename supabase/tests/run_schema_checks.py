@@ -1501,6 +1501,8 @@ try:
     run_comment_hold_checks(globals())
     from approval_security_checks import run as run_approval_security_checks
     run_approval_security_checks(globals())
+    from claiming_checks import run as run_claiming_checks
+    run_claiming_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

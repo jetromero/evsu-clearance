@@ -41,6 +41,7 @@ function fixture(
     storageFailure?: boolean;
     finalizeFailure?: boolean;
     throttle?: boolean;
+    completedComment?: boolean;
   } = {},
 ) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -51,7 +52,7 @@ function fixture(
         const data = name === "attachment_rate_limit"
           ? !options.throttle
           : name === "attachment_student"
-          ? options.denied ? {} : item
+          ? options.denied ? {} : options.completedComment ? { id: item.id, saved: true } : item
           : name === "attachment_finalize"
           ? !options.finalizeFailure
           : name === "attachment_cleanup_batch"
@@ -288,4 +289,55 @@ Deno.test("Staff download checks Auth and passes only its verified JWT to the fl
     assert(flowChecked === ["allowed", "outside-flow"].includes(mode));
     assert(f.calls.some((c) => c.name === "sign") === (mode === "allowed"));
   }
+});
+
+Deno.test("Completed claim upload uses the same signature check, reservation and finalize flow", async () => {
+  Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
+  const f = fixture();
+  const data = form("authorization.pdf");
+  data.set("comment", "  My representative will bring their ID.  ");
+  data.set("file_path", "untrusted/path.pdf");
+  const response = await f.endpoint(request("completed-upload", data));
+  assert(response.status === 200);
+  assert(f.calls[1].args.p_action === "completed-reserve");
+  assert(f.calls[1].args.p_comment === "My representative will bring their ID.");
+  assert(
+    f.calls[2].args.path === item.file_path && f.calls[2].args.contentType === "application/pdf",
+  );
+  assert(f.calls[3].name === "attachment_finalize");
+  assert(!JSON.stringify(await response.json()).includes("file_path"));
+  const bad = form("fake.jpg");
+  bad.set("comment", "Claim instructions");
+  assert((await f.endpoint(request("completed-upload", bad))).status === 400);
+});
+
+Deno.test("Completed text-only comment requires reference authorization and no Storage access", async () => {
+  Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
+  const f = fixture({ completedComment: true });
+  const body = {
+    reference: "EVSU-ABCD-EFGH-JKLM",
+    device_id: item.id,
+    comment: "Claim instructions",
+  };
+  const response = await f.endpoint(request("completed-comment", body));
+  assert(response.status === 200 && (await response.json()).saved === true);
+  assert(f.calls.map((c) => c.name).join(",") === "attachment_rate_limit,attachment_student");
+  assert(
+    f.calls[1].args.p_action === "completed-comment" && f.calls[1].args.p_comment === body.comment,
+  );
+  for (const comment of ["", " ", "x".repeat(2001), null]) {
+    assert((await f.endpoint(request("completed-comment", { ...body, comment }))).status === 400);
+  }
+  const denied = fixture({ denied: true });
+  assert((await denied.endpoint(request("completed-comment", body))).status === 400);
+});
+
+Deno.test("Claim upload cannot publish when release wins the race", async () => {
+  Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
+  const f = fixture({ finalizeFailure: true });
+  const data = form();
+  data.set("comment", "Claim instructions");
+  assert((await f.endpoint(request("completed-upload", data))).status === 400);
+  assert(f.calls.at(-1)?.name === "attachment_finalize");
+  assert(f.calls.every((c) => c.name !== "remove"));
 });

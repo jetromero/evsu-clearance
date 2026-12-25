@@ -26,6 +26,7 @@ class FakeAttachments extends AttachmentRepository {
   Future<Map<String, dynamic>> call(
     String action, {
     String? reference,
+    String? comment,
     String? id,
     dynamic file,
   }) async {

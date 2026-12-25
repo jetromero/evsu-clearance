@@ -1,3 +1,4 @@
+import '../../requests/presentation/completed_claim_section.dart';
 import '../../core/widgets/comment_row.dart';
 import '../../core/widgets/hold_banner.dart';
 import '../../core/utils/app_haptics.dart';
@@ -240,6 +241,19 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                                         as String?,
                               ),
                             ],
+                            const SizedBox(height: 24),
+                          ],
+                          if (request.status == 'completed') ...[
+                            CompletedClaimSection(
+                              key: ValueKey('claim-${request.reference}'),
+                              reference: request.reference,
+                              canAdd:
+                                  request.data['can_add_completed_comment'] ==
+                                  true,
+                              comments:
+                                  request.data['completed_comments'] as List? ??
+                                  [],
+                            ),
                             const SizedBox(height: 24),
                           ],
                           AttachmentsSection(

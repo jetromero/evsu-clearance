@@ -1,3 +1,4 @@
+import 'requests/presentation/verify_qr_screen.dart';
 import 'core/widgets/design_widgets.dart';
 import 'auth/application/web_inactivity_guard.dart';
 import 'profile/presentation/profile_screen.dart';
@@ -101,6 +102,14 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: _redirect,
     errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
+      GoRoute(
+        path: '/admin/verify-qr',
+        builder: (_, _) => const VerifyQrScreen(),
+      ),
+      GoRoute(
+        path: '/registrar/verify-qr',
+        builder: (_, _) => const VerifyQrScreen(),
+      ),
       GoRoute(
         path: '/profile',
         builder: (context, state) => const ProfileScreen(),

@@ -111,53 +111,10 @@ class _AttachmentsSectionState extends ConsumerState<AttachmentsSection> {
       id: file['id'] as String,
     );
     if (!mounted) return;
-    final uri = Uri.parse(result['url'] as String);
-    // An explicit second click for PDFs avoids browser popup blocking after the
-    // asynchronous authorization call. The signed URL is kept only in memory.
-    await showAppBottomSheet<void>(
-      context: context,
-      builder: (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SectionHeader(title: file['original_name'] as String, compact: true),
-          const SizedBox(height: 16),
-          if (!(file['original_name'] as String).toLowerCase().endsWith('.pdf'))
-            SizedBox(
-              height: 320,
-              child: InteractiveViewer(
-                child: Image.network(
-                  uri.toString(),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const InlineMessage(
-                    'Preview expired or unavailable. Close and open it again.',
-                    isError: true,
-                  ),
-                ),
-              ),
-            ),
-          TextButton(
-            onPressed: () async {
-              if (!await launchUrl(
-                    uri,
-                    webOnlyWindowName: '_blank',
-                    mode: LaunchMode.externalApplication,
-                  ) &&
-                  context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Could not open file. Close and try again.'),
-                  ),
-                );
-              }
-            },
-            child: const Text('Open file in viewer'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
+    await showAttachmentPreview(
+      context,
+      result['url'] as String,
+      file['original_name'] as String,
     );
   });
   @override
@@ -230,5 +187,61 @@ class _AttachmentsSectionState extends ConsumerState<AttachmentsSection> {
           ),
       ],
     ],
+  );
+}
+
+Future<void> showAttachmentPreview(
+  BuildContext context,
+  String url,
+  String name,
+) async {
+  final uri = Uri.parse(url);
+  // An explicit second click for PDFs avoids browser popup blocking after the
+  // asynchronous authorization call. The signed URL is kept only in memory.
+  await showAppBottomSheet<void>(
+    context: context,
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SectionHeader(title: name, compact: true),
+        const SizedBox(height: 16),
+        if (!name.toLowerCase().endsWith('.pdf') &&
+            !uri.path.toLowerCase().endsWith('.pdf'))
+          SizedBox(
+            height: 320,
+            child: InteractiveViewer(
+              child: Image.network(
+                uri.toString(),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const InlineMessage(
+                  'Preview expired or unavailable. Close and open it again.',
+                  isError: true,
+                ),
+              ),
+            ),
+          ),
+        TextButton(
+          onPressed: () async {
+            if (!await launchUrl(
+                  uri,
+                  webOnlyWindowName: '_blank',
+                  mode: LaunchMode.externalApplication,
+                ) &&
+                context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Could not open file. Close and try again.'),
+                ),
+              );
+            }
+          },
+          child: const Text('Open file in viewer'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
   );
 }

@@ -102,7 +102,18 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
     try {
       if (req.method !== "POST") throw new HttpError(405, "Use POST.");
       const action = new URL(req.url).searchParams.get("action");
-      if (!["upload", "list", "remove", "view", "staff-view"].includes(action ?? "")) {
+      if (
+        ![
+          "upload",
+          "list",
+          "remove",
+          "view",
+          "staff-view",
+          "completed-comment",
+          "completed-upload",
+          "completed-list",
+        ].includes(action ?? "")
+      ) {
         throw new HttpError(400, "Choose a valid attachment operation.");
       }
       const clients = factory();
@@ -136,7 +147,8 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
         let body: Record<string, unknown>;
         let bytes: Uint8Array | undefined;
         let format: ReturnType<typeof validateAttachment> | undefined;
-        if (action === "upload") {
+        const uploading = action === "upload" || action === "completed-upload";
+        if (uploading) {
           const form = await uploadForm(req);
           const files = form.getAll("file");
           if (
@@ -152,8 +164,19 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
             reference: form.get("reference"),
             device_id: form.get("device_id"),
             name: file.name,
+            comment: form.get("comment"),
           };
         } else body = await readBody(req);
+        // Claim instructions stay inside the system. Paths, request IDs and
+        // uploader identity always come from the authorized database reservation.
+        if (action === "completed-comment" || action === "completed-upload") {
+          if (
+            typeof body.comment !== "string" || !body.comment.trim() ||
+            body.comment.trim().length > 2000
+          ) {
+            throw new HttpError(400, "Enter a comment of 1 to 2000 characters.");
+          }
+        }
         const device = typeof body.device_id === "string" && uuid.test(body.device_id)
           ? body.device_id.toLowerCase()
           : "missing";
@@ -167,19 +190,28 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
           p_reference: reference,
           p_ip_hash: ipHash,
           p_device_hash: await identityHash(secret, "device", device),
-          p_action: action === "upload" ? "reserve" : action,
+          p_action: action === "upload"
+            ? "reserve"
+            : action === "completed-upload"
+            ? "completed-reserve"
+            : action,
           p_attachment_id: attachmentId,
           p_name: body.name ?? null,
           p_size: bytes?.length ?? null,
           p_extension: format?.extension ?? null,
+          ...((action === "completed-comment" || action === "completed-upload")
+            ? { p_comment: (body.comment as string).trim() }
+            : {}),
         });
         if (result?.error === "A request can have at most 10 files.") {
           throw new HttpError(400, result.error);
         }
         if (action === "list" && Array.isArray(result?.files)) return reply(result);
+        if (action === "completed-list" && Array.isArray(result?.comments)) return reply(result);
+        if (action === "completed-comment" && result?.saved === true) return reply(result);
         if (!result?.file_path) throw new HttpError(400, lookupFailure);
         item = result;
-        if (action === "upload") {
+        if (uploading) {
           const { error } = await clients.admin.storage.from(bucket).upload(
             item.file_path,
             bytes!,
