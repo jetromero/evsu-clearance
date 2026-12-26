@@ -2,7 +2,9 @@ project_id = "evsu-clearance"
 
 [auth]
 enable_signup = false
-additional_redirect_urls = ["ph.edu.evsu.clearance://auth/reset-password"]
+site_url = "http://localhost:7357"
+additional_redirect_urls = ["ph.edu.evsu.clearance://auth/reset-password", "http://localhost:7357/auth/reset-password"]
+# Hosted Auth URLs are configured separately in the Dashboard; see docs/web_hosting.md.
 
 # Each handler verifies the bearer token with Supabase Auth and loads the current
 # database profile. This supports both legacy and newer JWT signing keys.

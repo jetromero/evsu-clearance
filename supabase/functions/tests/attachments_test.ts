@@ -139,6 +139,17 @@ Deno.test("Upload validates MIME itself, reserves first, then publishes only aft
   assert(!JSON.stringify(await response.json()).includes("file_path"));
 });
 
+Deno.test("JSON and multipart attachment honeypots consume budget and never access files", async () => {
+  Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
+  const multipart = form();
+  multipart.append("website", "bot");
+  for (const [action, body] of [["upload", multipart], ["list", { website: "bot" }]] as const) {
+    const f = fixture();
+    assert((await f.endpoint(request(action, body))).status === 400);
+    assert(f.calls.map((c) => c.name).join() === "attachment_rate_limit");
+  }
+});
+
 Deno.test("Invalid file, duplicate files, blocked IP and invalid reference never upload", async () => {
   Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
   const bad = fixture();

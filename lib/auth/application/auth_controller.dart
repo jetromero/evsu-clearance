@@ -168,7 +168,7 @@ class AuthController extends Notifier<AccessState> {
     } catch (_) {
       // Never display/log the URI, Auth tokens, or the raw callback error.
       _recoveryLinkError =
-          'This reset link is invalid, expired, or already used. Request a new email and open the newest link on this phone.';
+          'This reset link is invalid, expired, or already used. Request a new email and open the newest link on the device and browser where you requested it.';
       try {
         await repository.signOut();
       } catch (_) {

@@ -69,6 +69,12 @@ export async function studentAction(
   if (secret.length < 32) throw new HttpError(503, "Student services are temporarily unavailable.");
   const hash = (kind: string, value: string) => identityHash(secret, kind, value);
   const ipHash = await hash("ip", clientIp(req));
+  const { data: allowed, error: limitError } = await clients.admin.rpc(
+    "student_endpoint_rate_limit",
+    { p_action: action, p_ip_hash: ipHash },
+  );
+  if (limitError) throw new HttpError(503, "Student services are temporarily unavailable.");
+  if (allowed !== true) throw new HttpError(429, "Too many requests. Try again later.");
   const body = await readBody(req);
   if (body.website !== undefined && body.website !== "") {
     throw new HttpError(400, "The request could not be accepted.");
@@ -229,7 +235,9 @@ export async function studentAction(
 export function studentEndpoint(action: Action, factory = createClients, deps: Dependencies = {}) {
   return async (req: Request): Promise<Response> => {
     const headers = corsForOrigin(req.headers.get("Origin"));
-    if (headers === null) return new Response(null, { status: 403 });
+    if (headers === null) {
+      return new Response(null, { status: 403, headers: corsForOrigin(null)! });
+    }
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
     let status = 200;
     let body: Record<string, unknown>;

@@ -108,7 +108,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'Enter your staff email. Open the newest reset email on this phone, where you requested it.',
+                      'Enter your staff email. Open the newest reset email on the device and browser where you requested it.',
                     ),
                     const SizedBox(height: 24),
                     AppTextField(

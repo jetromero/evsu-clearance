@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'app.dart';
 import 'auth/data/recovery_link_source.dart';
+import 'auth/domain/recovery_links.dart';
 import 'core/config/supabase_config.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/theme/app_theme.dart';
@@ -72,7 +73,7 @@ class _AppStartupState extends State<_AppStartup> {
         // those; only the page path is needed for browser routing.
         initialLocation: widget.launchUri == null
             ? null
-            : (widget.launchUri!.path == '/auth/reset-password'
+            : (isPasswordResetLink(widget.launchUri!)
                   ? '/auth/reset-password'
                   : Uri(
                       path: widget.launchUri!.path,

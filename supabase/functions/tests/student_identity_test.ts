@@ -52,7 +52,10 @@ Deno.test("OTP stores only a bound hash and sends through shared email sender", 
   let text = "";
   const clients = {
     admin: {
-      rpc: (_name: string, a: Record<string, unknown>) => {
+      rpc: (name: string, a: Record<string, unknown>) => {
+        if (name === "student_endpoint_rate_limit") {
+          return Promise.resolve({ data: true, error: null });
+        }
         args = a;
         return Promise.resolve({ data: { accepted: true }, error: null });
       },
@@ -93,30 +96,23 @@ Deno.test("Public endpoint permits anonymous callers, enforces CORS and redacts 
   );
   assert(cors.status === 403);
 });
-Deno.test("Missing IP and honeypot reject before privileged RPC", async () => {
+Deno.test("Missing managed IP is rejected rather than trusting X-Forwarded-For", () => {
   let rejected = 0;
   try {
     clientIp(new Request("https://test.invalid", { headers: { "x-forwarded-for": "192.0.2.1" } }));
   } catch {
     rejected++;
   }
-  try {
-    await studentAction(
-      "send",
-      request({ website: "bot", email: "a@example.com" }),
-      {} as Clients,
-      { secret },
-    );
-  } catch {
-    rejected++;
-  }
-  assert(rejected === 2);
+  assert(rejected === 1);
 });
 Deno.test("Submission forwards token hash and never trusts caller email as verified identity", async () => {
   let args: Record<string, unknown> = {};
   const clients = {
     admin: {
-      rpc: (_name: string, a: Record<string, unknown>) => {
+      rpc: (name: string, a: Record<string, unknown>) => {
+        if (name === "student_endpoint_rate_limit") {
+          return Promise.resolve({ data: true, error: null });
+        }
         args = a;
         return Promise.resolve({ data: { reference_code: "EVSU-ABCD-EFGH-JKLM" }, error: null });
       },
@@ -131,4 +127,51 @@ Deno.test("Submission forwards token hash and never trusts caller email as verif
   );
   assert(args.p_verification_token_hash === await identityHash(secret, "token", token));
   assert(!("p_email" in args));
+});
+
+Deno.test("Every public action spends an IP budget before parsing even invalid JSON", async () => {
+  for (const action of ["send", "verify", "submit", "lookup", "recover"] as const) {
+    const calls: string[] = [];
+    const clients = {
+      admin: {
+        rpc: (name: string, args: Record<string, unknown>) => {
+          calls.push(name);
+          assert(args.p_action === action);
+          assert(typeof args.p_ip_hash === "string" && args.p_ip_hash.length === 64);
+          return Promise.resolve({ data: true, error: null });
+        },
+      },
+    } as unknown as Clients;
+    const res = await studentEndpoint(action, () => clients, { secret })(
+      new Request("https://test.invalid", {
+        method: "POST",
+        headers: { "cf-connecting-ip": "192.0.2.1" },
+        body: "not JSON",
+      }),
+    );
+    assert(res.status === 400);
+    assert(calls.join() === "student_endpoint_rate_limit");
+  }
+});
+
+Deno.test("Rate denial and honeypots stop before email, token consumption or data access", async () => {
+  for (const action of ["send", "verify", "submit", "lookup", "recover"] as const) {
+    for (const allowed of [false, true]) {
+      const calls: string[] = [];
+      const clients = {
+        admin: {
+          rpc: (name: string) => {
+            calls.push(name);
+            return Promise.resolve({ data: allowed, error: null });
+          },
+        },
+      } as unknown as Clients;
+      const res = await studentEndpoint(action, () => clients, { secret })(
+        request({ website: "filled by bot", email: "a@example.com" }),
+      );
+      assert(res.status === (action === "lookup" || allowed ? 400 : 429));
+      assert(calls.join() === "student_endpoint_rate_limit");
+      if (action === "lookup") assert((await res.json()).message === lookupFailure);
+    }
+  }
 });

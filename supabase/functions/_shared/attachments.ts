@@ -95,7 +95,7 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
     const reply = (body: unknown, status = 200) =>
       Response.json(body, {
         status,
-        headers: { ...cors, "Cache-Control": "no-store" },
+        headers: { ...(cors ?? corsForOrigin(null)), "Cache-Control": "no-store" },
       });
     if (!cors) return reply({ message: "This website is not allowed." }, 403);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -150,6 +150,9 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
         const uploading = action === "upload" || action === "completed-upload";
         if (uploading) {
           const form = await uploadForm(req);
+          if (form.has("website") && form.getAll("website").some((v) => v !== "")) {
+            throw new HttpError(400, "The request could not be accepted.");
+          }
           const files = form.getAll("file");
           if (
             files.length !== 1 || !(files[0] instanceof File) ||
@@ -167,6 +170,9 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
             comment: form.get("comment"),
           };
         } else body = await readBody(req);
+        if (body.website !== undefined && body.website !== "") {
+          throw new HttpError(400, "The request could not be accepted.");
+        }
         // Claim instructions stay inside the system. Paths, request IDs and
         // uploader identity always come from the authorized database reservation.
         if (action === "completed-comment" || action === "completed-upload") {

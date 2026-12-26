@@ -9,10 +9,12 @@ Future<void> main() async {
   ).createTempSync('public-config-test-');
   final source = File('${fixture.path}/.env');
   final output = File('${fixture.path}/.dart_tool/public_config.json');
-  Future<ProcessResult> prepare() => Process.run(Platform.resolvedExecutable, [
-    '--packages=$root/.dart_tool/package_config.json',
-    '$root/tool/prepare_public_config.dart',
-  ], workingDirectory: fixture.path);
+  Future<ProcessResult> prepare([List<String> arguments = const []]) =>
+      Process.run(Platform.resolvedExecutable, [
+        '--packages=$root/.dart_tool/package_config.json',
+        '$root/tool/prepare_public_config.dart',
+        ...arguments,
+      ], workingDirectory: fixture.path);
   void require(bool condition, String message) {
     if (!condition) throw StateError(message);
   }
@@ -48,6 +50,24 @@ SUPABASE_ANON_KEY=sb_secret_syntheticfixture
         'sb_secret_syntheticfixture',
       ),
       'Errors must not reveal credential values.',
+    );
+    final web = File('${fixture.path}/web.json');
+    web.writeAsStringSync(jsonEncode(defines));
+    require(
+      (await prepare([web.path])).exitCode == 0,
+      'Valid web JSON must work.',
+    );
+    web.writeAsStringSync(
+      jsonEncode({...defines, 'SMTP_PASSWORD': 'synthetic-password'}),
+    );
+    final extra = await prepare([web.path]);
+    require(
+      extra.exitCode != 0 && !output.existsSync(),
+      'Extra JSON keys must block the build and remove stale config.',
+    );
+    require(
+      !'${extra.stdout}${extra.stderr}'.contains('synthetic-password'),
+      'JSON errors must not print values.',
     );
     stdout.writeln(
       'Passed: public-only export, privileged key rejection, stale-file removal and safe errors.',

@@ -431,7 +431,12 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   }
 
   void _receiveLink(Uri uri) {
-    if (!mounted || !isPasswordResetLink(uri) || uri == _lastLink) return;
+    if (!mounted ||
+        !isPasswordResetLink(uri) ||
+        !hasAuthCallback(uri) ||
+        uri == _lastLink) {
+      return;
+    }
     _lastLink = uri;
     ref.read(authControllerProvider.notifier).handleRecoveryLink(uri);
   }

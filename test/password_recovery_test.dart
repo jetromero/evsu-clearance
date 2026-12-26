@@ -65,6 +65,42 @@ void main() {
   final callback = Uri.parse('$passwordResetRedirect?code=test-code');
 
   test(
+    'Browser invites at Site URL route to setup; plain refresh has no callback',
+    () {
+      final base = Uri.parse('https://clearance.example.edu/');
+      final invite = Uri.parse(
+        '$base#type=invite&access_token=fixture&refresh_token=fixture',
+      );
+      expect(isBrowserPasswordResetLink(invite, base), isTrue);
+      expect(hasAuthCallback(invite), isTrue);
+      expect(
+        isBrowserPasswordResetLink(
+          Uri.parse('$base#error=access_denied&error_code=otp_expired'),
+          base,
+        ),
+        isTrue,
+      );
+      expect(
+        isBrowserPasswordResetLink(
+          Uri.parse('$base#type=signup&access_token=fixture'),
+          base,
+        ),
+        isFalse,
+      );
+      expect(
+        isBrowserPasswordResetLink(invite, Uri.parse('https://evil.invalid')),
+        isFalse,
+      );
+      expect(hasAuthCallback(Uri.parse('${base}auth/reset-password')), isFalse);
+      expect(
+        hasAuthCallback(Uri.parse('${base}auth/reset-password?error=expired')),
+        isTrue,
+      );
+      expect(hasAuthCallback(callback), isTrue);
+    },
+  );
+
+  test(
     'Only the exact callback is accepted; URI type alone is not recovery proof',
     () {
       expect(isPasswordResetLink(callback), isTrue);
@@ -186,7 +222,13 @@ void main() {
         profile: testProfile(role: StaffRole.registrar),
         signedIn: true,
       )..isRecoverySession = true;
-      await open(tester, auth, FakeLinks());
+      auth.failRecoveryLink =
+          true; // A plain page refresh must not exchange a link.
+      await open(
+        tester,
+        auth,
+        FakeLinks(initial: Uri.parse(passwordResetRedirect)),
+      );
       expect(find.text('Set new password'), findsOneWidget);
       expect(find.text('Verify requests'), findsNothing);
     },

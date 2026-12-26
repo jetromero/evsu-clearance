@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +67,7 @@ def check(entries):
 
 def source_entries():
     # Backend functions/secrets never belong to Flutter assets or Android sources.
-    for folder in ('lib', 'assets', 'android/app/src', 'ios/Runner'):
+    for folder in ('lib', 'assets', 'web', 'android/app/src', 'ios/Runner'):
         for path in sorted((ROOT / folder).rglob('*')):
             if path.is_file():
                 yield path.relative_to(ROOT).as_posix(), path.read_bytes()
@@ -75,7 +76,59 @@ def source_entries():
         yield 'android/app/google-services.json', firebase.read_bytes()
 
 
+def repository_check(history=False):
+    """Audit source/config or all reachable Git blobs without printing values.
+
+    Repository tests deliberately contain a known synthetic secret and PEM
+    formatting strings. These exact fixtures are excluded ONLY from this audit;
+    the app/build scan still rejects them if they ever enter a shipped asset.
+    """
+    def real_findings(name, data):
+        if name in ('tool/test_public_config.dart', 'tool/test_release_secrets.py'):
+            data = data.replace(b'sb_secret_' + b'syntheticfixture', b'fixture')
+        if name == 'tool/test_release_secrets.py':
+            data = data.replace(b"b'-----BEGIN " + b"PRIVATE KEY-----'", b"b'fixture'")
+            data = data.replace(b"b'{\"type\":\"service_account\"}'", b"b'fixture'")
+        if name == 'supabase/functions/tests/notifications_test.ts':
+            data = data.replace(b'`-----BEGIN ' + b'PRIVATE KEY-----\\n${pem}\\n-----END PRIVATE KEY-----`', b'fixture')
+        return [r for r in findings(name, data) if r != 'private configuration/signing file']
+
+    count, problems = 0, 0
+    if history:
+        objects = subprocess.check_output(['git', 'rev-list', '--objects', '--all'], cwd=ROOT).decode().splitlines()
+        entries = []
+        for line in objects:
+            oid, _, name = line.partition(' ')
+            if not name:
+                continue
+            kind = subprocess.check_output(['git', 'cat-file', '-t', oid], cwd=ROOT).strip()
+            if kind == b'blob':
+                entries.append((name, subprocess.check_output(['git', 'cat-file', 'blob', oid], cwd=ROOT)))
+    else:
+        names = set(subprocess.check_output(
+            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT
+        ).decode().split('\0'))
+        # Also inspect ignored local credential inputs; never include their values in output.
+        for pattern in ('.env*', 'env/*.json', 'supabase/secrets.env', 'supabase/.env*'):
+            names.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
+        entries = ((name, (ROOT / name).read_bytes()) for name in sorted(names)
+                   if (ROOT / name).is_file())
+    for name, data in entries:
+        count += 1
+        reasons = real_findings(name, data)
+        if reasons:
+            problems += 1
+            print('BLOCKED: ' + name + ': ' + ', '.join(reasons))
+    scope = 'reachable Git blobs' if history else 'repository/local configuration files'
+    print(f'Checked {count} {scope}; {problems} recognized credential findings (known synthetic fixtures excluded).')
+    return 1 if problems else 0
+
+
 def main():
+    if sys.argv[1:] == ['--repo']:
+        return repository_check()
+    if sys.argv[1:] == ['--history']:
+        return repository_check(history=True)
     if len(sys.argv) == 1:
         return check(source_entries())
     if len(sys.argv) == 2 and Path(sys.argv[1]).is_dir():

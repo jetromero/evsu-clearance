@@ -1512,6 +1512,8 @@ try:
     rpc('save_setup_settings',dict(p_values='{"allowed_student_email_domains":["bad domain"]}'),role='authenticated',actor=uid('admin'),error='valid lowercase')
     sql("insert into public.setup_audit_log(table_name,operation) values('fake','fake');",role='authenticated',actor=uid('admin'),error='permission denied')
     check(sql('select count(*) from public.setup_audit_log;',role='authenticated',actor=uid('registrar'))=='0','Setup audit is Admin-only')
+    from hosting_checks import run as run_hosting_checks
+    run_hosting_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')
