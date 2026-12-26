@@ -35,6 +35,23 @@ class _ListFilterChipsState<T> extends State<ListFilterChips<T>> {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width >= AppTheme.expandedBreakpoint) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in widget.options.entries)
+              FilterChip(
+                label: Text(entry.value),
+                selected: widget.value == entry.key,
+                onSelected: (_) => widget.onChanged(entry.key),
+              ),
+          ],
+        ),
+      );
+    }
     final chips = Align(
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(

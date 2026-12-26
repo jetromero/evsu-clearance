@@ -26,11 +26,13 @@ class RequestRow extends StatelessWidget {
     'in_progress' => 'In progress',
     'awaiting_final_confirmation' => 'To confirm',
     'completed' => 'Completed',
+    'released' => 'Released',
     'rejected' => 'Rejected',
+    'voided' => 'Voided',
     _ => 'Unavailable',
   };
   static ClearanceStatus statusVisual(String status) => switch (status) {
-    'completed' => ClearanceStatus.approved,
+    'completed' || 'released' => ClearanceStatus.approved,
     'rejected' => ClearanceStatus.rejected,
     _ => ClearanceStatus.pending,
   };

@@ -42,17 +42,40 @@ function fixture(
     finalizeFailure?: boolean;
     throttle?: boolean;
     completedComment?: boolean;
+    list?: boolean;
+    rpcFailure?: string;
+    diagnosticFailure?: boolean;
   } = {},
 ) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const logs: Record<string, unknown>[] = [];
   const client = {
     admin: {
       rpc(name: string, args: Record<string, unknown> = {}) {
+        if (name === "record_student_service_failure") {
+          logs.push(args);
+          return Promise.resolve({ data: null, error: options.diagnosticFailure ? {} : null });
+        }
         calls.push({ name, args });
+        if (options.rpcFailure === name) {
+          return Promise.resolve({
+            data: null,
+            error: {
+              code: "PGRST202",
+              message: "PRIVATE database details and file path",
+            },
+          });
+        }
         const data = name === "attachment_rate_limit"
           ? !options.throttle
           : name === "attachment_student"
-          ? options.denied ? {} : options.completedComment ? { id: item.id, saved: true } : item
+          ? options.denied
+            ? {}
+            : options.completedComment
+            ? { id: item.id, saved: true }
+            : options.list
+            ? { files: [], can_modify: true }
+            : item
           : name === "attachment_finalize"
           ? !options.finalizeFailure
           : name === "attachment_cleanup_batch"
@@ -66,7 +89,11 @@ function fixture(
           return {
             upload(path: string, bytes: Uint8Array, args: Record<string, unknown>) {
               calls.push({ name: "upload", args: { path, size: bytes.length, ...args } });
-              return Promise.resolve({ error: options.storageFailure ? {} : null });
+              return Promise.resolve({
+                error: options.storageFailure
+                  ? { message: "Bucket not found", statusCode: "404" }
+                  : null,
+              });
             },
             remove(paths: string[]) {
               calls.push({ name: "remove", args: { paths } });
@@ -84,7 +111,7 @@ function fixture(
       },
     },
   } as unknown as Clients;
-  return { client, calls, endpoint: attachmentEndpoint(() => client) };
+  return { client, calls, logs, endpoint: attachmentEndpoint(() => client) };
 }
 
 Deno.test("File signatures and extensions must agree, including exact 5 MB boundary", () => {
@@ -351,4 +378,91 @@ Deno.test("Claim upload cannot publish when release wins the race", async () => 
   assert((await f.endpoint(request("completed-upload", data))).status === 400);
   assert(f.calls.at(-1)?.name === "attachment_finalize");
   assert(f.calls.every((c) => c.name !== "remove"));
+});
+
+Deno.test("Empty attachment list succeeds with the same normalized reference authorization as upload", async () => {
+  Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
+  const f = fixture({ list: true });
+  const res = await f.endpoint(request("list", {
+    reference: "  evsu-abcd-efgh-jklm  ",
+    device_id: item.id,
+  }));
+  assert(res.status === 200 && (await res.json()).files.length === 0);
+  assert(f.calls[0].name === "attachment_rate_limit");
+  assert(f.calls[1].name === "attachment_student");
+  assert(f.calls[1].args.p_reference === "EVSU-ABCD-EFGH-JKLM");
+  assert(f.calls[1].args.p_action === "list");
+  assert(!f.calls.some((c) => ["upload", "sign", "remove"].includes(c.name)));
+  assert(f.logs.length === 0);
+});
+
+Deno.test("Attachment failures log private reason codes and keep public errors generic", async () => {
+  for (const mode of ["secret", "ip", "rpc", "storage", "denied", "limit"] as const) {
+    Deno.env.set("STUDENT_VERIFICATION_SECRET", mode === "secret" ? "" : secret);
+    const f = fixture({
+      rpcFailure: mode === "rpc" ? "attachment_student" : undefined,
+      storageFailure: mode === "storage",
+      denied: mode === "denied",
+      throttle: mode === "limit",
+    });
+    const res = await f.endpoint(
+      request(
+        mode === "storage" ? "upload" : "list",
+        mode === "storage" ? form() : { reference: "PRIVATE_REFERENCE", device_id: item.id },
+        mode === "ip" ? { "cf-connecting-ip": "" } : {},
+      ),
+    );
+    assert(res.status === (["denied", "limit"].includes(mode) ? 400 : 503));
+    const body = await res.text();
+    assert(!/PRIVATE|PGRST|Bucket|secret|managed_ip/.test(body));
+    assert(f.logs.length === 1);
+    const saved = JSON.stringify(f.logs);
+    assert(!/PRIVATE|receipt.pdf|192.0.2.2|file_path/.test(saved));
+    assert(
+      f.logs[0].p_reason === {
+        secret: "missing_or_short_verification_secret",
+        ip: "missing_or_invalid_managed_ip",
+        rpc: "PGRST202",
+        storage: "bucket_not_found",
+        denied: "reference_limit_or_state_denied",
+        limit: "ip_rate_limited",
+      }[mode],
+    );
+    assert(f.logs[0].p_action === (mode === "storage" ? "attachment_upload" : "attachment_list"));
+  }
+});
+
+Deno.test("A missing diagnostics migration does not replace the original generic failure", async () => {
+  Deno.env.set("STUDENT_VERIFICATION_SECRET", secret);
+  const f = fixture({ rpcFailure: "attachment_rate_limit", diagnosticFailure: true });
+  const res = await f.endpoint(request("list", { reference: "PRIVATE_REFERENCE" }));
+  assert(res.status === 503);
+  assert(f.logs.length === 1 && f.logs[0].p_reason === "PGRST202");
+  assert(!(await res.text()).includes("PGRST"));
+});
+
+Deno.test("Attachment preflight supports separate exact development origins", async () => {
+  Deno.env.set("ALLOWED_WEB_ORIGINS", "https://school.invalid");
+  Deno.env.set("DEVELOPMENT_WEB_ORIGINS", "http://localhost:7357");
+  try {
+    const handler = attachmentEndpoint(() => {
+      throw new Error("Must not initialize");
+    });
+    for (
+      const origin of ["http://localhost:7357", "https://school.invalid", "http://localhost:7358"]
+    ) {
+      const res = await handler(
+        new Request("https://test.invalid", {
+          method: "OPTIONS",
+          headers: { Origin: origin },
+        }),
+      );
+      assert(res.status === (origin.endsWith("7358") ? 403 : 204));
+      assert(
+        res.headers.get("Access-Control-Allow-Origin") === (res.status === 204 ? origin : null),
+      );
+    }
+  } finally {
+    Deno.env.delete("DEVELOPMENT_WEB_ORIGINS");
+  }
 });

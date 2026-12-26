@@ -9,19 +9,22 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.isLoading = false,
+    this.fullWidth = true,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool isLoading;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
+    width: fullWidth ? double.infinity : null,
     child: FilledButton(
       onPressed: isLoading ? null : onPressed,
       child: Row(
+        mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (isLoading) ...[

@@ -177,13 +177,16 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
             child: const Text('Retry daily total'),
           ),
         const SizedBox(height: 16),
-        if (filtered.isEmpty) ...[
+        if (filtered.isEmpty &&
+            sizeClass(context) != AppSizeClass.expanded) ...[
           EmptyState(
             title: requests.isEmpty
                 ? 'No pending requests'
                 : 'No matching requests',
             message: requests.isEmpty
-                ? 'You are all caught up. Pull down to check for new requests.'
+                ? (sizeClass(context) == AppSizeClass.expanded
+                      ? 'You are all caught up.'
+                      : 'You are all caught up. Pull down to check for new requests.')
                 : 'Try a different student, program, or filter.',
             icon: Icons.task_alt,
           ),

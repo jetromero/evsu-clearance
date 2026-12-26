@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -30,9 +31,32 @@ final profilePhotoUrlProvider = FutureProvider.autoDispose
           !access.profile!.isActive) {
         throw const AppException('Sign in to view staff photos.');
       }
+      ref.keepAlive();
       final timer = Timer(const Duration(minutes: 4), ref.invalidateSelf);
       ref.onDispose(timer.cancel);
-      return ref.watch(profilePhotoRepositoryProvider).signedUrl(path);
+      final url = await ref
+          .watch(profilePhotoRepositoryProvider)
+          .signedUrl(path);
+      // Decode once before handing the URL to an avatar. The image cache and
+      // account-scoped provider keep navigation from reloading private photos.
+      final stream = NetworkImage(url).resolve(ImageConfiguration.empty);
+      final decoded = Completer<void>();
+      late ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (_, _) {
+          if (!decoded.isCompleted) decoded.complete();
+        },
+        onError: (Object _, StackTrace? _) {
+          if (!decoded.isCompleted) decoded.complete();
+        },
+      );
+      stream.addListener(listener);
+      try {
+        await decoded.future;
+      } finally {
+        stream.removeListener(listener);
+      }
+      return url;
     });
 
 class SupabaseProfilePhotoRepository implements ProfilePhotoRepository {

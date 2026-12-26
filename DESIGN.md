@@ -311,8 +311,91 @@ adapt to the window width using Material 3 size classes: **compact** under 600 (
   refresh), each screen sets a page title, the favicon is the EVSU logo, and there is a friendly
   "page not found" screen.
 
+### Desktop shell and table rules (added after testing the web build)
+These rules override anything above that conflicts with them.
+- **One shell, one navigation.** The side navigation is drawn once, by the shell route.
+  Nested or pushed screens (Setup subpages, Notifications, request details) render only their
+  own content inside the shell and NEVER add a second navigation list or logo panel. A screen
+  never shows two navigation lists at the same time.
+- **Rail items:** always an icon plus a label (no chevrons). Active item = surface-card pill with
+  a maroon icon and ink label; hover = surface-soft tint; visible keyboard focus ring; badges
+  (counts) as BadgeMaroon.
+- **Collapsible rail:** a 44px toggle at the top of the rail. Expanded = 240 wide; collapsed = 72
+  wide with icons only (tooltip with the label, active pill kept, counts shown as a small maroon
+  dot). The choice is remembered on this device. Under 1100px wide the rail starts collapsed.
+  Animate 200ms.
+- **Header and titles:** the header shows the page title on the left (a breadcrumb such as
+  "Setup / Allowed email domains" on subpages) and the bell and avatar on the right. Do not repeat
+  the same title as a second heading right under it. The browser tab title always matches the
+  screen ("Staff | EVSU Clearance", "Notifications | EVSU Clearance").
+- **Width:** tables and master-detail screens use the full width of the content area (max 1600),
+  not a 1200 column. Settings and forms are max 640, left-aligned with the page header. Detail-only
+  pages are max 880.
+- **Tables:** header cells are left-aligned with their column's cells (numbers right-aligned).
+  The reference number is never truncated (mono, at least 170px). Names truncate with an ellipsis.
+  The status column uses StatusIndicator or BadgeMaroon, never raw database values such as
+  "submitted". Rows have a hover tint and, when selected, a surface-card fill. Sortable headers
+  show an arrow. A row's actions live behind a "more" icon button at the end of the row.
+- **Master-detail on expanded:** the list takes about 45% of the width (min 520) and the detail
+  panel the rest (min 520). If the screen is narrower than 1100, show the list and open the detail
+  as its own screen.
+- **Chip rows on desktop** wrap onto a second line instead of being clipped.
+- **Setup landing page:** grouped cards (icon, title, one-line description) in two columns under
+  group headings: "People and flow" (Positions and step order, Delegations), "Request form"
+  (Document types, Purposes, Terms and privacy text), and "Rules" (Hold types, Allowed email
+  domains, Settings).
+- **Desktop forms:** sentence-case labels ("Allowed student email domains"), a caption helper line
+  under each field, 16px between fields, and the primary button at its natural width, left-aligned.
+- **Search placeholders** say what is searched ("Search name or email" for staff).
+
+### Desktop corrections (second round of testing)
+These rules override anything above that conflicts with them.
+- **Brand label in the rail:** "EVSU Clearance" uses the theme's title-sm style (Inter 15/500, ink),
+  and every text in the rail must sit under the app theme (never a bare Text outside Material). It
+  must never appear in a default red style with a yellow underline. It is centered under the logo
+  (logo about 56px), wraps to two lines at most, and is hidden when the rail is collapsed.
+- **Rail items and badges:** every item sits in the same 48x48 slot with the icon centered at the same
+  x position, in expanded and collapsed states. A count or dot is an overlay on the icon's top-right
+  corner (Stack/Positioned), so it never shifts the icon or changes the layout.
+- **Table rows:** 56px tall, single line, 12px vertical padding. The Student column is flexible
+  (min 200) and takes the leftover width; the other columns have fixed widths (Reference 170,
+  Program 90, Type 110, Status 120, Submitted 120). Long names end with an ellipsis and show the
+  full name in a tooltip on hover. Hide the Type and Submitted columns when the list is narrower
+  than 760px.
+- **Master-detail widths:** the detail panel is 520 wide (clamp 480 to 600) and the list gets all the
+  remaining width, so names are fully visible. Inside the detail panel the content is left-aligned
+  and fills the panel with 24px padding, so the header, the "more" menu, the content, and the bottom
+  action bar all share the same left and right edges (no centered narrow column).
+- **Empty states in tables:** the table header row always stays visible and the message ("No
+  matching requests") appears below it, centered in the table body. Never put the message above the
+  header.
+- **Sort arrows:** shown only on the sorted column, directly after its label, never between two
+  headers.
+- **Touch-only wording:** hints such as "Pull down to refresh" appear only on touch devices (phone
+  or tablet layouts). On desktop web, show a small Refresh icon button in the toolbar instead.
+- **Analytics on desktop:** controls are compact: the term selector is at most 320 wide and Export
+  CSV is a small secondary button aligned right in a toolbar row (not full width). Summary cards sit
+  in a grid and charts in two columns; the chart title and legend sit above the chart.
+
+### Navigation transitions and back behavior
+- **Only the content area transitions.** On expanded widths the side rail and the header never
+  animate or reload when moving between screens. Nested screens (Setup subpages, Notifications,
+  request details) are child routes of the shell, so only the content area changes, with a short
+  fade (about 120ms) or no animation. Never use a full-screen slide or zoom transition on desktop
+  web. Phones keep the platform default.
+- **Back returns instantly.** Going back shows the previous screen immediately from cached data
+  (stale-while-revalidate: refresh quietly in the background, with no skeleton flash), with the
+  scroll position and filters kept. If there is nothing to go back to (refresh or a direct link),
+  Back goes to the parent route (for example Setup).
+- **No layout jump on load.** The rail's collapsed or expanded state is read before the first frame,
+  so it never flashes from one width to the other. The logo and avatar are preloaded so they do not
+  pop in.
+- **Performance check:** judge smoothness in a release build (`flutter run -d chrome --release`),
+  because debug builds on the web are much slower than the real site.
+
 ## 11. Components added for the panel recommendations
-- **OtpField:** six separate boxes (44 wide, 52 tall, radius 12, 1px input-border, 1.5px maroon
+- **OtpField:** six equal boxes that together span the full width of the column (8px gaps, 52 tall, radius 12,
+  digits vertically centered and never clipped: text height 1.0 and no extra vertical padding; 1px input-border, 1.5px maroon
   border plus the focus ring when active), numeric keyboard, auto-advance, backspace goes back,
   paste fills all six. Below it: a "Resend code" text button with a 60 second countdown (caption,
   muted) and an error line in error-text. Auto-submits when the sixth digit is entered.

@@ -190,6 +190,10 @@ class AuthController extends Notifier<AccessState> {
 
 /// Central route guard. The backend independently checks the same permissions.
 String? accessRedirect(AccessState state, String path) {
+  // The router redirects legacy bookmarks; apply the same role guard here.
+  if (path == '/admin/reassign' || path.startsWith('/admin/reassign/')) {
+    path = path.replaceFirst('/admin/reassign', '/admin/setup');
+  }
   switch (state.status) {
     case AccessStatus.loading:
       return path == '/auth/check' ? null : '/auth/check';
@@ -239,16 +243,16 @@ String? accessRedirect(AccessState state, String path) {
                   RegExp(r'^/registrar/reject/[^/]+$').hasMatch(path))) ||
           (profile.role == StaffRole.admin &&
               (path == '/admin/create' ||
-                  path == '/admin/reassign' ||
+                  path == '/admin/setup' ||
                   const {
-                    '/admin/reassign/positions',
-                    '/admin/reassign/document_types',
-                    '/admin/reassign/clearance_purposes',
-                    '/admin/reassign/consent',
-                    '/admin/reassign/delegations',
-                    '/admin/reassign/hold_types',
-                    '/admin/reassign/domains',
-                    '/admin/reassign/settings',
+                    '/admin/setup/positions',
+                    '/admin/setup/document_types',
+                    '/admin/setup/clearance_purposes',
+                    '/admin/setup/consent',
+                    '/admin/setup/delegations',
+                    '/admin/setup/hold_types',
+                    '/admin/setup/domains',
+                    '/admin/setup/settings',
                   }.contains(path)));
       return allowed ? null : home;
   }

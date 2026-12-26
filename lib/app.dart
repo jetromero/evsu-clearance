@@ -1,3 +1,5 @@
+import 'core/navigation/desktop_shell.dart';
+import 'core/widgets/responsive_layout.dart';
 import 'admin/presentation/setup_management_screen.dart';
 import 'requests/presentation/verify_qr_screen.dart';
 import 'core/widgets/design_widgets.dart';
@@ -56,6 +58,69 @@ import 'requests/presentation/request_list_screen.dart';
 import 'requests/presentation/request_detail_screen.dart';
 import 'requests/data/request_list_repository.dart';
 
+/// Desktop has no route animation: rail and page headers stay stationary.
+/// Phones retain Material's platform transition and the same route keys/state.
+Page<void> navigationPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) => _NavigationPage(key: state.pageKey, child: child);
+
+// Keep the SAME Page/Route type when resizing across the breakpoint. Replacing
+// MaterialPage with NoTransitionPage during resize can duplicate shell keys.
+class _NavigationPage extends MaterialPage<void> {
+  const _NavigationPage({super.key, required super.child});
+  @override
+  Route<void> createRoute(BuildContext context) => _NavigationRoute(this);
+}
+
+class _NavigationRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _NavigationRoute(_NavigationPage page)
+    : super(settings: page);
+  // Declarative routing updates settings while retaining the Route instance.
+  // Always render the current page, as MaterialPage's own route does.
+  @override
+  Widget buildContent(BuildContext context) =>
+      (settings as _NavigationPage).child;
+  @override
+  bool get maintainState => (settings as _NavigationPage).maintainState;
+  bool get desktop =>
+      kIsWeb &&
+      navigator != null &&
+      MediaQuery.sizeOf(navigator!.context).width >= 840;
+  @override
+  Duration get transitionDuration =>
+      desktop ? Duration.zero : super.transitionDuration;
+  @override
+  Duration get reverseTransitionDuration =>
+      desktop ? Duration.zero : super.reverseTransitionDuration;
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => kIsWeb && sizeClass(context) == AppSizeClass.expanded
+      ? child
+      : super.buildTransitions(context, animation, secondaryAnimation, child);
+}
+
+GoRoute appRoute({
+  required String path,
+  Widget Function(BuildContext, GoRouterState)? builder,
+  GoRouterRedirect? redirect,
+  List<RouteBase> routes = const [],
+}) => GoRoute(
+  path: path,
+  redirect: redirect,
+  routes: routes,
+  pageBuilder: builder == null
+      ? null
+      : (context, state) =>
+            navigationPage(context, state, builder(context, state)),
+);
+
 class ClearanceApp extends ConsumerStatefulWidget {
   const ClearanceApp({super.key, this.setupMessage, this.initialLocation});
 
@@ -79,6 +144,17 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
   String _pageTitle = 'EVSU Clearance';
 
   String? _redirect(BuildContext context, GoRouterState state) {
+    if (state.uri.path == '/admin/reassign' ||
+        state.uri.path.startsWith('/admin/reassign/')) {
+      return state.uri
+          .replace(
+            path: state.uri.path.replaceFirst(
+              '/admin/reassign',
+              '/admin/setup',
+            ),
+          )
+          .toString();
+    }
     // Unknown URLs need the friendly error page, including when signed out.
     if (state.error != null) return null;
     final access = ref.read(authControllerProvider);
@@ -103,244 +179,263 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     redirect: _redirect,
     errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
-      GoRoute(
-        path: '/admin/verify-qr',
-        builder: (_, _) => const VerifyQrScreen(),
-      ),
-      GoRoute(
-        path: '/registrar/verify-qr',
-        builder: (_, _) => const VerifyQrScreen(),
-      ),
-      GoRoute(
-        path: '/profile',
-        builder: (context, state) => const ProfileScreen(),
-      ),
-      GoRoute(
-        path: '/notifications',
-        builder: (context, state) => const NotificationsScreen(),
-      ),
-      for (final role in ['admin', 'registrar'])
-        GoRoute(
-          path: '/$role/request-detail',
-          builder: (context, state) => RequestDetailScreen(
-            requestId: state.uri.queryParameters['id'],
-            target: state.extra is RequestDetailTarget
-                ? state.extra as RequestDetailTarget
-                : null,
-          ),
+      ShellRoute(
+        pageBuilder: (context, state, child) => navigationPage(
+          context,
+          state,
+          DesktopShell(path: state.uri.path, child: child),
         ),
-      GoRoute(
-        path: '/requests',
-        redirect: (context, state) =>
-            '${ref.read(authControllerProvider).profile!.role.homePath}/requests',
-      ),
-      GoRoute(
-        path: '/analytics',
-        redirect: (context, state) =>
-            '${ref.read(authControllerProvider).profile!.role.homePath}/analytics',
-      ),
-      GoRoute(
-        path: '/staff/request/:id',
-        builder: (context, state) =>
-            StaffRequestScreen(requestId: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: '/registrar/reject/:id',
-        builder: (context, state) => RejectRequestScreen(
-          requestId: state.pathParameters['id']!,
-          status: state.uri.queryParameters['status'] ?? 'submitted',
-          step: int.tryParse(state.uri.queryParameters['step'] ?? ''),
-        ),
-      ),
-      GoRoute(
-        path: '/student/resubmit',
-        builder: (context, state) => state.extra is StudentResubmission
-            ? RequestClearanceScreen(
-                resubmission: state.extra as StudentResubmission,
-              )
-            : const CheckStatusScreen(),
-      ),
-      GoRoute(
-        path: '/student/request',
-        builder: (context, state) => const RequestClearanceScreen(),
-      ),
-      GoRoute(
-        path: '/student/status',
-        builder: (context, state) => const CheckStatusScreen(),
-      ),
-      GoRoute(
-        path: '/',
-        builder: (context, state) =>
-            HomeScreen(setupMessage: widget.setupMessage),
-      ),
-      GoRoute(
-        path: '/auth/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/auth/forgot-password',
-        builder: (context, state) => const ForgotPasswordScreen(),
-      ),
-      GoRoute(
-        path: '/auth/reset-password',
-        builder: (context, state) => const ResetPasswordScreen(),
-      ),
-      GoRoute(
-        path: '/auth/check',
-        builder: (context, state) => const SessionLoadingScreen(),
-      ),
-      GoRoute(
-        path: '/auth/blocked',
-        builder: (context, state) => const AccessScreen(),
-      ),
-      GoRoute(
-        path: '/auth/change-password',
-        builder: (context, state) => const ChangePasswordScreen(),
-      ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            RoleShell(role: StaffRole.admin, navigationShell: shell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/admin',
-                builder: (context, state) => const AdminHomeScreen(),
-              ),
-            ],
+        routes: [
+          appRoute(
+            path: '/admin/verify-qr',
+            builder: (_, _) => const VerifyQrScreen(),
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/admin/requests',
-                builder: (context, state) =>
-                    const RequestListScreen(isRoleTab: true),
-              ),
-            ],
+          appRoute(
+            path: '/registrar/verify-qr',
+            builder: (_, _) => const VerifyQrScreen(),
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/admin/analytics',
-                builder: (context, state) =>
-                    const AnalyticsScreen(isRoleTab: true),
-              ),
-            ],
+          appRoute(
+            path: '/profile',
+            builder: (context, state) => const ProfileScreen(),
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/admin/reassign',
-                builder: (context, state) => const RequestSetupScreen(),
+          appRoute(
+            path: '/notifications',
+            builder: (context, state) => const NotificationsScreen(),
+          ),
+          for (final role in ['admin', 'registrar'])
+            appRoute(
+              path: '/$role/request-detail',
+              builder: (context, state) => RequestDetailScreen(
+                requestId: state.uri.queryParameters['id'],
+                target: state.extra is RequestDetailTarget
+                    ? state.extra as RequestDetailTarget
+                    : null,
+              ),
+            ),
+          appRoute(
+            path: '/requests',
+            redirect: (context, state) =>
+                '${ref.read(authControllerProvider).profile!.role.homePath}/requests',
+          ),
+          appRoute(
+            path: '/analytics',
+            redirect: (context, state) =>
+                '${ref.read(authControllerProvider).profile!.role.homePath}/analytics',
+          ),
+          appRoute(
+            path: '/staff/request/:id',
+            builder: (context, state) =>
+                StaffRequestScreen(requestId: state.pathParameters['id']!),
+          ),
+          appRoute(
+            path: '/registrar/reject/:id',
+            builder: (context, state) => RejectRequestScreen(
+              requestId: state.pathParameters['id']!,
+              status: state.uri.queryParameters['status'] ?? 'submitted',
+              step: int.tryParse(state.uri.queryParameters['step'] ?? ''),
+            ),
+          ),
+          appRoute(
+            path: '/student/resubmit',
+            builder: (context, state) => state.extra is StudentResubmission
+                ? RequestClearanceScreen(
+                    resubmission: state.extra as StudentResubmission,
+                  )
+                : const CheckStatusScreen(),
+          ),
+          appRoute(
+            path: '/student/request',
+            builder: (context, state) => const RequestClearanceScreen(),
+          ),
+          appRoute(
+            path: '/student/status',
+            builder: (context, state) => const CheckStatusScreen(),
+          ),
+          appRoute(
+            path: '/',
+            builder: (context, state) =>
+                HomeScreen(setupMessage: widget.setupMessage),
+          ),
+          appRoute(
+            path: '/auth/login',
+            builder: (context, state) => const LoginScreen(),
+          ),
+          appRoute(
+            path: '/auth/forgot-password',
+            builder: (context, state) => const ForgotPasswordScreen(),
+          ),
+          appRoute(
+            path: '/auth/reset-password',
+            builder: (context, state) => const ResetPasswordScreen(),
+          ),
+          appRoute(
+            path: '/auth/check',
+            builder: (context, state) => const SessionLoadingScreen(),
+          ),
+          appRoute(
+            path: '/auth/blocked',
+            builder: (context, state) => const AccessScreen(),
+          ),
+          appRoute(
+            path: '/auth/change-password',
+            builder: (context, state) => const ChangePasswordScreen(),
+          ),
+          StatefulShellRoute.indexedStack(
+            pageBuilder: (context, state, shell) => navigationPage(
+              context,
+              state,
+              RoleShell(role: StaffRole.admin, navigationShell: shell),
+            ),
+            branches: [
+              StatefulShellBranch(
                 routes: [
-                  for (final section in [
-                    'delegations',
-                    'hold_types',
-                    'domains',
-                    'settings',
-                  ])
-                    GoRoute(
-                      path: section,
-                      builder: (_, _) =>
-                          SetupManagementScreen(section: section),
-                    ),
-                  GoRoute(
-                    path: 'positions',
-                    builder: (context, state) => const ReassignPositionScreen(),
+                  appRoute(
+                    path: '/admin',
+                    builder: (context, state) => const AdminHomeScreen(),
                   ),
-                  GoRoute(
-                    path: 'document_types',
-                    builder: (context, state) => const RequestSetupEditor(
-                      title: 'Document types',
-                      table: 'document_types',
-                    ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/admin/requests',
+                    builder: (context, state) =>
+                        const RequestListScreen(isRoleTab: true),
                   ),
-                  GoRoute(
-                    path: 'clearance_purposes',
-                    builder: (context, state) => const RequestSetupEditor(
-                      title: 'Purposes',
-                      table: 'clearance_purposes',
-                    ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/admin/analytics',
+                    builder: (context, state) =>
+                        const AnalyticsScreen(isRoleTab: true),
                   ),
-                  GoRoute(
-                    path: 'consent',
-                    builder: (context, state) => const RequestSetupEditor(
-                      title: 'Terms and privacy text',
-                      table: 'consent',
-                    ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/admin/setup',
+                    builder: (context, state) => const RequestSetupScreen(),
+                    routes: [
+                      for (final section in [
+                        'delegations',
+                        'hold_types',
+                        'domains',
+                        'settings',
+                      ])
+                        appRoute(
+                          path: section,
+                          builder: (_, _) =>
+                              SetupManagementScreen(section: section),
+                        ),
+                      appRoute(
+                        path: 'positions',
+                        builder: (context, state) =>
+                            const ReassignPositionScreen(),
+                      ),
+                      appRoute(
+                        path: 'document_types',
+                        builder: (context, state) => const RequestSetupEditor(
+                          title: 'Document types',
+                          table: 'document_types',
+                        ),
+                      ),
+                      appRoute(
+                        path: 'clearance_purposes',
+                        builder: (context, state) => const RequestSetupEditor(
+                          title: 'Purposes',
+                          table: 'clearance_purposes',
+                        ),
+                      ),
+                      appRoute(
+                        path: 'consent',
+                        builder: (context, state) => const RequestSetupEditor(
+                          title: 'Terms and privacy text',
+                          table: 'consent',
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ],
           ),
+          StatefulShellRoute.indexedStack(
+            pageBuilder: (context, state, shell) => navigationPage(
+              context,
+              state,
+              RoleShell(role: StaffRole.registrar, navigationShell: shell),
+            ),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/registrar',
+                    builder: (context, state) => const RegistrarHomeScreen(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/registrar/final',
+                    builder: (context, state) =>
+                        const FinalConfirmationScreen(isRoleTab: true),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/registrar/requests',
+                    builder: (context, state) =>
+                        const RequestListScreen(isRoleTab: true),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/registrar/analytics',
+                    builder: (context, state) =>
+                        const AnalyticsScreen(isRoleTab: true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellRoute.indexedStack(
+            pageBuilder: (context, state, shell) => navigationPage(
+              context,
+              state,
+              RoleShell(role: StaffRole.staff, navigationShell: shell),
+            ),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/staff',
+                    builder: (context, state) => const StaffHomeScreen(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  appRoute(
+                    path: '/staff/history',
+                    builder: (context, state) => const StaffHistoryScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          appRoute(
+            path: '/admin/create',
+            builder: (context, state) => const CreateStaffScreen(),
+          ),
         ],
-      ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            RoleShell(role: StaffRole.registrar, navigationShell: shell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/registrar',
-                builder: (context, state) => const RegistrarHomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/registrar/final',
-                builder: (context, state) =>
-                    const FinalConfirmationScreen(isRoleTab: true),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/registrar/requests',
-                builder: (context, state) =>
-                    const RequestListScreen(isRoleTab: true),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/registrar/analytics',
-                builder: (context, state) =>
-                    const AnalyticsScreen(isRoleTab: true),
-              ),
-            ],
-          ),
-        ],
-      ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            RoleShell(role: StaffRole.staff, navigationShell: shell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/staff',
-                builder: (context, state) => const StaffHomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/staff/history',
-                builder: (context, state) => const StaffHistoryScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
-      GoRoute(
-        path: '/admin/create',
-        builder: (context, state) => const CreateStaffScreen(),
       ),
     ],
   );
@@ -423,9 +518,12 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     // Redirects may notify during build; update Flutter's Title after the frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final title = pageTitleForPath(
-        _router.routerDelegate.currentConfiguration.uri.path,
-      );
+      var matches = _router.routerDelegate.currentConfiguration;
+      while (matches.matches.isNotEmpty &&
+          matches.last is ImperativeRouteMatch) {
+        matches = (matches.last as ImperativeRouteMatch).matches;
+      }
+      final title = pageTitleForPath(matches.uri.path);
       if (title != _pageTitle) setState(() => _pageTitle = title);
     });
   }

@@ -1,5 +1,10 @@
 # EVSU Ormoc Student Clearance
 
+Current review: [December system audit, fixes and remaining requirements](docs/system_audit_2026_12_26.md).
+Use the [panel demonstration and acceptance script](docs/panel_test_script.md)
+for the complete workflow. Current source requires migrations through **032**;
+older phase guides describe the state at the time they were written.
+
 Application email supports Resend and Gmail SMTP. Follow the
 [provider setup and Admin email test guide](docs/email_setup.md).
 
@@ -49,13 +54,12 @@ functions, and rebuild the Android app.
 The [student flow guide](docs/student_flow.md) explains program/term setup,
 request submission, required exit surveys, reference codes, and status timelines.
 
-New requests use short codes such as `EVSU-7K3M9Q2X` after applying
-[`202610300004_short_reference_codes.sql`](supabase/migrations/202610300004_short_reference_codes.sql).
-Open that file, copy all its contents into the Supabase SQL Editor, and click Run
-once (after migrations 001-003). It is safe to rerun. Existing references are
-preserved. The database enforces uniqueness and retries reference collisions;
-student lookup still requires Student ID and birthdate. Both the receipt and
-status screen display and copy the stored reference in full.
+New references contain 12 random, unambiguous characters, formatted like
+`EVSU-ABCD-EFGH-JKLM`. Students verify their email with a code before submission.
+Status lookup uses the reference only; birthdate is not collected. Both the receipt
+and status screen copy the stored reference in full. Existing legacy references
+are preserved; see [student identity setup](docs/student_identity_setup.md) and
+the audit report before planning any reissuance.
 
 ## Project layout
 
@@ -79,12 +83,10 @@ assets/
   fonts/                # Bundled Inter/Lora and their open-source licenses
 ```
 
-The provisional palette is maroon #800000, gold #C9A227, warm background
-#FAF9F5, white cards, borders #E8E6DC, and text #1F1E1D (muted #6B6A65). Confirm exact brand colors with the school.
-Status chips pair green/amber/red/gray with a label and icon. Cards have 16px
-rounded corners. Inputs and pill buttons are 44px visually; buttons retain a
-48px touch target. Form fields sit directly on the page and hide character
-counters while keeping length limits. Selects open a bottom sheet; choosing
+The design tokens in [DESIGN.md](DESIGN.md) and `lib/core/theme/app_theme.dart`
+define the warm canvas, EVSU maroon, typography, radii and accessible status labels.
+Form fields sit directly on the page and hide character counters while keeping
+length limits. Selects open a bottom sheet; choosing
 Other reveals a reason box inside the sheet. Tap Done to save that reason.
 Closing the sheet discards unconfirmed edits.
 Lora headings and Inter body text are bundled for offline use. All component
@@ -125,10 +127,11 @@ Server-only secrets belong in Supabase Edge Function secrets.
 Without public settings a development run still opens, but student services and
 sign-in are disabled. Release builds require the settings. Initialization
 configures the client; it does not verify the credentials with a database query.
-Flutter submits clearance requests and checks history through guarded database
-functions. The Phase 2 migration creates these functions and tables when applied to
-Supabase. All its tables have Row Level Security enabled. Staff login uses Supabase
-Auth now; account management also requires the deployed Phase 3 Edge Functions.
+Flutter sends public student actions through rate-limited Edge Functions backed by
+guarded database functions. Private application tables use Row Level Security.
+Staff login uses Supabase Auth; account management requires the deployed Admin
+Edge Functions. Apply migrations in order; initial phase migrations alone do not
+provide the current security and workflow features.
 
 ## Run or build the website
 
@@ -246,7 +249,7 @@ flutter test
 
 On your device, confirm the EVSU logo appears in the app bar and home
 screen and the heading reads "EVSU Ormoc Student Clearance". The Student button
-opens the request form, Check Status opens the Student ID/birthdate lookup,
+opens the request form, Check Status opens reference-number lookup,
 and Staff Login opens the email/password form.
 Scroll if needed on a small phone. Missing public build settings should show a
 setup notice and disable sign-in rather than prevent startup. Follow the Phase 3 guide

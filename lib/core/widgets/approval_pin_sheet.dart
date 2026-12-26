@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../config/supabase_provider.dart';
+import '../data/approval_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_error.dart';
 import 'design_widgets.dart';
@@ -20,31 +20,31 @@ Future<Map<String, dynamic>?> showApprovalPinSheet(
   required String action,
   required String rpc,
   required Map<String, dynamic> params,
-}) => showAppBottomSheet<Map<String, dynamic>>(
-  context: context,
-  isScrollControlled: true,
-  isDismissible: false,
-  enableDrag: false,
-  builder: (_) => ApprovalPinSheet(
-    requestId: requestId,
-    action: action,
-    send: (request, action) async {
-      final db = ref.read(supabaseClientProvider);
-      if (db == null) throw const AppException('Service unavailable.');
-      await db.functions.invoke(
-        'request-approval-pin',
-        body: {'request_id': request, 'action': action},
-      );
-    },
-    act: (pin) async {
-      final db = ref.read(supabaseClientProvider);
-      if (db == null) throw const AppException('Service unavailable.');
-      return Map<String, dynamic>.from(
-        await db.rpc(rpc, params: {...params, 'p_pin': pin}) as Map,
-      );
-    },
-  ),
-);
+}) async {
+  final repository = ref.read(approvalRepositoryProvider);
+  if (!await repository.pinRequired(requestId, action)) {
+    final result = await repository.act(rpc, {...params, 'p_pin': null});
+    if (result['error'] != null) throw AppException(result['error'].toString());
+    return result;
+  }
+  if (!context.mounted) return null;
+  final result = await showAppBottomSheet<Map<String, dynamic>>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => ApprovalPinSheet(
+      requestId: requestId,
+      action: action,
+      send: repository.sendPin,
+      act: (pin) => repository.act(rpc, {...params, 'p_pin': pin}),
+    ),
+  );
+  // A lost response may already have saved the decision. Let the owning screen
+  // reload current authority/status before it offers another attempt.
+  if (result?['approval_error'] case final Object error) throw error;
+  return result;
+}
 
 class ApprovalPinSheet extends StatefulWidget {
   const ApprovalPinSheet({
@@ -147,7 +147,12 @@ class _ApprovalPinSheetState extends State<ApprovalPinSheet> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = userMessage(e));
+      if (mounted) {
+        setState(() => _busy = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.pop(context, {'approval_error': e});
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -173,7 +178,9 @@ class _ApprovalPinSheetState extends State<ApprovalPinSheet> {
               Text(
                 _sent
                     ? 'We sent a 6-digit PIN to your email'
-                    : 'Sending a PIN to your email...',
+                    : _busy
+                    ? 'Sending a PIN to your email...'
+                    : 'PIN could not be sent. Try again when the countdown ends.',
                 style: AppTheme.requestProgram,
               ),
               const SizedBox(height: 16),

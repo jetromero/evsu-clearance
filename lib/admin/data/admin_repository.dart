@@ -76,6 +76,7 @@ final staffPageProvider = FutureProvider.autoDispose
 final accountOptionsProvider = FutureProvider.autoDispose<AccountOptions>((
   ref,
 ) {
+  ref.keepAlive();
   if (ref.watch(authControllerProvider.select(_adminId)) == null) {
     throw const AppException('Admin access is required.');
   }
@@ -205,6 +206,7 @@ class SupabaseAdminRepository implements AdminRepository {
 
 final reassignmentStaffProvider =
     FutureProvider.autoDispose<List<StaffProfile>>((ref) async {
+      ref.keepAlive();
       if (ref.watch(authControllerProvider.select(_adminId)) == null) {
         throw const AppException('Admin access is required.');
       }

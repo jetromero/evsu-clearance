@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_theme.dart';
+import 'design_widgets.dart';
 
 class OtpField extends StatefulWidget {
   const OtpField({super.key, required this.onChanged, required this.enabled});
@@ -24,57 +26,63 @@ class _OtpFieldState extends State<OtpField> {
   }
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 4,
-    runSpacing: 4,
-    children: List.generate(
-      6,
-      (i) => SizedBox(
-        width: 44,
-        height: 52,
-        child: Focus(
-          onKeyEvent: (_, event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.backspace &&
-                _digits[i].text.isEmpty &&
-                i > 0) {
-              _digits[i - 1].clear();
-              _focus[i - 1].requestFocus();
-              widget.onChanged(_digits.map((c) => c.text).join());
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: TextField(
-            controller: _digits[i],
-            focusNode: _focus[i],
-            enabled: widget.enabled,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            autofillHints: i == 0 ? const [AutofillHints.oneTimeCode] : null,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            decoration: InputDecoration(
-              counterText: '',
-              semanticCounterText: 'Code digit ${i + 1}',
-            ),
-            onChanged: (value) {
-              if (value.length > 1) {
-                final start = value.length == 6 ? 0 : i;
-                for (var j = 0; j < value.length && start + j < 6; j++) {
-                  _digits[start + j].text = value[j];
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (var i = 0; i < 6; i++) ...[
+        if (i > 0) const SizedBox(width: AppTheme.otpGap),
+        Expanded(
+          child: SizedBox(
+            height: AppTheme.otpHeight,
+            child: Focus(
+              onKeyEvent: (_, event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.backspace &&
+                    _digits[i].text.isEmpty &&
+                    i > 0) {
+                  _digits[i - 1].clear();
+                  _focus[i - 1].requestFocus();
+                  widget.onChanged(_digits.map((c) => c.text).join());
+                  return KeyEventResult.handled;
                 }
-                _focus[(start + value.length).clamp(0, 5)].requestFocus();
-              } else if (value.isNotEmpty && i < 5) {
-                _focus[i + 1].requestFocus();
-              }
-              widget.onChanged(_digits.map((c) => c.text).join());
-            },
+                return KeyEventResult.ignored;
+              },
+              child: AppFocusRing(
+                child: TextField(
+                  controller: _digits[i],
+                  focusNode: _focus[i],
+                  enabled: widget.enabled,
+                  textAlign: TextAlign.center,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: AppTheme.otpDigit,
+                  keyboardType: TextInputType.number,
+                  autofillHints: i == 0
+                      ? const [AutofillHints.oneTimeCode]
+                      : null,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  decoration: AppTheme.otpDecoration.copyWith(
+                    semanticCounterText: 'Code digit ${i + 1}',
+                  ),
+                  onChanged: (value) {
+                    if (value.length > 1) {
+                      final start = value.length == 6 ? 0 : i;
+                      for (var j = 0; j < value.length && start + j < 6; j++) {
+                        _digits[start + j].text = value[j];
+                      }
+                      _focus[(start + value.length).clamp(0, 5)].requestFocus();
+                    } else if (value.isNotEmpty && i < 5) {
+                      _focus[i + 1].requestFocus();
+                    }
+                    widget.onChanged(_digits.map((c) => c.text).join());
+                  },
+                ),
+              ),
+            ),
           ),
         ),
-      ),
-    ),
+      ],
+    ],
   );
 }

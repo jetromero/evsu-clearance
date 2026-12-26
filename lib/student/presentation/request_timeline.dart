@@ -28,6 +28,10 @@ class RequestTimeline extends StatelessWidget {
     final data = request.data;
     final verified = data['registrar_verified_at'] != null;
     final completed = request.status == 'completed';
+    final showQr =
+        completed &&
+        data['qr_eligible'] == true &&
+        data['qr_content'] == request.reference;
     final verificationRejected =
         request.status == 'rejected' &&
         data['rejection_stage'] == 'verification';
@@ -93,8 +97,7 @@ class RequestTimeline extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (completed) ...[
-          if (data['qr_eligible'] == true &&
-              data['qr_content'] == request.reference)
+          if (showQr)
             QrCard(
               reference: request.reference,
               completedAt: request.completedAt,
@@ -135,11 +138,25 @@ class RequestTimeline extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 6),
+              if (data['released'] == true)
+                Text(
+                  'Released: ${displayDate(data['released_at'] as String?)}',
+                ),
               Text(request.program, style: AppTheme.requestProgram),
               const SizedBox(height: 2),
               Text(request.term, style: AppTheme.requestTerm),
+              if (request.status == 'voided') ...[
+                const SizedBox(height: 12),
+                Text(
+                  data['void_reason'] as String? ??
+                      'This request was voided. Contact the Registrar.',
+                ),
+                const Text(
+                  'This request cannot be approved or claimed. Contact the Registrar before submitting again.',
+                ),
+              ],
               const SizedBox(height: 12),
-              if (!completed) ReferenceCodeRow(code: request.reference),
+              if (!showQr) ReferenceCodeRow(code: request.reference),
               const SizedBox(height: 24),
               Text(
                 'Documents requested: ${requestedDocuments(request.data).isEmpty ? 'Not recorded' : requestedDocuments(request.data)}',
@@ -297,6 +314,8 @@ class _RequestHistoryState extends State<_RequestHistory> {
             : '$role rejected',
       'confirmed' => 'Registrar final confirmation',
       'resubmitted' => 'Request resubmitted',
+      'released' => 'Clearance released',
+      'voided' => 'Request voided',
       _ => 'Request updated',
     };
   }

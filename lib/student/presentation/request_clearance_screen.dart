@@ -174,35 +174,7 @@ class _RequestClearanceScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _reference != null
-                          ? _receipt()
-                          : ref
-                                .watch(studentOptionsProvider)
-                                .when(
-                                  loading: () => const LoadingSkeleton(
-                                    label: 'Loading student options',
-                                  ),
-                                  error: (error, _) => AppCard(
-                                    child: Column(
-                                      children: [
-                                        InlineMessage(
-                                          error is AppException
-                                              ? error.message
-                                              : 'Could not load student options. Check your connection and try again.',
-                                          isError: true,
-                                        ),
-                                        PrimaryButton(
-                                          label: 'Try again',
-                                          icon: Icons.refresh,
-                                          onPressed: () => ref.invalidate(
-                                            studentOptionsProvider,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  data: _requestForm,
-                                ),
+                      _reference != null ? _receipt() : _formContent(),
                     ],
                   ),
                 ),
@@ -213,6 +185,36 @@ class _RequestClearanceScreenState
       ),
     ),
   );
+
+  Widget _formContent() {
+    // Both providers must finish successfully before judging configuration.
+    // Ignore retained data during refresh so an old empty result cannot flash.
+    final options = ref.watch(studentOptionsProvider);
+    final choices = ref.watch(requestChoicesProvider);
+    if ((!options.isLoading && options.hasError) ||
+        (!choices.isLoading && choices.hasError)) {
+      return Column(
+        children: [
+          const InlineMessage(
+            "We couldn't load the form. Try again.",
+            isError: true,
+          ),
+          PrimaryButton(
+            label: 'Retry',
+            icon: Icons.refresh,
+            onPressed: () {
+              ref.invalidate(studentOptionsProvider);
+              ref.invalidate(requestChoicesProvider);
+            },
+          ),
+        ],
+      );
+    }
+    if (options.isLoading || choices.isLoading) {
+      return const LoadingSkeleton(label: 'Loading request form');
+    }
+    return _requestForm(options.requireValue);
+  }
 
   Future<void> _showPrivacyNotice() => showAppBottomSheet<void>(
     context: context,
@@ -335,11 +337,19 @@ class _RequestClearanceScreenState
               'Clearance not required. Regular non-graduating FHE-covered students do not need term clearance.',
             ),
           ] else ...[
-            if (!available)
+            if (!_resubmitting &&
+                (options.programs.isEmpty || options.terms.isEmpty)) ...[
               const InlineMessage(
                 'Requests are not available yet. The Registrar must configure active programs and open an academic term.',
                 isError: true,
               ),
+              AppTextButton(
+                onPressed: _busy
+                    ? null
+                    : () => ref.invalidate(studentOptionsProvider),
+                child: const Text('Reload programs and terms'),
+              ),
+            ],
             const SizedBox(height: 12),
             if (!_resubmitting)
               AppTextField(

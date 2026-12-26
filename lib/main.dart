@@ -1,3 +1,4 @@
+import 'core/widgets/responsive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +46,13 @@ class _AppStartupState extends State<_AppStartup> {
   late final _initialization = _initialize();
 
   Future<String?> _initialize() async {
+    await RailPreferences.load();
+    if (mounted) {
+      await precacheImage(
+        const AssetImage('assets/images/evsu_logo.png'),
+        context,
+      );
+    }
     final message = await SupabaseConfig.initialize();
     await NotificationService.instance.initialize(SupabaseConfig.client);
     return message;

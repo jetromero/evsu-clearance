@@ -7,11 +7,25 @@ import {
   requireActor,
 } from "./platform.ts";
 import { clientIp, identityHash, lookupFailure } from "./student_identity.ts";
+import { databaseReason, studentFailure } from "./student_diagnostics.ts";
 
 const bucket = "request-attachments";
 export const maxFileSize = 5 * 1024 * 1024;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Item = { id: string; file_path: string };
+
+// Carry only safe codes to the private diagnostic table, never provider messages.
+class AttachmentFailure extends HttpError {
+  constructor(public stage: string, public reason: string) {
+    super(503, "Attachment service is unavailable. Try again later.");
+  }
+}
+
+function storageReason(error: { statusCode?: string | number; message?: string }) {
+  if (error.message === "Bucket not found") return "bucket_not_found";
+  const status = String(error.statusCode ?? "");
+  return /^[45][0-9]{2}$/.test(status) ? `storage_http_${status}` : "storage_error";
+}
 
 // Extension AND signature must agree. Never trust a browser's Content-Type.
 // These are format checks, not an antivirus scanner or a full document parser.
@@ -78,14 +92,22 @@ export async function uploadForm(req: Request): Promise<FormData> {
 }
 
 async function rpc(clients: Clients, name: string, args: Record<string, unknown> = {}) {
-  const { data, error } = await clients.admin.rpc(name, args);
-  if (error) throw new HttpError(503, "Attachment service is unavailable. Try again later.");
-  return data;
+  try {
+    const { data, error } = await clients.admin.rpc(name, args);
+    if (error) throw new AttachmentFailure(name, databaseReason(error));
+    return data;
+  } catch (error) {
+    if (error instanceof AttachmentFailure) throw error;
+    throw new AttachmentFailure(name, "database_transport_error");
+  }
 }
 
-async function removeObject(clients: Clients, item: Item) {
+async function removeObject(clients: Clients, item: Item, action: string) {
   const { error } = await clients.admin.storage.from(bucket).remove([item.file_path]);
-  if (error) return false; // The deleting row remains for the next cron retry.
+  if (error) {
+    await studentFailure(clients, action, "storage_remove", storageReason(error));
+    return false; // The deleting row remains for the next cron retry.
+  }
   return await rpc(clients, "attachment_deleted", { p_id: item.id }) === true;
 }
 
@@ -97,8 +119,16 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
         status,
         headers: { ...(cors ?? corsForOrigin(null)), "Cache-Control": "no-store" },
       });
-    if (!cors) return reply({ message: "This website is not allowed." }, 403);
+    if (!cors) {
+      // Reject before privileged client/database work. No untrusted Origin in logs.
+      console.error("attachment_origin_denied");
+      return reply({ message: "This website is not allowed." }, 403);
+    }
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    let clients: Clients | undefined;
+    let diagnosticAction = "attachment_request";
+    let stage = "request";
+    let reason = "invalid_request";
     try {
       if (req.method !== "POST") throw new HttpError(405, "Use POST.");
       const action = new URL(req.url).searchParams.get("action");
@@ -116,9 +146,14 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
       ) {
         throw new HttpError(400, "Choose a valid attachment operation.");
       }
-      const clients = factory();
+      diagnosticAction = `attachment_${action!.replaceAll("-", "_")}`;
+      stage = "configuration";
+      reason = "missing_platform_secrets";
+      clients = factory();
       let item: Item;
       if (action === "staff-view") {
+        stage = "staff_authorization";
+        reason = "staff_access_denied";
         const actor = await requireActor(req, clients);
         if (actor.must_change_password || actor.is_recovery) {
           throw new HttpError(403, "Complete password setup first.");
@@ -133,14 +168,23 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
         const { data, error } = await staff.rpc("attachment_staff_path", {
           p_attachment_id: body.attachment_id,
         }).setHeader("Authorization", req.headers.get("Authorization")!);
-        if (error || !data?.file_path) throw new HttpError(403, "Attachment unavailable.");
+        if (error) {
+          stage = "attachment_staff_path";
+          reason = databaseReason(error);
+          throw new HttpError(403, "Attachment unavailable.");
+        }
+        if (!data?.file_path) throw new HttpError(403, "Attachment unavailable.");
         item = data;
       } else {
         const secret = Deno.env.get("STUDENT_VERIFICATION_SECRET") ?? "";
         if (secret.length < 32) {
-          throw new HttpError(503, "Student services are temporarily unavailable.");
+          throw new AttachmentFailure("configuration", "missing_or_short_verification_secret");
         }
+        stage = "ingress";
+        reason = "missing_or_invalid_managed_ip";
         const ipHash = await identityHash(secret, "ip", clientIp(req));
+        stage = "attachment_rate_limit";
+        reason = "ip_rate_limited";
         if (!await rpc(clients, "attachment_rate_limit", { p_ip_hash: ipHash })) {
           throw new HttpError(400, lookupFailure);
         }
@@ -148,6 +192,8 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
         let bytes: Uint8Array | undefined;
         let format: ReturnType<typeof validateAttachment> | undefined;
         const uploading = action === "upload" || action === "completed-upload";
+        stage = "validation";
+        reason = "invalid_input";
         if (uploading) {
           const form = await uploadForm(req);
           if (form.has("website") && form.getAll("website").some((v) => v !== "")) {
@@ -210,14 +256,24 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
             : {}),
         });
         if (result?.error === "A request can have at most 10 files.") {
+          stage = "attachment_student";
+          reason = "file_limit_reached";
           throw new HttpError(400, result.error);
         }
         if (action === "list" && Array.isArray(result?.files)) return reply(result);
         if (action === "completed-list" && Array.isArray(result?.comments)) return reply(result);
         if (action === "completed-comment" && result?.saved === true) return reply(result);
-        if (!result?.file_path) throw new HttpError(400, lookupFailure);
+        if (!result?.file_path) {
+          stage = "attachment_student";
+          // SQL deliberately does not distinguish bad references from a shared
+          // lookup limit or disallowed request state. Preserve that boundary.
+          reason = "reference_limit_or_state_denied";
+          throw new HttpError(400, lookupFailure);
+        }
         item = result;
         if (uploading) {
+          stage = "storage_upload";
+          reason = "storage_transport_error";
           const { error } = await clients.admin.storage.from(bucket).upload(
             item.file_path,
             bytes!,
@@ -229,28 +285,48 @@ export function attachmentEndpoint(factory: () => Clients = createClients) {
           );
           // If upload or finalize loses its response, keep its reservation. The
           // worker reconciles it; never delete a possibly finalized attachment.
-          if (error) throw new HttpError(503, "Upload could not finish. Try again later.");
+          if (error) throw new AttachmentFailure(stage, storageReason(error));
           if (!await rpc(clients, "attachment_finalize", { p_id: item.id })) {
+            stage = "attachment_finalize";
+            reason = "object_missing_or_state_changed";
             throw new HttpError(400, "This request can no longer accept the upload.");
           }
           return reply({ id: item.id, uploaded: true });
         }
         if (action === "remove") {
-          const deleted = await removeObject(clients, item);
+          stage = "storage_remove";
+          reason = "storage_transport_error";
+          const deleted = await removeObject(clients, item, diagnosticAction);
           return reply({ removed: deleted, queued: !deleted }, deleted ? 200 : 202);
         }
       }
+      stage = "storage_sign";
+      reason = "storage_transport_error";
       const { data, error } = await clients.admin.storage.from(bucket).createSignedUrl(
         item.file_path,
         60,
         { download: true },
       );
-      if (error || !data?.signedUrl) throw new HttpError(503, "File is temporarily unavailable.");
+      if (error || !data?.signedUrl) {
+        throw new AttachmentFailure(stage, error ? storageReason(error) : "missing_signed_url");
+      }
       return reply({ url: data.signedUrl, expires_in: 60 });
     } catch (error) {
-      // No references, original names, tokens, paths or raw provider errors in logs.
+      if (clients) {
+        await studentFailure(
+          clients,
+          diagnosticAction,
+          error instanceof AttachmentFailure ? error.stage : stage,
+          error instanceof AttachmentFailure ? error.reason : reason,
+        );
+      } else {
+        // If platform credentials are absent, a database write is impossible.
+        console.error("attachment_bootstrap_failure", stage, reason);
+      }
       return reply({
-        message: error instanceof HttpError ? error.message : "Attachment service is unavailable.",
+        message: error instanceof HttpError && error.status < 500
+          ? error.message
+          : "Attachment service is unavailable. Try again later.",
       }, error instanceof HttpError ? error.status : 503);
     }
   };
@@ -266,13 +342,24 @@ export function attachmentCleanupEndpoint(
     if (!secret || req.headers.get("Authorization") !== `Bearer ${secret}`) {
       return Response.json({ message: "Unauthorized." }, { status: 401 });
     }
+    let clients: Clients | undefined;
     try {
-      const clients = factory();
+      clients = factory();
       const items: Item[] = await rpc(clients, "attachment_cleanup_batch");
       let removed = 0;
-      for (const item of items) if (await removeObject(clients, item)) removed++;
+      for (const item of items) {
+        if (await removeObject(clients, item, "attachment_cleanup")) removed++;
+      }
       return Response.json({ removed, pending_retry: items.length - removed });
-    } catch {
+    } catch (error) {
+      if (clients) {
+        await studentFailure(
+          clients,
+          "attachment_cleanup",
+          error instanceof AttachmentFailure ? error.stage : "cleanup",
+          error instanceof AttachmentFailure ? error.reason : "unexpected_error",
+        );
+      } else console.error("attachment_cleanup_bootstrap_failure");
       return Response.json({ message: "Cleanup unavailable; retry next run." }, { status: 503 });
     }
   };

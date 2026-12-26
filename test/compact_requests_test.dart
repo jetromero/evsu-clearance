@@ -1,3 +1,5 @@
+import 'package:evsu_clearance/core/data/approval_repository.dart';
+import 'support/workflow_approvals.dart';
 import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/auth/data/auth_repository.dart';
@@ -36,6 +38,9 @@ Future<void> open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        approvalRepositoryProvider.overrideWith(
+          (ref) => WorkflowApprovals(ref),
+        ),
         requestDetailProvider.overrideWith(
           (ref, id) async =>
               (await ref
@@ -239,6 +244,9 @@ void main() {
         tester.element(find.byType(RequestRow)),
       );
       container.updateOverrides([
+        approvalRepositoryProvider.overrideWith(
+          (ref) => WorkflowApprovals(ref),
+        ),
         requestDetailProvider.overrideWith(
           (ref, id) async =>
               (await ref

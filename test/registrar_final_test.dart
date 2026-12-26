@@ -1,3 +1,5 @@
+import 'package:evsu_clearance/core/data/approval_repository.dart';
+import 'support/workflow_approvals.dart';
 import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/requests/presentation/request_row.dart';
@@ -138,6 +140,9 @@ Future<void> openFinal(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
+        approvalRepositoryProvider.overrideWith(
+          (ref) => WorkflowApprovals(ref),
+        ),
         requestDetailProvider.overrideWith(
           (ref, id) async =>
               (await ref
@@ -276,6 +281,8 @@ void main() {
                   'submitted_at': '2026-10-28',
                   'registrar_verified_at': '2026-10-28',
                   'completed_at': repo.completedAt,
+                  'qr_eligible': true,
+                  'qr_content': repo.request.reference,
                   'steps': [
                     {
                       'step_order': 1,

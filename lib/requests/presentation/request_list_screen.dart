@@ -1,4 +1,5 @@
 import '../../core/widgets/responsive_layout.dart';
+import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +36,7 @@ class RequestListScreen extends ConsumerStatefulWidget {
 
 class _RequestListScreenState extends ConsumerState<RequestListScreen> {
   String? _selectedId;
+  bool _showDetail = false;
   final _search = TextEditingController();
   String? _termId;
   String _status = 'all';
@@ -71,7 +73,7 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
   );
 
   Future<void> _open(RequestListRow row, String termName) async {
-    if (sizeClass(context) == AppSizeClass.expanded) {
+    if (_showDetail) {
       setState(() => _selectedId = row.data['id'] as String);
       return;
     }
@@ -125,7 +127,7 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                 sliver: ref
                     .watch(analyticsTermsProvider)
                     .when(
-                      skipLoadingOnRefresh: false,
+                      skipLoadingOnRefresh: true,
                       loading: () => const SliverToBoxAdapter(
                         child: LoadingSkeleton(label: 'Loading academic terms'),
                       ),
@@ -165,7 +167,9 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                         'awaiting_final_confirmation':
                                             'To confirm',
                                         'completed': 'Completed',
+                                        'released': 'Released',
                                         'rejected': 'Rejected',
+                                        'voided': 'Voided',
                                       }
                                     : const {},
                                 status: _status,
@@ -176,7 +180,7 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                             ref
                                 .watch(executiveRequestsProvider(filter))
                                 .when(
-                                  skipLoadingOnRefresh: false,
+                                  skipLoadingOnRefresh: true,
                                   loading: () => const SliverToBoxAdapter(
                                     child: LoadingSkeleton(
                                       label: 'Loading requests',
@@ -196,8 +200,10 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                                   (row.data['academic_terms']
                                                           as Map?)?['name'] ==
                                                       termName) &&
-                                              (_status == 'all' ||
-                                                  row.data['status'] ==
+                                              (_status == 'all' &&
+                                                      row.displayStatus !=
+                                                          'voided' ||
+                                                  row.displayStatus ==
                                                       _status) &&
                                               (_studentType == null ||
                                                   row.studentKind ==
@@ -272,7 +278,9 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                             ),
                                           ),
                                         ),
-                                        if (rows.isEmpty)
+                                        if (rows.isEmpty &&
+                                            sizeClass(context) !=
+                                                AppSizeClass.expanded)
                                           const SliverToBoxAdapter(
                                             child: EmptyState(
                                               title: 'No matching requests',
@@ -287,17 +295,86 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                               headers: const [
                                                 'Student',
                                                 'Reference',
+                                                'Program',
+                                                'Type',
                                                 'Status',
+                                                'Submitted',
                                               ],
                                               rows: [
                                                 for (final row in rows)
                                                   [
                                                     row.name,
                                                     row.reference,
-                                                    row.data['status']
-                                                        as String,
+                                                    row.programCode(codes),
+                                                    row.studentTypeLabel,
+                                                    RequestRow.statusLabel(
+                                                      row.displayStatus,
+                                                    ),
+                                                    displayDate(
+                                                      row.data['submitted_at']
+                                                          as String?,
+                                                    ),
                                                   ],
                                               ],
+                                              columnWidths: const {
+                                                1: 170,
+                                                2: 90,
+                                                3: 110,
+                                                4: 120,
+                                                5: 120,
+                                              },
+                                              hideBelow: const {3: 810, 5: 810},
+                                              selectedRow: rows.indexWhere(
+                                                (row) =>
+                                                    row.data['id'] ==
+                                                    _selectedId,
+                                              ),
+                                              cellBuilder: (i, column) {
+                                                final row = rows[i];
+                                                if (column == 1) {
+                                                  return SelectableText(
+                                                    row.reference,
+                                                    style: AppTheme
+                                                        .requestRowReference,
+                                                  );
+                                                }
+                                                if (column == 4) {
+                                                  return FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    alignment:
+                                                        Alignment.centerLeft,
+                                                    child: StatusIndicator(
+                                                      status: row.displayStatus,
+                                                      label:
+                                                          RequestRow.statusLabel(
+                                                            row.displayStatus,
+                                                          ),
+                                                    ),
+                                                  );
+                                                }
+                                                final values = [
+                                                  row.name,
+                                                  row.reference,
+                                                  row.programCode(codes),
+                                                  row.studentTypeLabel,
+                                                  '',
+                                                  displayDate(
+                                                    row.data['submitted_at']
+                                                        as String?,
+                                                  ),
+                                                ];
+                                                return Tooltip(
+                                                  message: values[column],
+                                                  child: Text(
+                                                    values[column],
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppTheme
+                                                        .requestMetadata,
+                                                  ),
+                                                );
+                                              },
                                               onTap: (i) =>
                                                   _open(rows[i], termName),
                                             ),
@@ -313,9 +390,7 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
                                                 program: row.programCode(codes),
                                                 studentType:
                                                     row.studentTypeLabel,
-                                                status:
-                                                    row.data['status']
-                                                        as String,
+                                                status: row.displayStatus,
                                                 waitingLabel:
                                                     widget.kind ==
                                                         RequestListKind.all
@@ -356,19 +431,25 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
     );
   }
 
-  Widget _master(Widget master) => sizeClass(context) != AppSizeClass.expanded
-      ? master
-      : MasterDetailLayout(
-          master: master,
-          detail: _selectedId == null
-              ? const Center(child: Text('Select a request to view details'))
-              : RequestDetailScreen(
-                  key: ValueKey(_selectedId),
-                  requestId: _selectedId,
-                  onClosed: () {
-                    setState(() => _selectedId = null);
-                    _refresh();
-                  },
-                ),
-        );
+  Widget _master(Widget master) => LayoutBuilder(
+    builder: (context, constraints) {
+      _showDetail =
+          MediaQuery.sizeOf(context).width >= 1100 &&
+          constraints.maxWidth >= 1101;
+      if (!_showDetail) return master;
+      return MasterDetailLayout(
+        master: master,
+        detail: _selectedId == null
+            ? const Center(child: Text('Select a request to view details'))
+            : RequestDetailScreen(
+                key: ValueKey(_selectedId),
+                requestId: _selectedId,
+                onClosed: () {
+                  setState(() => _selectedId = null);
+                  _refresh();
+                },
+              ),
+      );
+    },
+  );
 }

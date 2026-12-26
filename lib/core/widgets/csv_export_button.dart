@@ -17,10 +17,12 @@ class CsvExportButton extends StatefulWidget {
     required this.filename,
     required this.load,
     this.iconOnly = false,
+    this.compact = false,
   });
   final String filename;
   final Future<String> Function() load;
   final bool iconOnly;
+  final bool compact;
 
   @override
   State<CsvExportButton> createState() => _CsvExportButtonState();
@@ -87,10 +89,13 @@ class _CsvExportButtonState extends State<CsvExportButton> {
                 ),
         )
       : Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: widget.compact
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.stretch,
           children: [
             if (_error != null) InlineMessage(_error!, isError: true),
             SecondaryButton(
+              fullWidth: !widget.compact,
               label: _busy
                   ? 'Exporting...'
                   : _error != null

@@ -51,6 +51,8 @@ StudentRequest requestFixture({
       ? null
       : '2026-10-21T08:00:00Z',
   'completed_at': status == 'completed' ? '2026-10-28T08:00:00Z' : null,
+  'qr_eligible': status == 'completed',
+  'qr_content': status == 'completed' ? reference : null,
   'rejection_stage': rejectionStage,
   'rejection_remarks': status == 'rejected'
       ? 'Return your library book.'
@@ -244,6 +246,85 @@ Future<void> fillIdentity(WidgetTester tester) async {
 }
 
 void main() {
+  for (final emptyOptions in [true, false]) {
+    testWidgets(
+      'Form waits for all lists and retries choices failure (empty=$emptyOptions)',
+      (tester) async {
+        final pendingOptions = Completer<StudentOptions>();
+        final pendingChoices = Completer<RequestChoices>();
+        final loadedOptions = emptyOptions
+            ? const StudentOptions(
+                programs: [],
+                terms: [],
+                reasons: [],
+                activeTypes: {'graduating'},
+              )
+            : options;
+        var retry = false;
+        var optionLoads = 0;
+        await tester.pumpWidget(
+          ProviderScope(
+            retry: (_, _) => null,
+            overrides: [
+              studentOptionsProvider.overrideWith((ref) {
+                optionLoads++;
+                return retry
+                    ? Future.value(loadedOptions)
+                    : pendingOptions.future;
+              }),
+              requestChoicesProvider.overrideWith(
+                (ref) => retry
+                    ? Future.value(
+                        RequestChoices([], [], 'v1', 'Terms', 'Privacy'),
+                      )
+                    : pendingChoices.future,
+              ),
+              offlineProvider.overrideWith((ref) => Stream.value(false)),
+            ],
+            child: const ClearanceApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tap(tester, find.text('Request clearance'));
+        expect(find.byType(LoadingSkeleton), findsOneWidget);
+        expect(
+          find.textContaining('Requests are not available yet.'),
+          findsNothing,
+        );
+        pendingOptions.complete(loadedOptions);
+        await tester.pumpAndSettle();
+        expect(find.byType(LoadingSkeleton), findsOneWidget);
+        expect(
+          find.textContaining('Requests are not available yet.'),
+          findsNothing,
+        );
+        expect(find.text('Student status'), findsNothing);
+        pendingChoices.completeError(const AppException('Network failed'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text("We couldn't load the form. Try again."),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Requests are not available yet.'),
+          findsNothing,
+        );
+        retry = true;
+        await tap(tester, find.text('Retry'));
+        expect(optionLoads, 2);
+        expect(
+          find.text("We couldn't load the form. Try again."),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('Requests are not available yet.'),
+          emptyOptions ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Student status'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
   testWidgets('Request requires documents, purpose and both consent choices', (
     tester,
   ) async {
@@ -664,7 +745,7 @@ void main() {
     final repository = FakeStudentRepository()..failOptions = true;
     await open(tester, repository);
     await tap(tester, find.text("Request clearance"));
-    expect(find.text('Options unavailable.'), findsOneWidget);
+    expect(find.text("We couldn't load the form. Try again."), findsOneWidget);
     repository.failOptions = false;
     repository.configuredOptions = const StudentOptions(
       programs: [],
@@ -672,7 +753,7 @@ void main() {
       reasons: [],
       activeTypes: {'graduating'},
     );
-    await tap(tester, find.text('Try again'));
+    await tap(tester, find.text('Retry'));
     expect(
       find.textContaining('Requests are not available yet.'),
       findsOneWidget,
@@ -735,7 +816,11 @@ void main() {
       final repository = FakeStudentRepository()
         ..requests = [
           requestFixture(status: 'completed'),
-          requestFixture(status: 'rejected', rejectionStage: 'signatory'),
+          requestFixture(
+            status: 'rejected',
+            rejectionStage: 'signatory',
+            reference: 'EVSU-ABCD-EFGH-JKLM',
+          ),
         ];
       await open(tester, repository);
       await tap(tester, find.widgetWithText(OutlinedButton, 'Check status'));
@@ -747,9 +832,10 @@ void main() {
       expect(find.byType(QrImageView), findsOneWidget);
       expect(
         tester.widget<QrImageView>(find.byType(QrImageView)).semanticsLabel,
-        'Completed clearance reference code: EVSU-7K3M9Q2X',
+        'Clearance QR reference EVSU-7K3M9Q2X',
       );
-      expect(find.text('EVSU-7K3M9Q2X'), findsNWidgets(2));
+      expect(find.text('EVSU-7K3M9Q2X'), findsOneWidget);
+      expect(find.text('EVSU-ABCD-EFGH-JKLM'), findsOneWidget);
       expect(find.text('Return your library book.'), findsOneWidget);
       expect(find.byType(Chip), findsNothing);
       expect(find.text('Approved'), findsWidgets);

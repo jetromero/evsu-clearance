@@ -152,7 +152,8 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
                 data: (page) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (page.entries.isEmpty)
+                    if (page.entries.isEmpty &&
+                        sizeClass(context) != AppSizeClass.expanded)
                       EmptyState(
                         title: _query.isEmpty && _action == null
                             ? 'No decisions yet'
@@ -164,6 +165,9 @@ class _StaffHistoryScreenState extends ConsumerState<StaffHistoryScreen> {
                     if (sizeClass(context) == AppSizeClass.expanded)
                       AppDataTable(
                         headers: const ['Student', 'Program', 'Action', 'Date'],
+                        emptyMessage: _query.isEmpty && _action == null
+                            ? 'No decisions yet'
+                            : 'No matching decisions',
                         rows: [
                           for (final e in page.entries)
                             [e.name, e.program, e.action, _date(e)],

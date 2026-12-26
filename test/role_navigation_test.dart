@@ -14,6 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_repositories.dart';
+import 'package:evsu_clearance/core/widgets/responsive_layout.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:go_router/go_router.dart';
 
 Finder tab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -24,6 +27,69 @@ Future<void> selectTab(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'Desktop shell owns one persistent collapsible rail on nested and pushed pages',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await RailPreferences.load();
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final auth = FakeAuthRepository(
+        profile: testProfile(role: StaffRole.admin),
+        signedIn: true,
+      );
+      addTearDown(auth.events.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            authRepositoryProvider.overrideWithValue(auth),
+            adminRepositoryProvider.overrideWithValue(FakeAdminRepository()),
+          ],
+          child: const ClearanceApp(initialLocation: '/admin/reassign/domains'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SideNavRail), findsOneWidget);
+      expect(find.text('Setup / Allowed email domains'), findsOneWidget);
+      expect(find.byTooltip('Account'), findsOneWidget);
+      expect(tester.getSize(find.byType(SideNavRail)).width, 240);
+      await tester.tap(find.byTooltip('Collapse navigation'));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(SideNavRail)).width, 72);
+      expect(find.byTooltip('Setup'), findsOneWidget);
+      expect(
+        (await SharedPreferences.getInstance()).getBool(
+          'desktop_rail_collapsed',
+        ),
+        true,
+      );
+      final router = GoRouter.of(tester.element(find.byType(SideNavRail)));
+      final railState = tester.state(find.byType(SideNavRail));
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/admin/setup/domains',
+      );
+      router.push('/notifications');
+      await tester.pumpAndSettle();
+      expect(find.byType(SideNavRail), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.byTooltip('Account'), findsOneWidget);
+      expect(tester.getSize(find.byType(SideNavRail)).width, 72);
+      expect(tester.state(find.byType(SideNavRail)), same(railState));
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Setup / Allowed email domains'), findsOneWidget);
+      expect(tester.state(find.byType(SideNavRail)), same(railState));
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/admin/setup');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   for (final role in StaffRole.values) {
     testWidgets('${role.label} has the specified tabs and an account sheet', (
       tester,

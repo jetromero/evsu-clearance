@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:evsu_clearance/core/widgets/responsive_layout.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -62,6 +63,47 @@ List<String> capturePageTitles(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets(
+    'Pushed Notifications updates the browser title and Back restores it',
+    (tester) async {
+      final titles = capturePageTitles(tester);
+      final auth = FakeAuthRepository(
+        profile: testProfile(role: StaffRole.admin),
+        signedIn: true,
+      );
+      addTearDown(auth.events.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [authRepositoryProvider.overrideWithValue(auth)],
+          child: const ClearanceApp(initialLocation: '/admin/setup'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(Navigator).last));
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpAndSettle();
+      final rail = tester.state(find.byType(SideNavRail));
+      router.push('/notifications');
+      await tester.pumpAndSettle();
+      if (kIsWeb) {
+        final route = ModalRoute.of(
+          tester.element(find.text('Notifications')),
+        )!;
+        expect(route.transitionDuration, Duration.zero);
+      }
+      if (kIsWeb) expect(titles.last, 'Notifications | EVSU Clearance');
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(SideNavRail)), same(rail));
+      if (kIsWeb) expect(titles.last, 'Setup | EVSU Clearance');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   test('Password reset uses this website on web and the existing mobile URI', () {
     final base = Uri.parse('https://clearance.example.edu/auth/login');
     expect(
@@ -226,6 +268,8 @@ void main() {
                 'program': 'Test Program',
                 'academic_term': 'Test Term',
                 'completed_at': '2026-12-20',
+                'qr_eligible': true,
+                'qr_content': 'EVSU-ABCD-EFGH-JKLM',
                 'steps': [],
                 'history': [],
               }),

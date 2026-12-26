@@ -1,3 +1,5 @@
+import 'package:evsu_clearance/core/data/approval_repository.dart';
+import 'support/workflow_approvals.dart';
 import 'dart:async';
 
 import 'package:evsu_clearance/app.dart';
@@ -23,6 +25,9 @@ Future<void> openStaff(WidgetTester tester, FakeStaffRepository repo) async {
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
+        approvalRepositoryProvider.overrideWith(
+          (ref) => WorkflowApprovals(ref),
+        ),
         authRepositoryProvider.overrideWithValue(auth),
         staffRepositoryProvider.overrideWithValue(repo),
       ],

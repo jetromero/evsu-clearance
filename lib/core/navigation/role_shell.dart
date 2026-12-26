@@ -74,18 +74,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
 
     return ProfilePhotoPromptHost(
       child: Scaffold(
-        body: sizeClass(context) == AppSizeClass.expanded
-            ? Row(
-                children: [
-                  SideNavRail(
-                    items: tabs,
-                    selected: widget.navigationShell.currentIndex,
-                    onSelected: widget.navigationShell.goBranch,
-                  ),
-                  Expanded(child: widget.navigationShell),
-                ],
-              )
-            : widget.navigationShell,
+        body: widget.navigationShell,
         bottomNavigationBar: sizeClass(context) == AppSizeClass.expanded
             ? null
             : DecoratedBox(

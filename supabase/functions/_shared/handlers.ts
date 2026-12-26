@@ -24,6 +24,16 @@ export async function createStaff(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new HttpError(400, "Enter a valid email address.");
   }
+  // Check the school policy before creating anything in Auth. The database
+  // trigger also rechecks it if an Admin changes the list during this operation.
+  const { data: policy, error: policyError } = await clients.admin.from("app_settings")
+    .select("value").eq("key", "allowed_staff_email_domains").maybeSingle();
+  if (policyError || !Array.isArray(policy?.value)) {
+    throw new HttpError(503, "Could not check allowed staff email domains. Contact your Admin.");
+  }
+  if (!policy.value.includes(email.split("@")[1])) {
+    throw new HttpError(400, "Use an email address from an allowed staff email domain.");
+  }
   const role = body.role ?? "staff";
   if (role !== "staff" && role !== "registrar") {
     throw new HttpError(400, "Choose Signatory or Registrar. Admins are created manually.");

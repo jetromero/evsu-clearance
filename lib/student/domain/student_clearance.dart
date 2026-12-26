@@ -139,8 +139,9 @@ class StudentRequest {
     'submitted' => 'Awaiting Registrar verification',
     'in_progress' => 'Clearance in progress',
     'awaiting_final_confirmation' => 'Awaiting Registrar final confirmation',
-    'completed' => 'Completed',
+    'completed' => data['released'] == true ? 'Released' : 'Completed',
     'rejected' => 'Rejected',
+    'voided' => 'Voided',
     _ => 'Status unavailable',
   };
 }

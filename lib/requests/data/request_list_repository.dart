@@ -15,12 +15,25 @@ class RequestListRow {
   String get reference => data['reference_code'] as String;
   String get name => data['student_name'] as String;
   String get program => (data['programs'] as Map?)?['name'] as String? ?? '';
-  String get status => switch (data['status']) {
+  // Release is a separate audited record; preserve the stored workflow status.
+  String get displayStatus {
+    final releases = data['releases'];
+    final released = releases is Map
+        ? releases['released_at'] != null
+        : releases is List && releases.isNotEmpty;
+    return data['status'] == 'completed' && released
+        ? 'released'
+        : data['status'] as String;
+  }
+
+  String get status => switch (displayStatus) {
     'submitted' => 'Awaiting Registrar verification',
     'in_progress' => 'In progress',
     'awaiting_final_confirmation' => 'Awaiting final confirmation',
     'completed' => 'Completed',
+    'released' => 'Released',
     'rejected' => 'Rejected',
+    'voided' => 'Voided',
     _ => 'Status unavailable',
   };
 }
@@ -69,7 +82,7 @@ class SupabaseRequestListRepository implements RequestListRepository {
         .from('clearance_requests')
         .select(
           'id,reference_code,student_id,student_name,student_type_code,'
-          'undergraduate_category,status,current_step_order,submitted_at,completed_at,programs(name),purpose_label,purpose_other_text,request_documents(label)',
+          'undergraduate_category,status,current_step_order,submitted_at,completed_at,programs(name),purpose_label,purpose_other_text,request_documents(label),releases(released_at)',
         )
         .eq('academic_term_id', termId)
         .order('submitted_at')

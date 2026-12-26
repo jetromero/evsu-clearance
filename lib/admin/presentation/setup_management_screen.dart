@@ -1,3 +1,5 @@
+import 'setup_form_layout.dart';
+import '../../core/widgets/responsive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/supabase_provider.dart';
@@ -208,9 +210,65 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
     });
   }
 
+  List<Widget> _layoutFields(BuildContext context, List<Widget> children) =>
+      widget.section == 'domains'
+      ? children
+      : setupFormFields(context, children);
+
+  List<Widget> _desktopDomains() => [
+    for (final key in [
+      'allowed_student_email_domains',
+      'allowed_staff_email_domains',
+    ])
+      if (_numbers[key] != null) ...[
+        AppTextField(
+          label: key == 'allowed_student_email_domains'
+              ? 'Allowed student email domains'
+              : 'Allowed staff email domains',
+          controller: _numbers[key]!,
+          enabled: !_busy,
+          onChanged: (_) => _dirty = true,
+          validator: (v) => (v ?? '').trim().isEmpty ? 'Enter domains.' : null,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          key == 'allowed_student_email_domains'
+              ? 'Comma-separated domains used when the student policy is restricted to school email.'
+              : 'Comma-separated domains permitted for new staff accounts.',
+          style: AppTheme.requestMetadata,
+        ),
+        const SizedBox(height: 16),
+      ],
+    if (_numbers['student_email_policy'] != null) ...[
+      AppSelectField<String>(
+        label: 'Student email policy',
+        initialValue: _numbers['student_email_policy']!.text,
+        options: const [
+          AppSelectOption(value: 'any_verified', label: 'Any verified email'),
+          AppSelectOption(
+            value: 'evsu_only',
+            label: 'Allowed school domains only',
+          ),
+        ],
+        onChanged: _busy
+            ? null
+            : (v) {
+                _numbers['student_email_policy']!.text = v!;
+                _dirty = true;
+              },
+      ),
+      const SizedBox(height: 6),
+      Text(
+        'Students must verify their email with a code under either policy.',
+        style: AppTheme.requestMetadata,
+      ),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: title,
+    backFallback: '/admin/setup',
     alwaysShowBack: true,
     busy: _busy,
     hasUnsavedChanges: () => _dirty,
@@ -232,16 +290,21 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
       child: ListView(
         padding: AppTheme.screenPadding,
         children: [
-          Center(
+          Align(
+            alignment: sizeClass(context) == AppSizeClass.expanded
+                ? Alignment.topLeft
+                : Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppTheme.studentContentMaxWidth,
+              constraints: BoxConstraints(
+                maxWidth: sizeClass(context) == AppSizeClass.expanded
+                    ? 640
+                    : AppTheme.studentContentMaxWidth,
               ),
               child: Form(
                 key: _form,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: _layoutFields(context, [
                     if (_loading) const LinearProgressIndicator(),
                     if (_error != null) ...[
                       InlineMessage(_error!, isError: true),
@@ -438,7 +501,10 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
                                 _dirty = true;
                               }),
                       ),
-                    ] else ...[
+                    ] else if (widget.section == 'domains' &&
+                        sizeClass(context) == AppSizeClass.expanded)
+                      ..._desktopDomains()
+                    else ...[
                       for (final e in _settings.entries)
                         if (e.value is bool)
                           SwitchListTile(
@@ -494,12 +560,16 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
                           ),
                     ],
                     const SizedBox(height: 24),
-                    PrimaryButton(
-                      label: 'Save',
-                      isLoading: _busy,
-                      onPressed: _busy || _loading ? null : _save,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PrimaryButton(
+                        fullWidth: sizeClass(context) != AppSizeClass.expanded,
+                        label: 'Save',
+                        isLoading: _busy,
+                        onPressed: _busy || _loading ? null : _save,
+                      ),
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),

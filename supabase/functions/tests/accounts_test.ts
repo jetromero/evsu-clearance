@@ -59,6 +59,8 @@ class FakePlatform {
   currentPassword = "Temporary123!";
   departmentScoped = false;
   positionActive = true;
+  allowedDomains: unknown = ["example.invalid"];
+  failDomainLookup = false;
   failInsert = false;
   failProfileUpdate = false;
   failPassword = false;
@@ -94,6 +96,11 @@ class FakePlatform {
         status,
         headers: { "Content-Type": "application/json" },
       });
+    if (path === "/rest/v1/app_settings") {
+      return this.failDomainLookup
+        ? json({ message: "private database error" }, 500)
+        : json({ value: this.allowedDomains });
+    }
     if (path.startsWith("/rest/v1/") || path.startsWith("/auth/v1/admin/")) {
       assert(
         req.headers.get("apikey") === "service-test-key",
@@ -239,6 +246,25 @@ const staffInput = {
   department_id: null,
 };
 const passwordInput = { current_password: "Temporary123!", new_password: "MyNewPassword123!" };
+
+Deno.test("Disallowed staff domains are rejected before Auth creation, including subdomain tricks", async () => {
+  for (const email of ["a@other.invalid", "a@sub.example.invalid", "a@example.invalid.other"]) {
+    const fake = new FakePlatform();
+    const response = await call(fake, createStaff, { ...staffInput, email });
+    assert(response.status === 400 && fake.operations.length === 0);
+  }
+});
+
+Deno.test("Missing or unreadable staff domain policy fails closed without creating an account", async () => {
+  for (const fail of [false, true]) {
+    const fake = new FakePlatform();
+    fake.allowedDomains = null;
+    fake.failDomainLookup = fail;
+    const response = await call(fake, createStaff, staffInput);
+    assert(response.status === 503 && fake.operations.length === 0);
+    assert(!(await response.text()).includes("private database"));
+  }
+});
 
 Deno.test("missing/invalid tokens never create accounts", async () => {
   let factoryCalled = false;

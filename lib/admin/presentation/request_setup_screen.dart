@@ -1,3 +1,4 @@
+import 'setup_form_layout.dart';
 import '../../core/widgets/responsive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -21,30 +22,145 @@ class RequestSetupScreen extends ConsumerWidget {
     title: 'Setup',
     isRoleTab: true,
     child: ListView(
+      key: const PageStorageKey('setup-landing'),
       padding: AppTheme.screenPadding,
       children: [
-        ResponsiveGrid(
-          children: [
-            for (final entry in {
-              'Positions and step order': 'positions',
-              'Delegations': 'delegations',
-              'Hold types': 'hold_types',
-              'Allowed email domains': 'domains',
-              'Settings': 'settings',
-              'Document types': 'document_types',
-              'Purposes': 'clearance_purposes',
-              'Terms and privacy text': 'consent',
-            }.entries)
-              ListTile(
-                title: Text(entry.key),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/admin/reassign/${entry.value}'),
-              ),
-          ],
-        ),
+        if (sizeClass(context) == AppSizeClass.expanded)
+          const _DesktopSetupGroups()
+        else
+          ResponsiveGrid(
+            children: [
+              for (final entry in {
+                'Positions and step order': 'positions',
+                'Delegations': 'delegations',
+                'Hold types': 'hold_types',
+                'Allowed email domains': 'domains',
+                'Settings': 'settings',
+                'Document types': 'document_types',
+                'Purposes': 'clearance_purposes',
+                'Terms and privacy text': 'consent',
+              }.entries)
+                ListTile(
+                  title: Text(entry.key),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/admin/setup/${entry.value}'),
+                ),
+            ],
+          ),
       ],
     ),
   );
+}
+
+class _DesktopSetupGroups extends StatelessWidget {
+  const _DesktopSetupGroups();
+  @override
+  Widget build(BuildContext context) {
+    const groups = {
+      'People and flow': [
+        (
+          'Positions and step order',
+          'positions',
+          Icons.account_tree_outlined,
+          'View the clearance flow and reassign office holders.',
+        ),
+        (
+          'Delegations',
+          'delegations',
+          Icons.swap_horiz,
+          'Assign temporary signatories and review delegation dates.',
+        ),
+      ],
+      'Request form': [
+        (
+          'Document types',
+          'document_types',
+          Icons.description_outlined,
+          'Manage the documents students can request.',
+        ),
+        (
+          'Purposes',
+          'clearance_purposes',
+          Icons.flag_outlined,
+          'Manage the reasons for requesting documents.',
+        ),
+        (
+          'Terms and privacy text',
+          'consent',
+          Icons.privacy_tip_outlined,
+          'Publish the terms and privacy notice students accept.',
+        ),
+      ],
+      'Rules': [
+        (
+          'Hold types',
+          'hold_types',
+          Icons.pause_circle_outline,
+          'Manage unresolved requirements and academic details.',
+        ),
+        (
+          'Allowed email domains',
+          'domains',
+          Icons.alternate_email,
+          'Set email domains and the student email policy.',
+        ),
+        (
+          'Settings',
+          'settings',
+          Icons.settings_outlined,
+          'Configure approval PINs, inactivity and delegation rules.',
+        ),
+      ],
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in groups.entries) ...[
+          SectionHeader(title: group.key, compact: true),
+          const SizedBox(height: 16),
+          ResponsiveGrid(
+            children: [
+              for (final item in group.value)
+                Material(
+                  color: AppTheme.canvas,
+                  shape: AppTheme.setupCardShape,
+                  child: InkWell(
+                    customBorder: AppTheme.setupCardShape,
+                    hoverColor: AppTheme.surfaceSoft,
+                    onTap: () => context.push('/admin/setup/${item.$2}'),
+                    child: Padding(
+                      padding: AppTheme.cardPadding,
+                      child: Row(
+                        children: [
+                          Icon(item.$3),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.$1, style: AppTheme.listRowTitle),
+                                const SizedBox(height: 6),
+                                Text(
+                                  item.$4,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.requestMetadata,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+        ],
+      ],
+    );
+  }
 }
 
 class RequestSetupEditor extends ConsumerStatefulWidget {
@@ -202,6 +318,7 @@ class _RequestSetupEditorState extends ConsumerState<RequestSetupEditor> {
   @override
   Widget build(BuildContext context) => AccountScaffold(
     title: widget.title,
+    backFallback: '/admin/setup',
     alwaysShowBack: true,
     busy: _busy,
     hasUnsavedChanges: () => _dirty,
@@ -225,16 +342,21 @@ class _RequestSetupEditorState extends ConsumerState<RequestSetupEditor> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: AppTheme.screenPadding,
         children: [
-          Center(
+          Align(
+            alignment: sizeClass(context) == AppSizeClass.expanded
+                ? Alignment.topLeft
+                : Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppTheme.studentContentMaxWidth,
+              constraints: BoxConstraints(
+                maxWidth: sizeClass(context) == AppSizeClass.expanded
+                    ? 640
+                    : AppTheme.studentContentMaxWidth,
               ),
               child: Form(
                 key: _form,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: setupFormFields(context, [
                     if (_loading) const LinearProgressIndicator(),
                     if (_error != null) ...[
                       InlineMessage(_error!, isError: true),
@@ -391,16 +513,20 @@ class _RequestSetupEditorState extends ConsumerState<RequestSetupEditor> {
                         ),
                     ],
                     const SizedBox(height: 24),
-                    PrimaryButton(
-                      label: _busy
-                          ? 'Saving...'
-                          : _consent
-                          ? 'Publish new version'
-                          : 'Save option',
-                      isLoading: _busy,
-                      onPressed: _busy || _loading ? null : _save,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PrimaryButton(
+                        fullWidth: sizeClass(context) != AppSizeClass.expanded,
+                        label: _busy
+                            ? 'Saving...'
+                            : _consent
+                            ? 'Publish new version'
+                            : 'Save option',
+                        isLoading: _busy,
+                        onPressed: _busy || _loading ? null : _save,
+                      ),
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),

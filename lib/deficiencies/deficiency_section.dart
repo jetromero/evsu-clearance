@@ -47,8 +47,12 @@ class DeficiencySection extends ConsumerWidget {
         final types = (data['types'] as List).cast<Map<String, dynamic>>();
         final editable =
             enabled &&
-            status != 'completed' &&
-            profile?.role != StaffRole.admin;
+            [
+              'submitted',
+              'in_progress',
+              'awaiting_final_confirmation',
+              'rejected',
+            ].contains(status);
         Future<void> open([Map<String, dynamic>? item]) async {
           await showAppBottomSheet<bool>(
             context: context,
@@ -72,7 +76,9 @@ class DeficiencySection extends ConsumerWidget {
               'Comments and holds',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            if (enabled)
+            if (enabled &&
+                status != 'voided' &&
+                profile?.role != StaffRole.admin)
               SecondaryButton(
                 label: 'Add comment',
                 onPressed: () async {
@@ -96,7 +102,9 @@ class DeficiencySection extends ConsumerWidget {
                 (h) => h['comment_id'] == comment['id'],
               ))
                 CommentRow(data: Map<String, dynamic>.from(comment as Map)),
-            if (editable && types.isNotEmpty)
+            if (editable &&
+                profile?.role != StaffRole.admin &&
+                types.isNotEmpty)
               SecondaryButton(
                 label: 'Add hold',
                 icon: Icons.add,
@@ -121,6 +129,7 @@ class DeficiencySection extends ConsumerWidget {
                 )
               else if (editable &&
                   (profile?.role == StaffRole.registrar ||
+                      profile?.role == StaffRole.admin ||
                       profile?.id == row['created_by']))
                 SecondaryButton(
                   label: 'Mark resolved',

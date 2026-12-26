@@ -11,8 +11,9 @@ comments, holds and notifications stay linked to their requests.
    Apply migrations 001–021 first. This migration commits; run it once.
 2. In **Edge Functions → Secrets**, confirm these existing secrets are configured:
    - `STUDENT_VERIFICATION_SECRET`: the same secret used for student verification.
-   - `ALLOWED_WEB_ORIGINS`: exact website origins, comma separated, including
-     `http://localhost:7357` for the local website. No wildcard or trailing slash.
+   - `ALLOWED_WEB_ORIGINS`: exact production website origins, comma separated.
+   - `DEVELOPMENT_WEB_ORIGINS`: `http://localhost:7357` for the local website,
+     kept separate from production. No wildcard or trailing slash.
    - `NOTIFICATION_WORKER_SECRET`: the existing server-only notification worker secret.
    Keep the existing email provider configuration; upload emails use its outbox.
 3. In **Database → Vault**, confirm `notification_project_url` contains the project

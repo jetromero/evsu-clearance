@@ -1,4 +1,7 @@
+import '../../auth/application/auth_controller.dart';
 import '../../core/config/supabase_provider.dart';
+import '../../core/widgets/responsive_layout.dart';
+import 'setup_form_layout.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
@@ -18,14 +21,35 @@ import '../../core/widgets/section_header.dart';
 import '../data/admin_repository.dart';
 
 final setupStepsProvider =
-    FutureProvider.autoDispose<List<Map<String, dynamic>>>(
-      (ref) async => await ref
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      final access = ref.watch(
+        authControllerProvider.select(
+          (s) => (
+            s.status,
+            s.profile?.id,
+            s.profile?.isActive,
+            s.isRecovery,
+            s.profile?.mustChangePassword,
+            s.profile?.role,
+          ),
+        ),
+      );
+      if (access.$1 != AccessStatus.ready ||
+          access.$2 == null ||
+          access.$3 != true ||
+          access.$4 ||
+          access.$5 != false ||
+          access.$6 != StaffRole.admin) {
+        throw const AppException('Sign in to view the configured step order.');
+      }
+      ref.keepAlive();
+      return await ref
           .watch(supabaseClientProvider)!
           .from('clearance_steps')
           .select('student_type_code,step_order,positions(name)')
           .order('student_type_code')
-          .order('step_order'),
-    );
+          .order('step_order');
+    });
 
 class ReassignPositionScreen extends ConsumerStatefulWidget {
   const ReassignPositionScreen({super.key, this.isRoleTab = false});
@@ -42,8 +66,21 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
   bool _busy = false, _confirming = false;
   bool get _blocked => _busy || _confirming;
 
+  @override
+  void initState() {
+    super.initState();
+    // Existing data paints immediately on a repeat visit. Revalidate without
+    // replacing it with loading skeletons (AsyncValue.when retains cached data).
+    if (ref.read(accountOptionsProvider).hasValue) {
+      Future.microtask(() {
+        if (mounted) _refresh();
+      });
+    }
+  }
+
   Future<void> _refresh() async {
     if (_blocked) return;
+    ref.invalidate(setupStepsProvider);
     ref.invalidate(accountOptionsProvider);
     ref.invalidate(reassignmentStaffProvider);
     try {
@@ -125,68 +162,63 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
     title: 'Reassign position',
     isRoleTab: widget.isRoleTab,
     alwaysShowBack: true,
-    backFallback: '/admin',
+    backFallback: '/admin/setup',
     busy: _blocked,
     hasUnsavedChanges: () =>
         _position != null || _staff != null || _department != null,
-    child: Column(
-      children: [
-        ref
-            .watch(setupStepsProvider)
-            .when(
-              loading: () => const LinearProgressIndicator(),
-              error: (_, _) => TextButton(
-                onPressed: () => ref.invalidate(setupStepsProvider),
-                child: const Text('Retry step order'),
-              ),
-              data: (rows) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SectionHeader(
-                    title: 'Configured step order',
-                    compact: true,
-                  ),
-                  for (final r in rows)
-                    Text(
-                      '${r['student_type_code']} ? ${r['step_order']}. ${r['positions']['name']}',
-                    ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: AppTheme.screenPadding,
-              children: [
-                const SectionHeader(
-                  title: 'Position handover',
-                  subtitle:
-                      'Choose the office and the staff member who will handle its requests.',
+    child: RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        key: const PageStorageKey('setup-positions'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppTheme.screenPadding,
+        children: [
+          ref
+              .watch(setupStepsProvider)
+              .when(
+                loading: () => const LinearProgressIndicator(),
+                error: (_, _) => TextButton(
+                  onPressed: () => ref.invalidate(setupStepsProvider),
+                  child: const Text('Retry step order'),
                 ),
-                const SizedBox(height: 24),
-                ref
-                    .watch(accountOptionsProvider)
+                data: (rows) => ExpansionTile(
+                  title: const Text('Configured step order'),
+                  children: [
+                    for (final r in rows)
+                      ListTile(
+                        title: Text(
+                          '${r['step_order']}. ${r['positions']['name']}',
+                        ),
+                        subtitle: Text('${r['student_type_code']}'),
+                      ),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+          const SizedBox(height: 24),
+          const SectionHeader(
+            title: 'Position handover',
+            subtitle:
+                'Choose the office and the staff member who will handle its requests.',
+          ),
+          const SizedBox(height: 24),
+          ref
+              .watch(accountOptionsProvider)
+              .when(
+                loading: () =>
+                    const LoadingSkeleton(label: 'Loading positions'),
+                error: (error, _) => _failed(error),
+                data: (options) => ref
+                    .watch(reassignmentStaffProvider)
                     .when(
                       loading: () =>
-                          const LoadingSkeleton(label: 'Loading positions'),
+                          const LoadingSkeleton(label: 'Loading staff'),
                       error: (error, _) => _failed(error),
-                      data: (options) => ref
-                          .watch(reassignmentStaffProvider)
-                          .when(
-                            loading: () =>
-                                const LoadingSkeleton(label: 'Loading staff'),
-                            error: (error, _) => _failed(error),
-                            data: (staff) => _fields(options, staff),
-                          ),
+                      data: (staff) => _fields(options, staff),
                     ),
-              ],
-            ),
-          ),
-        ),
-      ],
+              ),
+        ],
+      ),
     ),
   );
 
@@ -214,7 +246,7 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: setupFormFields(context, [
           AppSelectField<String>(
             label: 'Position',
             initialValue: _position,
@@ -283,15 +315,19 @@ class _ReassignPositionState extends ConsumerState<ReassignPositionScreen> {
           ],
           if (_error != null) InlineMessage(_error!, isError: true),
           const SizedBox(height: 24),
-          PrimaryButton(
-            label: _busy ? 'Reassigning...' : 'Reassign position',
-            icon: Icons.swap_horiz,
-            isLoading: _busy,
-            onPressed: _blocked || office == null || replacement == null
-                ? null
-                : () => _save(office, replacement),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PrimaryButton(
+              fullWidth: sizeClass(context) != AppSizeClass.expanded,
+              label: _busy ? 'Reassigning...' : 'Reassign position',
+              icon: Icons.swap_horiz,
+              isLoading: _busy,
+              onPressed: _blocked || office == null || replacement == null
+                  ? null
+                  : () => _save(office, replacement),
+            ),
           ),
-        ],
+        ]),
       ),
     );
   }

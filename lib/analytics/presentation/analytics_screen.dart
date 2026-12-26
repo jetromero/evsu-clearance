@@ -60,8 +60,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     final role = ref.watch(authControllerProvider).profile?.role;
+    final desktop = sizeClass(context) == AppSizeClass.expanded;
     return AccountScaffold(
       title: 'Analytics',
+      actions: [
+        if (desktop)
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+      ],
       isRoleTab: widget.isRoleTab,
       alwaysShowBack: true,
       backFallback: role == StaffRole.admin ? '/admin' : '/registrar',
@@ -74,16 +83,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 padding: AppTheme.screenPadding,
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  const SectionHeader(
+                  SectionHeader(
                     title: 'Executive overview',
-                    subtitle:
-                        'Shifting and transfer requests by academic term. Pull down to refresh.',
+                    subtitle: desktop
+                        ? 'Shifting and transfer requests by academic term.'
+                        : 'Shifting and transfer requests by academic term. Pull down to refresh.',
                   ),
                   const SizedBox(height: 24),
                   ref
                       .watch(analyticsTermsProvider)
                       .when(
-                        skipLoadingOnRefresh: false,
+                        skipLoadingOnRefresh: true,
                         loading: () => const LoadingSkeleton(
                           label: 'Loading academic terms',
                         ),
@@ -104,22 +114,64 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              AppSelectField<String>(
-                                label: 'Academic term',
-                                initialValue: id,
-                                options: [
-                                  for (final t in terms)
-                                    AppSelectOption(
-                                      value: t['academic_term_id'] as String,
-                                      label: t['term_name'] as String,
+                              if (desktop)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    SizedBox(
+                                      width: 320,
+                                      child: AppSelectField<String>(
+                                        label: 'Academic term',
+                                        initialValue: id,
+                                        options: [
+                                          for (final t in terms)
+                                            AppSelectOption(
+                                              value:
+                                                  t['academic_term_id']
+                                                      as String,
+                                              label: t['term_name'] as String,
+                                            ),
+                                        ],
+                                        onChanged: (value) {
+                                          if (value == null || value == id) {
+                                            return;
+                                          }
+                                          AppHaptics.lightImpact();
+                                          setState(() => _termId = value);
+                                        },
+                                      ),
                                     ),
-                                ],
-                                onChanged: (value) {
-                                  if (value == null || value == id) return;
-                                  AppHaptics.lightImpact();
-                                  setState(() => _termId = value);
-                                },
-                              ),
+                                    const Spacer(),
+                                    CsvExportButton(
+                                      key: ValueKey(id),
+                                      compact: true,
+                                      filename: 'clearance-analytics-$id.csv',
+                                      load: () async => analyticsCsv(
+                                        term,
+                                        await ref.read(
+                                          analyticsDataProvider(id).future,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                AppSelectField<String>(
+                                  label: 'Academic term',
+                                  initialValue: id,
+                                  options: [
+                                    for (final t in terms)
+                                      AppSelectOption(
+                                        value: t['academic_term_id'] as String,
+                                        label: t['term_name'] as String,
+                                      ),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value == null || value == id) return;
+                                    AppHaptics.lightImpact();
+                                    setState(() => _termId = value);
+                                  },
+                                ),
                               const SizedBox(height: 12),
                               Text(
                                 'All request statuses are included. Resubmissions of the same request count once.',
@@ -129,7 +181,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               ref
                                   .watch(analyticsDataProvider(id))
                                   .when(
-                                    skipLoadingOnRefresh: false,
+                                    skipLoadingOnRefresh: true,
                                     loading: () => const LoadingSkeleton(
                                       label: 'Loading analytics',
                                       cards: 3,
@@ -144,13 +196,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        CsvExportButton(
-                                          key: ValueKey(id),
-                                          filename:
-                                              'clearance-analytics-$id.csv',
-                                          load: () async =>
-                                              analyticsCsv(term, data),
-                                        ),
+                                        if (!desktop)
+                                          CsvExportButton(
+                                            key: ValueKey(id),
+                                            filename:
+                                                'clearance-analytics-$id.csv',
+                                            load: () async =>
+                                                analyticsCsv(term, data),
+                                          ),
                                         const SizedBox(height: 12),
                                         SummaryCard(
                                           child: Column(

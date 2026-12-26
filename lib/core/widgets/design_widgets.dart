@@ -144,10 +144,12 @@ class SearchField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     this.maxLength,
+    this.hint,
   });
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final int? maxLength;
+  final String? hint;
   @override
   Widget build(BuildContext context) => SizedBox(
     height:
@@ -171,18 +173,23 @@ class SearchField extends StatelessWidget {
                   onChanged('');
                 },
               ),
-      ),
+      ).copyWith(hintText: hint),
     ),
   );
 }
 
 class BottomActionBar extends StatelessWidget {
-  const BottomActionBar({super.key, required this.child});
+  final EdgeInsets padding;
+  const BottomActionBar({
+    super.key,
+    required this.child,
+    this.padding = AppTheme.screenPadding,
+  });
   final Widget child;
   @override
   Widget build(BuildContext context) => Container(
     decoration: AppTheme.fixedActionBarDecoration,
-    padding: AppTheme.screenPadding,
+    padding: padding,
     child: child,
   );
 }

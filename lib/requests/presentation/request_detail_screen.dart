@@ -23,6 +23,8 @@ import '../data/request_list_repository.dart';
 import 'request_list_data.dart';
 import '../data/request_detail_repository.dart';
 import 'request_details_content.dart';
+import 'void_request_form.dart';
+import '../../analytics/data/analytics_repository.dart';
 
 class RequestDetailTarget {
   const RequestDetailTarget(this.row, this.kind);
@@ -60,6 +62,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   );
 
   void _invalidate() {
+    ref.invalidate(analyticsDataProvider);
+    ref.invalidate(analyticsTermsProvider);
     ref.invalidate(registrarQueueProvider);
     ref.invalidate(registrarFinalQueueProvider);
     ref.invalidate(requestListProvider);
@@ -67,6 +71,31 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     ref.invalidate(registrarRequestProvider);
     ref.invalidate(deficiencyProvider(_id));
     ref.invalidate(requestDetailProvider(_id));
+  }
+
+  Future<void> _voidRequest() async {
+    if (_busy) return;
+    final current = Map<String, dynamic>.from(_details);
+    setState(() => _busy = true);
+    final saved = await showAppBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (_) => VoidRequestForm(data: current),
+    );
+    if (!mounted) return;
+    _invalidate();
+    if (saved == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const AppSnackbar(
+          content: Text('Request voided. History has been kept.'),
+        ),
+      );
+      _close();
+    } else {
+      setState(() => _busy = false);
+    }
   }
 
   void _close() {
@@ -216,6 +245,23 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     return AccountScaffold(
       embedded: widget.onClosed != null,
       title: 'Request details',
+      actions: [
+        if (data != null &&
+            status != 'voided' &&
+            !details!.isLoading &&
+            [
+              StaffRole.admin,
+              StaffRole.registrar,
+            ].contains(ref.watch(authControllerProvider).profile?.role))
+          PopupMenuButton<String>(
+            tooltip: 'Request actions',
+            enabled: !_busy,
+            onSelected: (_) => _voidRequest(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'void', child: Text('Void request')),
+            ],
+          ),
+      ],
       alwaysShowBack: true,
       showSignOut: false,
       busy: _busy,
@@ -224,6 +270,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       bottomBar: !canAct
           ? null
           : BottomActionBar(
+              padding: widget.onClosed != null
+                  ? AppTheme.desktopDetailPadding
+                  : AppTheme.screenPadding,
               child: Row(
                 children: [
                   Expanded(
@@ -271,7 +320,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               },
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: AppTheme.screenPadding,
+                padding: widget.onClosed != null
+                    ? AppTheme.desktopDetailPadding
+                    : AppTheme.screenPadding,
                 children: [
                   if (_error != null) InlineMessage(_error!, isError: true),
                   details!.when(
@@ -299,7 +350,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                               RequestDetailsContent(data: data),
                               if (data['status'] == 'completed')
                                 ReleaseSection(requestId: _id, enabled: !_busy),
-                              if (registrar) ...[
+                              ...[
                                 const SizedBox(height: 24),
                                 DeficiencySection(
                                   requestId: _id,

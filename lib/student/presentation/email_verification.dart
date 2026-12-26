@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/secondary_button.dart';
+import '../../core/theme/app_theme.dart';
 import '../data/student_repository.dart';
 
 class EmailVerification extends ConsumerStatefulWidget {
@@ -33,7 +35,7 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
   Timer? _timer, _expiry;
   int _remaining = 0;
   String? _id, _error;
-  bool _busy = false, _verified = false;
+  bool _busy = false, _verified = false, _verifying = false;
   @override
   void dispose() {
     _timer?.cancel();
@@ -91,6 +93,7 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
     if (_busy || _id == null || _code.text.length != 6) return;
     setState(() {
       _busy = true;
+      _verifying = true;
       _error = null;
     });
     try {
@@ -123,7 +126,12 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _verifying = false;
+        });
+      }
     }
   }
 
@@ -134,7 +142,7 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
       AppTextField(
         label: 'Email',
         controller: widget.emailController,
-        enabled: widget.enabled && !_busy,
+        enabled: widget.enabled && !_busy && !_verified,
         keyboardType: TextInputType.emailAddress,
         autocorrect: false,
         validator: (v) =>
@@ -151,23 +159,37 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
         },
       ),
       if (_verified) ...[
-        const Text('Email verified'),
-        AppTextButton(
-          onPressed: widget.enabled && !_busy && _remaining == 0 ? _send : null,
-          child: const Text('Verify again'),
+        Row(
+          children: [
+            const Flexible(
+              child: Text('Email verified', textAlign: TextAlign.left),
+            ),
+            const SizedBox(width: 8),
+            AppTextButton(
+              onPressed: widget.enabled && !_busy
+                  ? () {
+                      _expiry?.cancel();
+                      setState(() {
+                        _verified = false;
+                        _id = null;
+                        _code.clear();
+                      });
+                      widget.onVerified(null);
+                    }
+                  : null,
+              child: const Text('Change email'),
+            ),
+          ],
         ),
       ] else ...[
-        AppTextButton(
-          onPressed: widget.enabled && !_busy && _remaining == 0 ? _send : null,
-          child: Text(
-            _remaining > 0
-                ? 'Resend code in ${_remaining}s'
-                : _id == null
-                ? 'Send code'
-                : 'Resend code',
-          ),
-        ),
         if (_id != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Enter the 6-digit code we sent to ${widget.emailController.text.trim()}',
+            style: AppTheme.requestMetadata,
+            textAlign: TextAlign.left,
+          ),
+          const SizedBox(height: 8),
           OtpField(
             key: ValueKey(_id),
             enabled: widget.enabled && !_busy,
@@ -176,13 +198,37 @@ class _EmailVerificationState extends ConsumerState<EmailVerification> {
               if (value.length == 6) _verify();
             },
           ),
-          AppTextButton(
+        ],
+        const SizedBox(height: 8),
+        if (_remaining > 0)
+          Text(
+            'Resend code in ${_remaining}s',
+            style: AppTheme.requestMetadata,
+            textAlign: TextAlign.left,
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppTextButton(
+              onPressed: widget.enabled && !_busy ? _send : null,
+              child: Text(
+                _busy && !_verifying
+                    ? 'Sending code...'
+                    : _id == null
+                    ? 'Send code'
+                    : 'Resend code',
+              ),
+            ),
+          ),
+        if (_id != null) ...[
+          const SizedBox(height: 12),
+          SecondaryButton(
+            label: 'Verify email',
+            isLoading: _verifying,
             onPressed: widget.enabled && !_busy ? _verify : null,
-            child: const Text('Verify email'),
           ),
         ],
       ],
-      if (_busy) const LinearProgressIndicator(),
       if (_error != null) InlineMessage(_error!, isError: true),
     ],
   );
@@ -213,6 +259,7 @@ class _FindReferencesDialogState extends ConsumerState<FindReferencesDialog> {
         width: 400,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_sent)
               EmailVerification(

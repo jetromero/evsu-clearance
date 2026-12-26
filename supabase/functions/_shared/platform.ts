@@ -160,8 +160,17 @@ const cors = {
 export function corsForOrigin(
   origin: string | null,
   allowedOrigins = Deno.env.get("ALLOWED_WEB_ORIGINS") ?? "",
+  developmentOrigins = Deno.env.get("DEVELOPMENT_WEB_ORIGINS") ?? "",
 ): Record<string, string> | null {
   if (origin === null) return { ...cors };
+  // Separate opt-in development setting; never permit wildcard/LAN origins.
+  const development = developmentOrigins.split(",").map((v) => v.trim()).filter((v) => {
+    try {
+      const url = new URL(v);
+      return url.origin === v && url.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    } catch { return false; }
+  });
   const allowed = allowedOrigins.split(",").map((value) => value.trim()).filter((value) => {
     try {
       const url = new URL(value);
@@ -170,7 +179,7 @@ export function corsForOrigin(
       return false;
     }
   });
-  return allowed.includes(origin) ? { ...cors, "Access-Control-Allow-Origin": origin } : null;
+  return [...allowed, ...development].includes(origin) ? { ...cors, "Access-Control-Allow-Origin": origin } : null;
 }
 
 export function endpoint(

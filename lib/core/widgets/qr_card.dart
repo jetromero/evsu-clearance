@@ -7,6 +7,7 @@ import '../../student/domain/student_clearance.dart';
 import 'design_widgets.dart';
 import 'secondary_button.dart';
 import 'inline_message.dart';
+import 'reference_code_row.dart';
 
 class QrCard extends StatefulWidget {
   const QrCard({super.key, required this.reference, this.completedAt});
@@ -63,7 +64,7 @@ class _QrCardState extends State<QrCard> {
       children: [
         Text('Clearance completed', style: AppTheme.darkTitle),
         const SizedBox(height: 12),
-        SelectableText(widget.reference, style: AppTheme.darkCode),
+        ReferenceCodeRow(code: widget.reference, dark: true),
         Text(
           'Completion date: ${displayDate(widget.completedAt)}',
           style: AppTheme.darkCaption,

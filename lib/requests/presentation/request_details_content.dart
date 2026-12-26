@@ -72,6 +72,14 @@ class RequestDetailsContent extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         ReferenceCodeRow(code: row.reference),
+        if (status == 'voided') ...[
+          const SizedBox(height: 12),
+          Text('Voided: ${displayDate(data['voided_at'] as String?)}'),
+          Text(
+            data['void_reason'] as String? ??
+                'Contact the Registrar for details.',
+          ),
+        ],
         const SizedBox(height: 24),
         const SectionHeader(title: 'Details', compact: true),
         const SizedBox(height: 8),

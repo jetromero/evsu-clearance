@@ -1,4 +1,5 @@
-import { emailAddress, sendEmail } from "./email.ts";
+import { EmailError, emailAddress, sendEmail } from "./email.ts";
+import { databaseReason, studentFailure } from "./student_diagnostics.ts";
 import { type Clients, corsForOrigin, createClients, HttpError, readBody } from "./platform.ts";
 
 export const lookupFailure =
@@ -66,14 +67,25 @@ export async function studentAction(
   deps: Dependencies = {},
 ) {
   const secret = deps.secret ?? Deno.env.get("STUDENT_VERIFICATION_SECRET") ?? "";
-  if (secret.length < 32) throw new HttpError(503, "Student services are temporarily unavailable.");
+  if (secret.length < 32) {
+    await studentFailure(clients, action, "configuration", "missing_or_short_verification_secret");
+    throw new HttpError(503, "Student services are temporarily unavailable.");
+  }
   const hash = (kind: string, value: string) => identityHash(secret, kind, value);
-  const ipHash = await hash("ip", clientIp(req));
+  let ip: string;
+  try { ip = clientIp(req); } catch (error) {
+    await studentFailure(clients, action, "ingress", "missing_or_invalid_managed_ip");
+    throw error;
+  }
+  const ipHash = await hash("ip", ip);
   const { data: allowed, error: limitError } = await clients.admin.rpc(
     "student_endpoint_rate_limit",
     { p_action: action, p_ip_hash: ipHash },
   );
-  if (limitError) throw new HttpError(503, "Student services are temporarily unavailable.");
+  if (limitError) {
+    await studentFailure(clients, action, "student_endpoint_rate_limit", databaseReason(limitError));
+    throw new HttpError(503, "Student services are temporarily unavailable.");
+  }
   if (allowed !== true) throw new HttpError(429, "Too many requests. Try again later.");
   const body = await readBody(req);
   if (body.website !== undefined && body.website !== "") {
@@ -100,6 +112,9 @@ export async function studentAction(
         "Request unavailable.",
         "Submission could not be accepted. Check your details or use Check Status.",
       ];
+      if (!safe.includes(error.message)) {
+        await studentFailure(clients, action, name, databaseReason(error));
+      }
       throw new HttpError(
         400,
         safe.includes(error.message)
@@ -108,6 +123,7 @@ export async function studentAction(
       );
     }
     if (!data || typeof data !== "object") {
+      await studentFailure(clients, action, name, "invalid_rpc_response");
       throw new HttpError(503, "Student services are temporarily unavailable.");
     }
     return data;
@@ -160,7 +176,8 @@ export async function studentAction(
             `Your verification code is ${code}. It expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.`,
           idempotencyKey: `student-otp/${id}`,
         });
-      } catch {
+      } catch (error) {
+        await studentFailure(clients, action, "email", error instanceof EmailError ? error.message : "email_transport_unavailable");
         throw new HttpError(503, "The code could not be sent. Wait 60 seconds and try again.");
       }
       return { verification_id: id, expires_in: 600, resend_after: 60 };
@@ -207,7 +224,8 @@ export async function studentAction(
           : "No clearance requests were found for this verified email address. Contact the Registrar if you need help.",
         idempotencyKey: `student-references/${tokenHash}`,
       });
-    } catch {
+    } catch (error) {
+      await studentFailure(clients, action, "email", error instanceof EmailError ? error.message : "email_transport_unavailable");
       throw new HttpError(503, "The email could not be sent. Verify your email again to retry.");
     }
     return { accepted: true, message: "Check your inbox for your reference numbers." };
@@ -236,15 +254,22 @@ export function studentEndpoint(action: Action, factory = createClients, deps: D
   return async (req: Request): Promise<Response> => {
     const headers = corsForOrigin(req.headers.get("Origin"));
     if (headers === null) {
+      console.warn("student_origin_denied", action);
       return new Response(null, { status: 403, headers: corsForOrigin(null)! });
     }
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
     let status = 200;
     let body: Record<string, unknown>;
+    let clients: Clients | undefined;
     try {
       if (req.method !== "POST") throw new HttpError(405, "Use POST for this operation.");
-      body = await studentAction(action, req, factory(), deps);
+      clients = factory();
+      body = await studentAction(action, req, clients, deps);
     } catch (error) {
+      if (!clients) console.error("student_service_bootstrap_failed", action);
+      else if (!(error instanceof HttpError)) {
+        await studentFailure(clients, action, "handler", "unexpected_error");
+      }
       status = action === "lookup" ? 400 : error instanceof HttpError ? error.status : 503;
       body = {
         message: action === "lookup"

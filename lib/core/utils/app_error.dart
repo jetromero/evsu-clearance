@@ -28,5 +28,24 @@ String userMessage(Object error) {
     }
     return 'The account service is unavailable. Check that the Edge Functions are deployed.';
   }
+  if (error is PostgrestException) {
+    // Only known workflow messages are safe to display. Never expose arbitrary
+    // SQL errors, schema names, constraints or provider details to a student.
+    const workflowMessages = {
+      'Resolve every open hold first.',
+      'Resolve every open hold before final confirmation. No QR can be issued.',
+      'This request has changed. Refresh before voiding it.',
+      'The request status changed. Refresh before continuing.',
+      'Voided requests are read-only.',
+      'This hold is already resolved.',
+      'Only the creator, Registrar or Admin can resolve this hold.',
+    };
+    if (workflowMessages.contains(error.message)) return error.message;
+    if (error.message == 'Action unavailable.' ||
+        error.message == 'Request step changed.' ||
+        error.message == 'Request status changed.') {
+      return 'This action is no longer available. Refresh the request.';
+    }
+  }
   return 'Could not connect or load the required data. Check your connection and try again.';
 }

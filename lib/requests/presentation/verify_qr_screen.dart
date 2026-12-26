@@ -157,7 +157,7 @@ class QrVerifyResult extends StatelessWidget {
             color: valid ? AppTheme.success : AppTheme.error,
           ),
           SectionHeader(
-            title: released
+            title: released && valid
                 ? 'Already released'
                 : valid
                 ? 'Valid clearance'
