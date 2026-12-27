@@ -41,7 +41,7 @@ void main() {
         expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
         expect(
           find.text(
-            'Student services are unavailable until Supabase is configured.',
+            "We couldn't load the form. Try again.",
           ),
           findsOneWidget,
         );

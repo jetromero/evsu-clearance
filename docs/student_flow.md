@@ -1,5 +1,9 @@
 # Student request and status screens
 
+> Historical phase guide. Current requests require email-code verification and
+> reference-only status lookup, with no birthdate. Follow [student identity setup](student_identity_setup.md)
+> and the [current panel script](panel_test_script.md); obsolete RPCs below are not current entry points.
+
 Students tap **I'm a Student** to request clearance, or **Check Status** to look up earlier requests. Neither screen asks them to create an account or sign in.
 
 The app uses the existing `submit_clearance_request` and `get_student_clearance_history` database functions. It never reads student request tables directly. No new migration or Edge Function deployment is needed for this phase if the previous schema migrations are already applied.

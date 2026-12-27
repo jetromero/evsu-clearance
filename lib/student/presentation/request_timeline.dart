@@ -1,7 +1,9 @@
+import '../../core/widgets/approver_line.dart';
 import '../../deficiencies/deficiency_details.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../student/data/request_choices.dart';
+import '../../core/widgets/qr_card.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
@@ -26,6 +28,10 @@ class RequestTimeline extends StatelessWidget {
     final data = request.data;
     final verified = data['registrar_verified_at'] != null;
     final completed = request.status == 'completed';
+    final showQr =
+        completed &&
+        data['qr_eligible'] == true &&
+        data['qr_content'] == request.reference;
     final verificationRejected =
         request.status == 'rejected' &&
         data['rejection_stage'] == 'verification';
@@ -49,13 +55,17 @@ class RequestTimeline extends StatelessWidget {
         date: data['registrar_verified_at'] as String?,
         remarks: verificationRejected ? request.rejection : null,
       ),
-      for (final step in request.steps)
+      for (final step in request.steps) ...[
         _TimelineItem(
           title: step['position'] as String,
           status: stepStatus(step['status'] as String),
           date: step['acted_at'] as String?,
           remarks: step['remarks'] as String?,
         ),
+        if (step['status'] == 'approved' &&
+            (stepsOnly || data['show_approver_names_to_students'] != false))
+          ApproverLine(data: step),
+      ],
       _TimelineItem(
         title: 'Registrar final confirmation',
         status: completed
@@ -87,47 +97,15 @@ class RequestTimeline extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (completed) ...[
-          DarkCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Clearance completed', style: AppTheme.darkTitle),
-                const SizedBox(height: 12),
-                ReferenceCodeRow(code: request.reference, dark: true),
-                const SizedBox(height: 8),
-                Text(
-                  'Completion date: ${displayDate(request.completedAt)}',
-                  style: AppTheme.darkCaption,
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: ClipRRect(
-                    borderRadius: AppTheme.qrRadius,
-                    child: QrImageView(
-                      data: request.reference,
-                      size: AppTheme.referenceQrSize,
-                      padding: AppTheme.referenceQrPadding,
-                      backgroundColor: AppTheme.canvas,
-                      eyeStyle: const QrEyeStyle(color: AppTheme.text),
-                      dataModuleStyle: const QrDataModuleStyle(
-                        color: AppTheme.text,
-                      ),
-                      semanticsLabel:
-                          'Completed clearance reference code: ${request.reference}',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'QR contains your reference code.',
-                  textAlign: TextAlign.center,
-                ),
-              ],
+          if (showQr)
+            QrCard(
+              reference: request.reference,
+              completedAt: request.completedAt,
             ),
-          ),
           const SizedBox(height: 16),
         ],
-        if ((data['open_deficiencies'] as List? ?? []).isNotEmpty) ...[
+        if (data['holds'] == null &&
+            (data['open_deficiencies'] as List? ?? []).isNotEmpty) ...[
           SummaryCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,12 +138,33 @@ class RequestTimeline extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 6),
+              if (data['released'] == true)
+                Text(
+                  'Released: ${displayDate(data['released_at'] as String?)}',
+                ),
               Text(request.program, style: AppTheme.requestProgram),
               const SizedBox(height: 2),
               Text(request.term, style: AppTheme.requestTerm),
+              if (request.status == 'voided') ...[
+                const SizedBox(height: 12),
+                Text(
+                  data['void_reason'] as String? ??
+                      'This request was voided. Contact the Registrar.',
+                ),
+                const Text(
+                  'This request cannot be approved or claimed. Contact the Registrar before submitting again.',
+                ),
+              ],
               const SizedBox(height: 12),
-              if (!completed) ReferenceCodeRow(code: request.reference),
+              if (!showQr) ReferenceCodeRow(code: request.reference),
               const SizedBox(height: 24),
+              Text(
+                'Documents requested: ${requestedDocuments(request.data).isEmpty ? 'Not recorded' : requestedDocuments(request.data)}',
+              ),
+              Text(
+                'Purpose: ${requestedPurpose(request.data).isEmpty ? 'Not recorded' : requestedPurpose(request.data)}',
+              ),
+              const SizedBox(height: 12),
               ...progress,
               if (request.status == 'rejected' && onResubmit != null) ...[
                 const Text(
@@ -315,6 +314,8 @@ class _RequestHistoryState extends State<_RequestHistory> {
             : '$role rejected',
       'confirmed' => 'Registrar final confirmation',
       'resubmitted' => 'Request resubmitted',
+      'released' => 'Clearance released',
+      'voided' => 'Request voided',
       _ => 'Request updated',
     };
   }

@@ -10,7 +10,7 @@ export interface StudentEmailEvent {
 export const studentEmailFooter =
   "You received this because a clearance request was submitted with this email address. If this isn't you, contact the Registrar.";
 const instructions =
-  "Open the EVSU Clearance app and tap Check status. You'll need your Student ID and birthdate.";
+  "Open the EVSU Clearance website or app and check your status with your reference number.";
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -36,6 +36,12 @@ export function renderStudentEmail(event: StudentEmailEvent) {
     ? `Your request is waiting for ${event.next_role} review.`
     : "Your request is waiting for Registrar final confirmation.";
   switch (event.action) {
+    case "note_added":
+      return {
+        subject: "EVSU Clearance: Request note",
+        text: "A signatory added a note. Open the system to view it\n\n" + studentEmailFooter,
+        html: "<p>A signatory added a note. Open the system to view it</p><p>" + studentEmailFooter + "</p>",
+      };
     case "submitted":
       status = "Request submitted";
       next = "The Registrar will verify your request before signatory review.";

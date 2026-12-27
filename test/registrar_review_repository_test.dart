@@ -15,7 +15,6 @@ void main() {
     'reference_code': 'EVSU-12345678',
     'student_name': 'Test Student',
     'student_id': '2026-001',
-    'birthdate': '2000-01-02',
     'email': 'test@example.invalid',
     'student_type_code': 'alumni',
     'submitted_at': '2026-11-03',
@@ -52,7 +51,7 @@ void main() {
   });
 
   test(
-    'Verification uses the guarded RPC and preserves identity fields for Registrar',
+    'Verification uses the guarded RPC and preserves required Registrar contact fields',
     () async {
       final rows = await repository.listSubmitted(2);
       expect(
@@ -60,7 +59,6 @@ void main() {
         '/rest/v1/rpc/list_registrar_verification_requests',
       );
       expect(calls.single.$2, {'p_page': 2});
-      expect(rows.single.birthdate, 'Jan 2, 2000');
       expect(rows.single.email, 'test@example.invalid');
     },
   );

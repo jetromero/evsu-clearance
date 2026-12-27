@@ -1,14 +1,60 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 /// Keep this identical to the Edge Function redirect and native URL registration.
 const passwordResetRedirect = 'ph.edu.evsu.clearance://auth/reset-password';
 
+String passwordResetRedirectFor({required bool isWeb, required Uri baseUri}) =>
+    isWeb
+    ? baseUri.resolve('/auth/reset-password').toString()
+    : passwordResetRedirect;
+
 bool isPasswordResetLink(Uri uri) =>
-    uri.scheme == 'ph.edu.evsu.clearance' &&
-    uri.host == 'auth' &&
-    uri.path == '/reset-password' &&
-    !uri.hasPort &&
-    uri.userInfo.isEmpty;
+    (uri.scheme == 'ph.edu.evsu.clearance' &&
+        uri.host == 'auth' &&
+        uri.path == '/reset-password' &&
+        !uri.hasPort &&
+        uri.userInfo.isEmpty) ||
+    (kIsWeb && isBrowserPasswordResetLink(uri, Uri.base));
+
+bool isBrowserPasswordResetLink(Uri uri, Uri baseUri) {
+  if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.origin != baseUri.origin ||
+      uri.userInfo.isNotEmpty) {
+    return false;
+  }
+  if (uri.path == '/auth/reset-password') return true;
+  // Dashboard invites may use Auth's Site URL. Accept only an Auth callback
+  // there; the SDK and server still validate the session and recovery authority.
+  try {
+    final fragment = Uri.splitQueryString(uri.fragment);
+    return (uri.path == '/' || uri.path.isEmpty) &&
+        (fragment.containsKey('error') ||
+            ((fragment['type'] == 'invite' || fragment['type'] == 'recovery') &&
+                fragment.containsKey('access_token') &&
+                fragment.containsKey('refresh_token')));
+  } on FormatException {
+    return false;
+  }
+}
+
+/// A normal refresh of the reset page restores its session, not an empty link.
+bool hasAuthCallback(Uri uri) {
+  try {
+    final parameters = {
+      ...uri.queryParameters,
+      ...Uri.splitQueryString(uri.fragment),
+    };
+    return [
+      'code',
+      'access_token',
+      'error',
+      'error_code',
+    ].any(parameters.containsKey);
+  } on FormatException {
+    return false;
+  }
+}
 
 /// A routing hint for restored sessions, not an authorization check.
 /// The Edge Function validates the JWT with Auth before trusting these claims.

@@ -2,7 +2,9 @@ project_id = "evsu-clearance"
 
 [auth]
 enable_signup = false
-additional_redirect_urls = ["ph.edu.evsu.clearance://auth/reset-password"]
+site_url = "http://localhost:7357"
+additional_redirect_urls = ["ph.edu.evsu.clearance://auth/reset-password", "http://localhost:7357/auth/reset-password"]
+# Hosted Auth URLs are configured separately in the Dashboard; see docs/web_hosting.md.
 
 # Each handler verifies the bearer token with Supabase Auth and loads the current
 # database profile. This supports both legacy and newer JWT signing keys.
@@ -26,4 +28,34 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.send-notifications]
+verify_jwt = false
+
+# Validates the signed-in user and requires an active, fully set-up Admin.
+[functions.admin-test-email]
+verify_jwt = false
+
+[functions.student-send-otp]
+verify_jwt = false
+
+[functions.student-verify-otp]
+verify_jwt = false
+
+[functions.student-submit-request]
+verify_jwt = false
+
+[functions.student-check-status]
+verify_jwt = false
+
+[functions.student-find-references]
+verify_jwt = false
+
+# Student reference / staff JWT authorization is checked inside the handler.
+[functions.request-attachments]
+verify_jwt = false
+
+# Server-only cron endpoint, authenticated with NOTIFICATION_WORKER_SECRET.
+[functions.cleanup-request-attachments]
+verify_jwt = false
+
+[functions.request-approval-pin]
 verify_jwt = false

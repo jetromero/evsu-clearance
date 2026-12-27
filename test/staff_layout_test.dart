@@ -224,7 +224,7 @@ void main() {
           .isExtended,
       isTrue,
     );
-    await _tap(tester, _tab('Positions'));
+    await _tap(tester, _tab('Setup'));
     expect(find.byType(FloatingActionButton), findsNothing);
   });
 

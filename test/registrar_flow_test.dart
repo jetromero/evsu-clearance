@@ -1,3 +1,5 @@
+import 'package:evsu_clearance/core/data/approval_repository.dart';
+import 'support/workflow_approvals.dart';
 import 'package:evsu_clearance/requests/data/request_detail_repository.dart';
 import 'package:evsu_clearance/analytics/data/analytics_repository.dart';
 import 'package:evsu_clearance/requests/presentation/request_row.dart';
@@ -86,6 +88,9 @@ Future<void> openRegistrar(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        approvalRepositoryProvider.overrideWith(
+          (ref) => WorkflowApprovals(ref),
+        ),
         requestDetailProvider.overrideWith(
           (ref, id) async =>
               (await ref.watch(registrarRepositoryProvider).loadSubmitted(id))
@@ -153,7 +158,7 @@ void main() {
   ) async {
     final repo = FakeRegistrarRepository()..decision = Completer<void>();
     await openRegistrar(tester, repo);
-    expect(find.text('Jan 2, 2000'), findsOneWidget);
+    expect(find.text('Jan 2, 2000'), findsNothing);
     final verify = find.widgetWithText(FilledButton, 'Verify');
     await tester.ensureVisible(verify);
     await tester.pumpAndSettle();

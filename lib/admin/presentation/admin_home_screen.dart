@@ -1,3 +1,4 @@
+import '../../core/widgets/responsive_layout.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -157,7 +158,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       case _StaffAction.reset:
         await _sendReset(profile);
       case _StaffAction.reassign:
-        context.go('/admin/reassign');
+        context.go('/admin/setup/positions');
       case _StaffAction.removePhoto:
         await _removePhoto(profile);
     }
@@ -340,6 +341,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               const SizedBox(height: 24),
               SearchField(
                 controller: _search,
+                hint: sizeClass(context) == AppSizeClass.expanded
+                    ? 'Search name or email'
+                    : null,
                 onChanged: (_) => setState(() => _page = 0),
               ),
               const SizedBox(height: 12),
@@ -358,7 +362,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               ),
               const SizedBox(height: 12),
               accounts.when(
-                skipLoadingOnRefresh: false,
+                skipLoadingOnRefresh: true,
                 loading: () =>
                     const LoadingSkeleton(label: 'Loading staff accounts'),
                 error: (error, _) => Column(
@@ -388,7 +392,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (filtered.isEmpty) ...[
+        if (filtered.isEmpty &&
+            sizeClass(context) != AppSizeClass.expanded) ...[
           EmptyState(
             title: staff.isEmpty
                 ? 'No staff accounts yet'
@@ -408,50 +413,96 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               }),
             ),
         ],
-        for (final profile in visible) ...[
-          CompactListRow(
-            name: profile.fullName,
-            avatar: StaffPhotoAvatar(profile: profile),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  profile.email,
+        if (sizeClass(context) == AppSizeClass.expanded)
+          AppDataTable(
+            headers: const ['Name', 'Email', 'Position', 'Status'],
+            emptyMessage: staff.isEmpty
+                ? 'No staff accounts yet'
+                : 'No matching staff',
+            rows: [
+              for (final p in visible)
+                [
+                  p.fullName,
+                  p.email,
+                  p.positionName ?? p.role.label,
+                  p.isActive ? 'Active' : 'Inactive',
+                ],
+            ],
+            onTap: (i) {
+              if (_busyIds.isEmpty) {
+                _showActions(visible.elementAt(i));
+              }
+            },
+            onMore: (i) {
+              if (_busyIds.isEmpty) _showActions(visible.elementAt(i));
+            },
+            cellBuilder: (i, column) {
+              final p = visible.elementAt(i);
+              if (column == 3) {
+                return StatusIndicator(
+                  status: p.isActive ? 'completed' : 'not_reached',
+                  label: p.isActive ? 'Active' : 'Inactive',
+                );
+              }
+              return Tooltip(
+                message: [
+                  p.fullName,
+                  p.email,
+                  p.positionName ?? p.role.label,
+                ][column],
+                child: Text(
+                  [p.fullName, p.email, p.positionName ?? p.role.label][column],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(
-                  profile.role == StaffRole.staff
-                      ? profile.positionName ?? 'No position assigned'
-                      : profile.role.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-            trailing: _busyIds.contains(profile.id)
-                ? SizedBox.square(
-                    dimension: AppTheme.buttonIconSize,
-                    child: Semantics(
-                      label: _resettingIds.contains(profile.id)
-                          ? 'Sending email...'
-                          : 'Updating account...',
-                      child: const CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : StatusBadge(
-                    status: profile.isActive
-                        ? ClearanceStatus.approved
-                        : ClearanceStatus.notReached,
-                    icon: profile.isActive
-                        ? Icons.check_circle_outline
-                        : Icons.block,
-                    label: profile.isActive ? 'Active' : 'Inactive',
+              );
+            },
+          )
+        else
+          for (final profile in visible) ...[
+            CompactListRow(
+              name: profile.fullName,
+              avatar: StaffPhotoAvatar(profile: profile),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    profile.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-            onTap: _busyIds.isNotEmpty ? null : () => _showActions(profile),
-          ),
-          const SizedBox(height: 8),
-        ],
+                  Text(
+                    profile.role == StaffRole.staff
+                        ? profile.positionName ?? 'No position assigned'
+                        : profile.role.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+              trailing: _busyIds.contains(profile.id)
+                  ? SizedBox.square(
+                      dimension: AppTheme.buttonIconSize,
+                      child: Semantics(
+                        label: _resettingIds.contains(profile.id)
+                            ? 'Sending email...'
+                            : 'Updating account...',
+                        child: const CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : StatusBadge(
+                      status: profile.isActive
+                          ? ClearanceStatus.approved
+                          : ClearanceStatus.notReached,
+                      icon: profile.isActive
+                          ? Icons.check_circle_outline
+                          : Icons.block,
+                      label: profile.isActive ? 'Active' : 'Inactive',
+                    ),
+              onTap: _busyIds.isNotEmpty ? null : () => _showActions(profile),
+            ),
+            const SizedBox(height: 8),
+          ],
         if (lastPage > 0)
           Row(
             children: [

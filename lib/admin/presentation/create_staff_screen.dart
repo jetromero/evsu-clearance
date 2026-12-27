@@ -1,3 +1,4 @@
+import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,7 +43,7 @@ class _CreateStaffScreenState extends ConsumerState<CreateStaffScreen> {
 
   Future<void> _submit() async {
     if (_busy || !validateAppForm(_form)) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;

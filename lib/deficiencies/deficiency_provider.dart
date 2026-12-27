@@ -8,12 +8,22 @@ final deficiencyProvider = FutureProvider.autoDispose
       final profile = ref.watch(authControllerProvider).profile;
       final db = ref.watch(supabaseClientProvider);
       if (profile == null || db == null) {
-      throw StateError('Sign in to view deficiencies.');
-    }
+        throw StateError('Sign in to view deficiencies.');
+      }
       final result = Map<String, dynamic>.from(
         await db.rpc('list_request_deficiencies', params: {'p_request_id': id})
             as Map,
       );
+      result['deficiencies'] = await db
+          .from('request_holds')
+          .select()
+          .eq('request_id', id)
+          .order('created_at');
+      result['comments'] = await db
+          .from('request_comments')
+          .select()
+          .eq('request_id', id)
+          .order('created_at');
       final types = await db
           .from('deficiency_types')
           .select()
@@ -31,6 +41,13 @@ final deficiencyProvider = FutureProvider.autoDispose
                 ),
           )
           .toList();
+      for (final hold in result['deficiencies'] as List) {
+        hold['type_name'] =
+            types
+                .where((t) => t['code'] == hold['type'])
+                .firstOrNull?['name'] ??
+            hold['type'];
+      }
       result['allowed'] = permissions
           .where((p) => p['position_id'] == profile.positionId)
           .map((p) => p['type'])

@@ -30,7 +30,8 @@ Deno.test("Every student event has safe matching HTML/text, status, reference, n
       assert(
         body.includes(event.reference) && body.includes("Status:") && body.includes("Next step:"),
       );
-      assert(body.includes("Check status"));
+      assert(body.includes("reference number"));
+      assert(!body.includes("birthdate") && !body.includes("Student ID"));
       for (
         const secret of [
           "2000-01-02",

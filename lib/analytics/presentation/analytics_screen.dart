@@ -1,9 +1,10 @@
+import '../../core/widgets/responsive_layout.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
@@ -59,8 +60,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     final role = ref.watch(authControllerProvider).profile?.role;
+    final desktop = sizeClass(context) == AppSizeClass.expanded;
     return AccountScaffold(
       title: 'Analytics',
+      actions: [
+        if (desktop)
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+      ],
       isRoleTab: widget.isRoleTab,
       alwaysShowBack: true,
       backFallback: role == StaffRole.admin ? '/admin' : '/registrar',
@@ -73,16 +83,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 padding: AppTheme.screenPadding,
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  const SectionHeader(
+                  SectionHeader(
                     title: 'Executive overview',
-                    subtitle:
-                        'Shifting and transfer requests by academic term. Pull down to refresh.',
+                    subtitle: desktop
+                        ? 'Shifting and transfer requests by academic term.'
+                        : 'Shifting and transfer requests by academic term. Pull down to refresh.',
                   ),
                   const SizedBox(height: 24),
                   ref
                       .watch(analyticsTermsProvider)
                       .when(
-                        skipLoadingOnRefresh: false,
+                        skipLoadingOnRefresh: true,
                         loading: () => const LoadingSkeleton(
                           label: 'Loading academic terms',
                         ),
@@ -103,22 +114,64 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              AppSelectField<String>(
-                                label: 'Academic term',
-                                initialValue: id,
-                                options: [
-                                  for (final t in terms)
-                                    AppSelectOption(
-                                      value: t['academic_term_id'] as String,
-                                      label: t['term_name'] as String,
+                              if (desktop)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    SizedBox(
+                                      width: 320,
+                                      child: AppSelectField<String>(
+                                        label: 'Academic term',
+                                        initialValue: id,
+                                        options: [
+                                          for (final t in terms)
+                                            AppSelectOption(
+                                              value:
+                                                  t['academic_term_id']
+                                                      as String,
+                                              label: t['term_name'] as String,
+                                            ),
+                                        ],
+                                        onChanged: (value) {
+                                          if (value == null || value == id) {
+                                            return;
+                                          }
+                                          AppHaptics.lightImpact();
+                                          setState(() => _termId = value);
+                                        },
+                                      ),
                                     ),
-                                ],
-                                onChanged: (value) {
-                                  if (value == null || value == id) return;
-                                  HapticFeedback.lightImpact();
-                                  setState(() => _termId = value);
-                                },
-                              ),
+                                    const Spacer(),
+                                    CsvExportButton(
+                                      key: ValueKey(id),
+                                      compact: true,
+                                      filename: 'clearance-analytics-$id.csv',
+                                      load: () async => analyticsCsv(
+                                        term,
+                                        await ref.read(
+                                          analyticsDataProvider(id).future,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                AppSelectField<String>(
+                                  label: 'Academic term',
+                                  initialValue: id,
+                                  options: [
+                                    for (final t in terms)
+                                      AppSelectOption(
+                                        value: t['academic_term_id'] as String,
+                                        label: t['term_name'] as String,
+                                      ),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value == null || value == id) return;
+                                    AppHaptics.lightImpact();
+                                    setState(() => _termId = value);
+                                  },
+                                ),
                               const SizedBox(height: 12),
                               Text(
                                 'All request statuses are included. Resubmissions of the same request count once.',
@@ -128,7 +181,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               ref
                                   .watch(analyticsDataProvider(id))
                                   .when(
-                                    skipLoadingOnRefresh: false,
+                                    skipLoadingOnRefresh: true,
                                     loading: () => const LoadingSkeleton(
                                       label: 'Loading analytics',
                                       cards: 3,
@@ -143,13 +196,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        CsvExportButton(
-                                          key: ValueKey(id),
-                                          filename:
-                                              'clearance-analytics-$id.csv',
-                                          load: () async =>
-                                              analyticsCsv(term, data),
-                                        ),
+                                        if (!desktop)
+                                          CsvExportButton(
+                                            key: ValueKey(id),
+                                            filename:
+                                                'clearance-analytics-$id.csv',
+                                            load: () async =>
+                                                analyticsCsv(term, data),
+                                          ),
                                         const SizedBox(height: 12),
                                         SummaryCard(
                                           child: Column(
@@ -191,14 +245,22 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                                 'Charts appear after at least 3 shifting or transfer requests for this term. Counts and CSV are still available.',
                                           )
                                         else ...[
-                                          _ProgramChart(rows: data.programs),
-                                          const SizedBox(height: 24),
-                                          if (data.reasons.isEmpty)
-                                            const EmptyState(
-                                              title: 'No survey responses yet',
-                                            )
-                                          else
-                                            _ReasonsChart(rows: data.reasons),
+                                          ResponsiveGrid(
+                                            children: [
+                                              _ProgramChart(
+                                                rows: data.programs,
+                                              ),
+                                              if (data.reasons.isEmpty)
+                                                const EmptyState(
+                                                  title:
+                                                      'No survey responses yet',
+                                                )
+                                              else
+                                                _ReasonsChart(
+                                                  rows: data.reasons,
+                                                ),
+                                            ],
+                                          ),
                                           const SizedBox(height: 24),
                                           if (data.destinations.isEmpty)
                                             const EmptyState(
@@ -292,16 +354,18 @@ class _ProgramChart extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            'Swipe across for more programs. Tap a bar for its count.',
-            style: AppTheme.chartLabel,
-          ),
+          Text('Tap a bar for its count.', style: AppTheme.chartLabel),
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              physics: sizeClass(context) == AppSizeClass.expanded
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
               child: SizedBox(
-                width: math.max(constraints.maxWidth, rows.length * 96.0 + 40),
+                width: sizeClass(context) == AppSizeClass.expanded
+                    ? constraints.maxWidth
+                    : math.max(constraints.maxWidth, rows.length * 96.0 + 40),
                 height: 240,
                 child: BarChart(
                   BarChartData(
@@ -483,51 +547,69 @@ class _DestinationTable extends StatelessWidget {
           style: AppTheme.chartLabel,
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingTextStyle: AppTheme.chartValue,
-            dataTextStyle: AppTheme.chartLabel,
-            horizontalMargin: 0,
-            columnSpacing: 24,
-            dataRowMinHeight: 64,
-            dataRowMaxHeight: 100,
-            columns: const [
-              DataColumn(label: Text('From program')),
-              DataColumn(label: Text('Destination course')),
-              DataColumn(label: Text('Department')),
-              DataColumn(label: Text('Requests'), numeric: true),
-            ],
-            rows: [
-              for (final r in rows)
-                DataRow(
-                  cells: [
-                    DataCell(
-                      SizedBox(
-                        width: 160,
-                        child: Text('${r['source_code']}\n${r['source_name']}'),
-                      ),
-                    ),
-                    DataCell(
-                      SizedBox(
-                        width: 180,
-                        child: Text(
-                          '${r['destination_code']}\n${r['destination_name']}',
+        if (sizeClass(context) != AppSizeClass.expanded)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingTextStyle: AppTheme.chartValue,
+              dataTextStyle: AppTheme.chartLabel,
+              horizontalMargin: 0,
+              columnSpacing: 24,
+              dataRowMinHeight: 64,
+              dataRowMaxHeight: 100,
+              columns: const [
+                DataColumn(label: Text('From program')),
+                DataColumn(label: Text('Destination course')),
+                DataColumn(label: Text('Department')),
+                DataColumn(label: Text('Requests'), numeric: true),
+              ],
+              rows: [
+                for (final r in rows)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        SizedBox(
+                          width: 160,
+                          child: Text(
+                            '${r['source_code']}\n${r['source_name']}',
+                          ),
                         ),
                       ),
-                    ),
-                    DataCell(
-                      SizedBox(
-                        width: 160,
-                        child: Text(r['destination_department'] as String),
+                      DataCell(
+                        SizedBox(
+                          width: 180,
+                          child: Text(
+                            '${r['destination_code']}\n${r['destination_name']}',
+                          ),
+                        ),
                       ),
-                    ),
-                    DataCell(Text('${r['request_count']}')),
-                  ],
-                ),
+                      DataCell(
+                        SizedBox(
+                          width: 160,
+                          child: Text(r['destination_department'] as String),
+                        ),
+                      ),
+                      DataCell(Text('${r['request_count']}')),
+                    ],
+                  ),
+              ],
+            ),
+          )
+        else
+          AppDataTable(
+            headers: const ['From', 'Destination', 'Department', 'Requests'],
+            rows: [
+              for (final r in rows)
+                [
+                  '${r['source_code']}',
+                  '${r['destination_name']}',
+                  '${r['destination_department'] ?? r['department_name'] ?? ''}',
+                  '${r['request_count'] ?? r['requests'] ?? 0}',
+                ],
             ],
+            onTap: (_) {},
+            height: 320,
           ),
-        ),
       ],
     ),
   );

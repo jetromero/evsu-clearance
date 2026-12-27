@@ -1,11 +1,14 @@
+import '../../requests/presentation/completed_claim_section.dart';
+import '../../core/widgets/comment_row.dart';
+import '../../core/widgets/hold_banner.dart';
+import '../../core/utils/app_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validation.dart';
-import '../../core/notifications/notification_service.dart';
+import 'email_verification.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -17,7 +20,7 @@ import '../../core/widgets/section_header.dart';
 import '../data/student_repository.dart';
 import '../domain/student_clearance.dart';
 import 'request_timeline.dart';
-import 'student_fields.dart';
+import '../../requests/presentation/attachments_section.dart';
 
 class CheckStatusScreen extends ConsumerStatefulWidget {
   const CheckStatusScreen({super.key});
@@ -27,23 +30,19 @@ class CheckStatusScreen extends ConsumerStatefulWidget {
 
 class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
   final _form = GlobalKey<FormState>();
-  final _studentId = TextEditingController();
-  DateTime? _birthdate;
+  final _reference = TextEditingController();
+
   List<StudentRequest>? _requests;
   String? _error;
   bool _busy = false;
 
   @override
   void dispose() {
-    NotificationService.instance.clearStudentCredentials();
-    _studentId.dispose();
+    _reference.dispose();
     super.dispose();
   }
 
   void _clearResults({bool changedCredentials = true}) {
-    if (changedCredentials) {
-      NotificationService.instance.clearStudentCredentials();
-    }
     setState(() {
       _requests = null;
       _error = null;
@@ -52,7 +51,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
 
   Future<void> _lookup() async {
     if (_busy) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     // Clear earlier private results even when the next credentials are invalid.
     _clearResults(changedCredentials: false);
     if (!validateAppForm(_form)) return;
@@ -61,7 +60,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     try {
       final requests = await ref
           .read(studentRepositoryProvider)
-          .checkStatus(_studentId.text, _birthdate!);
+          .checkStatus(_reference.text);
       if (mounted) setState(() => _requests = requests);
     } catch (error) {
       if (mounted) {
@@ -82,7 +81,6 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
     showTitle: false,
     alwaysShowBack: true,
     busy: _busy,
-    hasUnsavedChanges: () => _studentId.text.isNotEmpty || _birthdate != null,
     showSignOut: false,
     child: Column(
       children: [
@@ -90,8 +88,7 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
           child: RefreshIndicator(
             onRefresh: () async {
               // No background lookups, credential persistence, or extra API calls.
-              if (validateStudentId(_studentId.text) == null &&
-                  _birthdate != null) {
+              if (_reference.text.trim().isNotEmpty) {
                 await _lookup();
               }
             },
@@ -115,30 +112,24 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 const Text(
-                                  'Enter your Student ID and birthdate to see your requests, including completed clearances.',
+                                  'Enter your reference number to see your clearance status.',
                                 ),
                                 const SizedBox(height: 24),
                                 AppTextField(
-                                  controller: _studentId,
+                                  controller: _reference,
                                   enabled: !_busy,
                                   maxLength: 40,
                                   autocorrect: false,
                                   textCapitalization:
                                       TextCapitalization.characters,
-                                  label: 'Student ID',
-                                  validator: validateStudentId,
+                                  label: 'Reference number',
+                                  validator: (value) =>
+                                      (value?.trim().isEmpty ?? true)
+                                      ? 'Enter your reference number.'
+                                      : null,
                                   onChanged: (_) => _clearResults(),
                                 ),
                                 const SizedBox(height: 12),
-                                BirthdateField(
-                                  value: _birthdate,
-                                  enabled: !_busy,
-                                  onChanged: (date) {
-                                    _clearResults();
-                                    setState(() => _birthdate = date);
-                                  },
-                                ),
-                                const SizedBox(height: 24),
                                 PrimaryButton(
                                   label: _busy ? 'Checking...' : 'Check Status',
                                   isLoading: _busy,
@@ -149,6 +140,15 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => showDialog<void>(
+                                context: context,
+                                builder: (_) => const FindReferencesDialog(),
+                              ),
+                        child: const Text('Find my reference number'),
                       ),
                       if (_busy)
                         const Padding(
@@ -174,7 +174,8 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                           padding: EdgeInsets.only(top: 24),
                           child: EmptyState(
                             title: 'No matching requests found.',
-                            message: 'Check your Student ID and birthdate.',
+                            message:
+                                'Check your reference number or try again later.',
                             icon: Icons.search_off_outlined,
                           ),
                         ),
@@ -200,15 +201,70 @@ class _CheckStatusScreenState extends ConsumerState<CheckStatusScreen> {
                                 ? () async {
                                     await context.push<bool>(
                                       '/student/resubmit',
-                                      extra: StudentResubmission(
-                                        request,
-                                        _studentId.text,
-                                        _birthdate!,
-                                      ),
+                                      extra: StudentResubmission(request),
                                     );
                                     if (mounted) await _lookup();
                                   }
                                 : null,
+                          ),
+                          const SizedBox(height: 24),
+                          if ((request.data['comments'] as List? ?? [])
+                                  .isNotEmpty ||
+                              (request.data['holds'] as List? ?? [])
+                                  .isNotEmpty) ...[
+                            const SectionHeader(
+                              title: 'Comments and holds',
+                              compact: true,
+                            ),
+                            for (final comment
+                                in (request.data['comments'] as List? ?? []))
+                              if (!(request.data['holds'] as List? ?? []).any(
+                                (h) => h['comment_id'] == comment['id'],
+                              ))
+                                CommentRow(
+                                  data: Map<String, dynamic>.from(
+                                    comment as Map,
+                                  ),
+                                ),
+                            for (final hold
+                                in (request.data['holds'] as List? ?? [])) ...[
+                              const SizedBox(height: 12),
+                              HoldBanner(
+                                data: Map<String, dynamic>.from(hold as Map),
+                                body:
+                                    (request.data['comments'] as List? ?? [])
+                                            .where(
+                                              (c) =>
+                                                  c['id'] == hold['comment_id'],
+                                            )
+                                            .firstOrNull?['body']
+                                        as String?,
+                              ),
+                            ],
+                            const SizedBox(height: 24),
+                          ],
+                          if (request.status == 'completed') ...[
+                            CompletedClaimSection(
+                              key: ValueKey('claim-${request.reference}'),
+                              reference: request.reference,
+                              canAdd:
+                                  request.data['can_add_completed_comment'] ==
+                                  true,
+                              comments:
+                                  request.data['completed_comments'] as List? ??
+                                  [],
+                            ),
+                            const SizedBox(height: 24),
+                          ],
+                          AttachmentsSection(
+                            key: ValueKey(request.reference),
+                            reference: request.reference,
+                            canModify: const {
+                              'submitted',
+                              'in_progress',
+                              'awaiting_final_confirmation',
+                              'rejected',
+                            }.contains(request.status),
                           ),
                           const SizedBox(height: 24),
                         ],

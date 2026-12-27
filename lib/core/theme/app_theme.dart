@@ -4,6 +4,41 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Single source of brand colors, typography, shapes, and component styles.
 abstract final class AppTheme {
+  static const otpGap = 8.0;
+  static const otpHeight = 52.0;
+  static TextStyle get otpDigit => referenceCode.copyWith(height: 1.0);
+  static const otpDecoration = InputDecoration(
+    isDense: true,
+    contentPadding: EdgeInsets.zero,
+    constraints: BoxConstraints.tightFor(height: otpHeight),
+    counterText: '',
+  );
+  static const setupCardShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+    side: BorderSide(color: hairlineSoft),
+  );
+  static TextStyle get railBrand => _ui(
+    15,
+    weight: FontWeight.w500,
+    color: text,
+  ).copyWith(decoration: TextDecoration.none);
+  static const railCountDot = BoxDecoration(
+    color: maroon,
+    shape: BoxShape.circle,
+  );
+  static const railItemRadius = BorderRadius.all(Radius.circular(8));
+  static TextStyle get railLabel => listRowTitle.copyWith(color: text);
+  static const sidePanelDecoration = BoxDecoration(
+    color: canvas,
+    border: Border(right: BorderSide(color: hairlineSoft)),
+  );
+  static const tableRowDecoration = BoxDecoration(
+    border: Border(bottom: BorderSide(color: hairlineSoft)),
+  );
+  static const studentContentMaxWidth = 560.0;
+  static const expandedBreakpoint = 840.0;
+  static const modalConstraints = BoxConstraints(maxWidth: 480);
+
   // Provisional maroon until the school confirms its official brand color.
   // DESIGN.md tokens. Legacy aliases below keep existing screens on one theme.
   static ButtonStyle plainIconButtonStyle({Color? foreground}) =>
@@ -131,6 +166,7 @@ abstract final class AppTheme {
   static const badgeTapTarget = MaterialTapTargetSize.shrinkWrap;
   static const buttonRadius = 12.0;
   static const motion = Duration(milliseconds: 200);
+  static const desktopDetailPadding = EdgeInsets.all(24);
   static const screenPadding = EdgeInsets.all(16);
   static const referenceQrSize = 140.0;
   // A clear margin around the QR helps phone cameras recognize its edges.
@@ -160,7 +196,7 @@ abstract final class AppTheme {
     final colors = Theme.of(context).extension<ClearanceStatusColors>()!;
     return switch (status) {
       'submitted' || 'awaiting_final_confirmation' => maroon,
-      'completed' => colors.approved,
+      'completed' || 'released' => colors.approved,
       'rejected' => colors.rejected,
       'in_progress' => colors.pending,
       _ => muted,
@@ -324,7 +360,8 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: color, width: width),
         );
     return ThemeData(
-      hoverColor: Colors.transparent,
+      hoverColor: surfaceSoft,
+      focusColor: maroon.withValues(alpha: .15),
       highlightColor: surfaceSoft,
       splashColor: surfaceSoft,
       useMaterial3: true,

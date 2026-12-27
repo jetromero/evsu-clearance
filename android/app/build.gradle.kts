@@ -62,6 +62,11 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // Flutter already enables R8 and resource shrinking. State this
+            // explicitly; Flutter/plugin consumer rules protect native entrypoints.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles("proguard-rules.pro")
         }
     }
 }

@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:evsu_clearance/core/widgets/app_select_field.dart';
+import 'package:evsu_clearance/core/widgets/csv_export_button.dart';
 
 import 'support/fake_repositories.dart';
 
@@ -102,6 +104,28 @@ Future<void> openDashboard(
 }
 
 void main() {
+  testWidgets(
+    'Desktop analytics uses compact toolbar and refresh without touch wording',
+    (tester) async {
+      final repo = FakeAnalyticsRepository();
+      await openDashboard(tester, repo);
+      tester.view.physicalSize = const Size(1440, 1000);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pull down'), findsNothing);
+      expect(find.byTooltip('Refresh'), findsOneWidget);
+      expect(tester.getSize(find.byType(AppSelectField<String>)).width, 320);
+      expect(
+        tester.widget<CsvExportButton>(find.byType(CsvExportButton)).compact,
+        isTrue,
+      );
+      expect(tester.getSize(find.byType(CsvExportButton)).width, lessThan(250));
+      final loads = repo.loaded.length;
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(repo.loaded.length, greaterThan(loads));
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('Two requests show the small-sample message instead of charts', (
     tester,
   ) async {

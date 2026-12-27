@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_provider.dart';
@@ -58,8 +59,11 @@ class SupabaseAuthRepository implements AuthRepository {
       isRecoveryAccessToken(client?.auth.currentSession?.accessToken);
 
   @override
-  Future<void> sendPasswordReset(String email) => _client.auth
-      .resetPasswordForEmail(email.trim(), redirectTo: passwordResetRedirect);
+  Future<void> sendPasswordReset(String email) =>
+      _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: passwordResetRedirectFor(isWeb: kIsWeb, baseUri: Uri.base),
+      );
 
   @override
   Future<void> openRecoveryLink(Uri uri) async {

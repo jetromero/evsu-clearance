@@ -1,5 +1,9 @@
 # Request recovery and position handover
 
+> Historical phase guide. Resubmission now requires a fresh email-verification
+> token. See the [current audit](system_audit_2026_12_26.md) and
+> [panel script](panel_test_script.md) for current permissions and controls.
+
 ## Apply the database update
 
 After migrations 001–010 have been applied, open

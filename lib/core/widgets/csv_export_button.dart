@@ -1,26 +1,28 @@
+import '../utils/app_haptics.dart';
 import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../utils/file_export.dart';
 
 import 'inline_message.dart';
 import 'secondary_button.dart';
 import '../theme/app_theme.dart';
 
-/// The platform share sheet lets the user choose where to save/send the CSV.
+/// Download CSV in a browser; keep the existing share sheet on mobile.
 class CsvExportButton extends StatefulWidget {
   const CsvExportButton({
     super.key,
     required this.filename,
     required this.load,
     this.iconOnly = false,
+    this.compact = false,
   });
   final String filename;
   final Future<String> Function() load;
   final bool iconOnly;
+  final bool compact;
 
   @override
   State<CsvExportButton> createState() => _CsvExportButtonState();
@@ -32,7 +34,7 @@ class _CsvExportButtonState extends State<CsvExportButton> {
 
   Future<void> _export() async {
     if (_busy) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     setState(() {
       _busy = true;
       _error = null;
@@ -41,12 +43,11 @@ class _CsvExportButtonState extends State<CsvExportButton> {
       final csv = await widget.load();
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(utf8.encode(csv), mimeType: 'text/csv')],
-          fileNameOverrides: [widget.filename],
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-        ),
+      await exportFile(
+        bytes: utf8.encode(csv),
+        filename: widget.filename,
+        mimeType: 'text/csv',
+        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
       );
     } catch (_) {
       if (mounted) {
@@ -88,10 +89,13 @@ class _CsvExportButtonState extends State<CsvExportButton> {
                 ),
         )
       : Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: widget.compact
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.stretch,
           children: [
             if (_error != null) InlineMessage(_error!, isError: true),
             SecondaryButton(
+              fullWidth: !widget.compact,
               label: _busy
                   ? 'Exporting...'
                   : _error != null

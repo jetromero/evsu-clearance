@@ -1,3 +1,5 @@
+import '../../core/widgets/approval_pin_sheet.dart';
+import 'release_section.dart';
 import '../../deficiencies/deficiency_section.dart';
 import '../../deficiencies/deficiency_provider.dart';
 import '../../core/widgets/design_widgets.dart';
@@ -21,6 +23,8 @@ import '../data/request_list_repository.dart';
 import 'request_list_data.dart';
 import '../data/request_detail_repository.dart';
 import 'request_details_content.dart';
+import 'void_request_form.dart';
+import '../../analytics/data/analytics_repository.dart';
 
 class RequestDetailTarget {
   const RequestDetailTarget(this.row, this.kind);
@@ -29,8 +33,15 @@ class RequestDetailTarget {
 }
 
 class RequestDetailScreen extends ConsumerStatefulWidget {
-  const RequestDetailScreen({super.key, required this.target});
+  const RequestDetailScreen({
+    super.key,
+    this.target,
+    this.requestId,
+    this.onClosed,
+  });
+  final VoidCallback? onClosed;
   final RequestDetailTarget? target;
+  final String? requestId;
   @override
   ConsumerState<RequestDetailScreen> createState() =>
       _RequestDetailScreenState();
@@ -39,11 +50,11 @@ class RequestDetailScreen extends ConsumerStatefulWidget {
 class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   bool _busy = false, _saving = false;
   String? _error;
-  RequestListRow get _row => widget.target!.row;
+  String get _reference => _details['reference_code'] as String;
   Map<String, dynamic> get _details =>
       ref.read(requestDetailProvider(_id)).asData!.value!;
   String get _status => _details['status'] as String;
-  String get _id => _row.data['id'] as String;
+  String get _id => widget.requestId ?? widget.target!.row.data['id'] as String;
   ({String id, String status, int? step}) get _review => (
     id: _id,
     status: _status,
@@ -51,6 +62,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   );
 
   void _invalidate() {
+    ref.invalidate(analyticsDataProvider);
+    ref.invalidate(analyticsTermsProvider);
     ref.invalidate(registrarQueueProvider);
     ref.invalidate(registrarFinalQueueProvider);
     ref.invalidate(requestListProvider);
@@ -60,13 +73,49 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     ref.invalidate(requestDetailProvider(_id));
   }
 
+  Future<void> _voidRequest() async {
+    if (_busy) return;
+    final current = Map<String, dynamic>.from(_details);
+    setState(() => _busy = true);
+    final saved = await showAppBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (_) => VoidRequestForm(data: current),
+    );
+    if (!mounted) return;
+    _invalidate();
+    if (saved == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const AppSnackbar(
+          content: Text('Request voided. History has been kept.'),
+        ),
+      );
+      _close();
+    } else {
+      setState(() => _busy = false);
+    }
+  }
+
   void _close() {
     setState(() {
       _busy = false;
       _saving = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.pop();
+      if (!mounted) return;
+      if (widget.onClosed != null) {
+        widget.onClosed!();
+        return;
+      }
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(
+          '${ref.read(authControllerProvider).profile!.role.homePath}/requests',
+        );
+      }
     });
   }
 
@@ -81,10 +130,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ? 'Complete clearance?'
           : 'Verify request?',
       message: reject
-          ? 'Open the rejection form for ${_row.reference}? You will enter a reason and confirm before rejecting.'
+          ? 'Open the rejection form for $_reference? You will enter a reason and confirm before rejecting.'
           : complete
-          ? 'Confirm ${_row.reference}? This marks the clearance as completed and records its completion date.'
-          : 'Verify ${_row.reference} and send it to the first signatory?',
+          ? 'Confirm $_reference? This marks the clearance as completed and records its completion date.'
+          : 'Verify $_reference and send it to the first signatory?',
       confirmLabel: reject
           ? 'Continue'
           : complete
@@ -119,9 +168,28 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       _error = null;
     });
     try {
+      final result = await showApprovalPinSheet(
+        context,
+        ref,
+        requestId: _id,
+        action: complete ? 'confirm' : 'verify',
+        rpc: complete
+            ? 'confirm_clearance_completion'
+            : 'review_submitted_clearance_request',
+        params: {'p_request_id': _id, if (!complete) 'p_action': 'verify'},
+      );
+      if (result == null) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _saving = false;
+          });
+        }
+        return;
+      }
       final message = complete
-          ? 'Clearance completed · ${displayDate(await ref.read(registrarFinalRepositoryProvider).confirm(_id))}'
-          : await _verify();
+          ? 'Clearance completed - ${displayDate(result['completed_at'] as String?)}'
+          : 'Request verified. Sent to the first signatory.';
       if (!mounted) return;
       _invalidate();
       ScaffoldMessenger.of(
@@ -157,19 +225,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     }
   }
 
-  Future<String> _verify() async {
-    await ref.read(registrarRepositoryProvider).verify(_id);
-    return 'Request verified. Sent to the first signatory.';
-  }
-
   @override
   Widget build(BuildContext context) {
     final registrar =
         ref.watch(authControllerProvider).profile?.role == StaffRole.registrar;
-    final target = widget.target;
-    final details = target == null
-        ? null
-        : ref.watch(requestDetailProvider(_id));
+    final hasRequest =
+        widget.target != null || widget.requestId?.isNotEmpty == true;
+    final details = !hasRequest ? null : ref.watch(requestDetailProvider(_id));
     final data = details?.asData?.value;
     final status = data?['status'];
     final verify = status == 'submitted';
@@ -181,7 +243,25 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         details?.hasError == false &&
         (verify || complete);
     return AccountScaffold(
+      embedded: widget.onClosed != null,
       title: 'Request details',
+      actions: [
+        if (data != null &&
+            status != 'voided' &&
+            !details!.isLoading &&
+            [
+              StaffRole.admin,
+              StaffRole.registrar,
+            ].contains(ref.watch(authControllerProvider).profile?.role))
+          PopupMenuButton<String>(
+            tooltip: 'Request actions',
+            enabled: !_busy,
+            onSelected: (_) => _voidRequest(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'void', child: Text('Void request')),
+            ],
+          ),
+      ],
       alwaysShowBack: true,
       showSignOut: false,
       busy: _busy,
@@ -190,6 +270,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       bottomBar: !canAct
           ? null
           : BottomActionBar(
+              padding: widget.onClosed != null
+                  ? AppTheme.desktopDetailPadding
+                  : AppTheme.screenPadding,
               child: Row(
                 children: [
                   Expanded(
@@ -222,7 +305,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 ],
               ),
             ),
-      child: target == null
+      child: !hasRequest
           ? const EmptyState(title: 'Open a request from the request list')
           : RefreshIndicator(
               onRefresh: () async {
@@ -237,7 +320,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               },
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: AppTheme.screenPadding,
+                padding: widget.onClosed != null
+                    ? AppTheme.desktopDetailPadding
+                    : AppTheme.screenPadding,
                 children: [
                   if (_error != null) InlineMessage(_error!, isError: true),
                   details!.when(
@@ -263,7 +348,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               RequestDetailsContent(data: data),
-                              if (registrar) ...[
+                              if (data['status'] == 'completed')
+                                ReleaseSection(requestId: _id, enabled: !_busy),
+                              ...[
                                 const SizedBox(height: 24),
                                 DeficiencySection(
                                   requestId: _id,

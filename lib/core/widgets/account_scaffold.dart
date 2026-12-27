@@ -1,3 +1,5 @@
+import 'responsive_layout.dart';
+import '../navigation/page_titles.dart';
 import 'app_icon_button.dart';
 import 'design_widgets.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +29,9 @@ class AccountScaffold extends ConsumerStatefulWidget {
     this.floatingActionButton,
     this.bottomBar,
     this.showTitle = true,
+    this.embedded = false,
   });
+  final bool embedded;
   final String title;
   final bool showTitle;
   final Widget child;
@@ -179,9 +183,20 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
   @override
   Widget build(BuildContext context) {
     final showBack =
+        !widget.embedded &&
         !widget.isRoleTab &&
         (widget.alwaysShowBack || GoRouter.of(context).canPop());
     final profile = ref.watch(authControllerProvider).profile;
+    final desktop =
+        sizeClass(context) == AppSizeClass.expanded &&
+        profile != null &&
+        widget.showSignOut;
+    final path = GoRouterState.of(context).uri.path;
+    final headerTitle = desktop && path.contains('/request-detail')
+        ? 'Requests / Request details'
+        : desktop && path.startsWith('/admin/setup/')
+        ? 'Setup / ${pageTitleForPath(path).split(' | ').first}'
+        : widget.title;
     return PopScope(
       canPop:
           _allowPop ||
@@ -199,17 +214,20 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
                   onPressed: widget.busy ? null : _back,
                 )
               : null,
-          title: widget.showTitle
-              ? Text(widget.title, overflow: TextOverflow.ellipsis)
+          title: widget.showTitle || desktop
+              ? Text(headerTitle, overflow: TextOverflow.ellipsis)
               : null,
-          actionsPadding: const EdgeInsets.only(right: 10),
+          titleSpacing: widget.embedded ? 24 : null,
+          actionsPadding: EdgeInsets.only(right: widget.embedded ? 24 : 10),
           actions: [
             ...widget.actions,
-            if (widget.isRoleTab && widget.showSignOut && !showBack)
+            if (desktop ||
+                (widget.isRoleTab && widget.showSignOut && !showBack))
               InboxBell(enabled: !widget.busy),
-            if (widget.isRoleTab && widget.showSignOut && !showBack)
+            if (desktop ||
+                (widget.isRoleTab && widget.showSignOut && !showBack))
               const SizedBox(width: 8),
-            if (widget.showSignOut && !showBack)
+            if (desktop || (widget.showSignOut && !showBack))
               AppIconButton(
                 tooltip: 'Account',
                 icon: profile == null
@@ -230,7 +248,20 @@ class _AccountScaffoldState extends ConsumerState<AccountScaffold> {
           child: Column(
             children: [
               const OfflineBanner(),
-              Expanded(child: widget.child),
+              Expanded(
+                child: AdaptiveShell(
+                  student: !widget.showSignOut && !widget.embedded,
+                  child: desktop && path.startsWith('/admin/setup/')
+                      ? Align(
+                          alignment: Alignment.topLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 672),
+                            child: widget.child,
+                          ),
+                        )
+                      : widget.child,
+                ),
+              ),
               if (widget.bottomBar != null) widget.bottomBar!,
             ],
           ),

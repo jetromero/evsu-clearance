@@ -1,5 +1,5 @@
+import '../utils/app_haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 
@@ -14,6 +14,10 @@ Future<bool> showAppConfirmDialog(
     await showDialog<bool>(
       context: context,
       builder: (context) => Dialog(
+        constraints:
+            MediaQuery.sizeOf(context).width >= AppTheme.expandedBreakpoint
+            ? AppTheme.modalConstraints
+            : null,
         child: Padding(
           padding: AppTheme.dialogPadding,
           child: Column(
@@ -40,7 +44,7 @@ Future<bool> showAppConfirmDialog(
                           ? AppTheme.destructiveButtonStyle
                           : null,
                       onPressed: () {
-                        HapticFeedback.lightImpact();
+                        AppHaptics.lightImpact();
                         Navigator.pop(context, true);
                       },
                       child: Text(confirmLabel),

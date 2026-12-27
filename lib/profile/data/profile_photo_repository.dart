@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../core/config/supabase_provider.dart';
 import '../../core/utils/app_error.dart';
+import 'photo_diagnostics.dart';
 
 abstract class ProfilePhotoRepository {
   Future<bool> claimPrompt();
@@ -30,9 +32,40 @@ final profilePhotoUrlProvider = FutureProvider.autoDispose
           !access.profile!.isActive) {
         throw const AppException('Sign in to view staff photos.');
       }
+      ref.keepAlive();
       final timer = Timer(const Duration(minutes: 4), ref.invalidateSelf);
       ref.onDispose(timer.cancel);
-      return ref.watch(profilePhotoRepositoryProvider).signedUrl(path);
+      final diagnostics = ref.read(photoDiagnosticsProvider);
+      late String url;
+      try {
+        url = await ref.watch(profilePhotoRepositoryProvider).signedUrl(path);
+      } catch (error) {
+        unawaited(diagnostics.record(error, 'signed_url'));
+        rethrow;
+      }
+      // Decode once before handing the URL to an avatar. The image cache and
+      // account-scoped provider keep navigation from reloading private photos.
+      final stream = NetworkImage(url).resolve(ImageConfiguration.empty);
+      final decoded = Completer<void>();
+      late ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (_, _) {
+          if (!decoded.isCompleted) decoded.complete();
+        },
+        onError: (Object error, StackTrace? stack) {
+          if (!decoded.isCompleted) decoded.completeError(error, stack);
+        },
+      );
+      stream.addListener(listener);
+      try {
+        await decoded.future;
+      } catch (error) {
+        unawaited(diagnostics.record(error, 'image_load'));
+        rethrow;
+      } finally {
+        stream.removeListener(listener);
+      }
+      return url;
     });
 
 class SupabaseProfilePhotoRepository implements ProfilePhotoRepository {
@@ -47,7 +80,8 @@ class SupabaseProfilePhotoRepository implements ProfilePhotoRepository {
       await _db.rpc('claim_profile_photo_prompt') == true;
 
   @override
-  Future<String> signedUrl(String path) => _bucket.createSignedUrl(path, 300);
+  Future<String> signedUrl(String path) =>
+      photoStep('signed_url', () => _bucket.createSignedUrl(path, 300));
 
   @override
   Future<void> upload(
@@ -62,15 +96,20 @@ class SupabaseProfilePhotoRepository implements ProfilePhotoRepository {
       throw const AppException('The photo must be under 300KB.');
     }
     final path = '$ownerId/${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await _bucket.uploadBinary(
-      path,
-      jpeg,
-      fileOptions: const FileOptions(
-        contentType: 'image/jpeg',
-        cacheControl: '0',
+    await photoStep(
+      'upload',
+      () => _bucket.uploadBinary(
+        path,
+        jpeg,
+        fileOptions: const FileOptions(
+          contentType: 'image/jpeg',
+          cacheControl: '0',
+        ),
       ),
     );
-    await _db.rpc('set_own_profile_photo', params: {'p_path': path});
+    await photoStep('save_path', () async {
+      await _db.rpc('set_own_profile_photo', params: {'p_path': path});
+    });
     if (previousPath != null) {
       try {
         await _bucket.remove([previousPath]);

@@ -10,6 +10,7 @@ class SecondaryButton extends StatelessWidget {
     this.icon,
     this.isLoading = false,
     this.outlined = false,
+    this.fullWidth = true,
   });
 
   final String label;
@@ -17,14 +18,16 @@ class SecondaryButton extends StatelessWidget {
   final IconData? icon;
   final bool isLoading;
   final bool outlined;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
+    width: fullWidth ? double.infinity : null,
     child: OutlinedButton(
       style: outlined ? AppTheme.cancelButtonStyle : null,
       onPressed: isLoading ? null : onPressed,
       child: Row(
+        mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (isLoading) ...[

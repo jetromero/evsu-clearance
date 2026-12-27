@@ -1,3 +1,4 @@
+import { EmailError, sendEmail } from "./email.ts";
 import { type Clients, createClients } from "./platform.ts";
 import { renderStudentEmail, type StudentEmailEvent } from "./student_email.ts";
 
@@ -85,27 +86,12 @@ export async function sendDelivery(row: Delivery, fetcher: typeof fetch = fetch)
     const content = student
       ? renderStudentEmail(row.student_email!)
       : { subject: row.title, text: row.body + "\n\nEVSU Ormoc Student Clearance" };
-    const response = await fetcher("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        Authorization: `Bearer ${env("RESEND_API_KEY")}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `clearance/${row.id}`,
-      },
-      body: JSON.stringify({
-        from: env("NOTIFICATION_FROM_EMAIL"),
-        to: [row.recipient],
-        ...content,
-      }),
-    });
-    if (!response.ok) {
-      throw new DeliveryError(
-        `email_http_${response.status}`,
-        response.status === 422 || response.status === 400,
-      );
+    try {
+      await sendEmail({ to: row.recipient, ...content, idempotencyKey: `clearance/${row.id}` }, { fetcher });
+    } catch (error) {
+      if (error instanceof EmailError) throw new DeliveryError(error.message, error.permanent);
+      throw new DeliveryError("email_delivery_unavailable");
     }
-    await response.body?.cancel();
     return;
   }
   const credentials = await googleToken(fetcher);

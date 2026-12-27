@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/test/canvaskit/
 
 # Symbolication related
 app.*.symbols
@@ -62,3 +63,10 @@ supabase/secrets.env
 **/*.jks
 **/*.keystore
 **/*.p12
+
+# Local web build settings (public values only).
+/env/web.json
+/env/web.staging.json
+/env/web.production.json
+/.wrangler/
+/node_modules/

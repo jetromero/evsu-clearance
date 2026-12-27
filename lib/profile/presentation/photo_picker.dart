@@ -12,6 +12,7 @@ import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/photo_diagnostics.dart';
 import 'photo_session_guard.dart';
 
 final chooseProfilePhotoProvider =
@@ -26,7 +27,7 @@ Future<Uint8List?> chooseProfilePhoto(BuildContext context) async {
   if (ownerId == null) return null;
   final picker = ImagePicker();
   XFile? file;
-  if (defaultTargetPlatform == TargetPlatform.android) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     final lost = await picker.retrieveLostData();
     file = lost.files?.firstOrNull;
     if (lost.exception != null) {
@@ -35,18 +36,26 @@ Future<Uint8List?> chooseProfilePhoto(BuildContext context) async {
       );
     }
   }
-  file ??= await picker.pickImage(
-    source: ImageSource.gallery,
-    maxWidth: 2048,
-    maxHeight: 2048,
-    imageQuality: 95,
-    requestFullMetadata: false,
+  file ??= await photoStep(
+    'pick',
+    () => picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      imageQuality: 95,
+      requestFullMetadata: false,
+    ),
   );
   if (file == null) return null;
-  if (await file.length() > 15 * 1024 * 1024) {
+  final selected = file;
+  if (await photoStep('read_bytes', selected.length) > 15 * 1024 * 1024) {
     throw const AppException('Choose a smaller photo (under 15MB).');
   }
-  final bytes = await compute(prepareCropImage, await file.readAsBytes());
+  final source = await photoStep('read_bytes', selected.readAsBytes);
+  final bytes = await photoStep(
+    'resize',
+    () => compute(prepareCropImage, source),
+  );
   if (!context.mounted) return null;
   return showAppBottomSheet<Uint8List>(
     context: context,
@@ -133,13 +142,21 @@ class _SquareCropState extends State<_SquareCrop> {
           'Could not crop this photo. Choose a JPEG or PNG photo.',
         );
       }
-      final jpeg = await compute(encodeProfilePhoto, result.croppedImage);
+      final jpeg = await photoStep(
+        'encode',
+        () => compute(encodeProfilePhoto, result.croppedImage),
+      );
       if (mounted) Navigator.pop(context, jpeg);
     } catch (error) {
       if (mounted) {
+        // Reporting is best effort and must not delay the retry controls.
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(photoDiagnosticsProvider).record(error, 'crop');
         setState(() {
           _busy = false;
-          _error = userMessage(error);
+          _error = photoUploadMessage;
         });
       }
     }

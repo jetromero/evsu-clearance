@@ -56,25 +56,20 @@ void main() {
     expect(find.text('Need a clearance?'), findsOneWidget);
   });
 
-  testWidgets(
-    'Unsaved login input requires discard confirmation on Android back',
-    (tester) async {
-      await open(tester, FakeAuthRepository());
-      await tap(tester, find.text('Log in'));
-      await tester.enterText(
-        find.byType(TextFormField).first,
-        'staff@example.invalid',
-      );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text('Discard changes?'), findsOneWidget);
-      await tap(tester, find.text('Cancel'));
-      expect(find.text('staff@example.invalid'), findsOneWidget);
-      await tap(tester, find.byTooltip('Back'));
-      await tap(tester, find.widgetWithText(FilledButton, 'Discard'));
-      expect(find.text('Need a clearance?'), findsOneWidget);
-    },
-  );
+  testWidgets('Login input can be left without a discard prompt', (
+    tester,
+  ) async {
+    await open(tester, FakeAuthRepository());
+    await tap(tester, find.text('Log in'));
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'staff@example.invalid',
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.text('Need a clearance?'), findsOneWidget);
+  });
 
   testWidgets(
     'Logout can be cancelled, blocks while pending, and returns Home',

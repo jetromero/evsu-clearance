@@ -1,3 +1,4 @@
+import '../widgets/responsive_layout.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +58,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
         _tab('Staff', Icons.people_outline),
         _tab('Requests', Icons.list_alt_outlined),
         _tab('Analytics', Icons.bar_chart_outlined),
-        _tab('Positions', Icons.swap_horiz),
+        _tab('Setup', Icons.settings_outlined),
       ],
       StaffRole.registrar => [
         _tab('Verify', Icons.fact_check_outlined, count: _verify),
@@ -74,15 +75,17 @@ class _RoleShellState extends ConsumerState<RoleShell> {
     return ProfilePhotoPromptHost(
       child: Scaffold(
         body: widget.navigationShell,
-        bottomNavigationBar: DecoratedBox(
-          decoration: AppTheme.fixedActionBarDecoration,
-          child: NavigationBar(
-            selectedIndex: widget.navigationShell.currentIndex,
-            // Reselecting a tab also preserves its current state.
-            onDestinationSelected: widget.navigationShell.goBranch,
-            destinations: tabs,
-          ),
-        ),
+        bottomNavigationBar: sizeClass(context) == AppSizeClass.expanded
+            ? null
+            : DecoratedBox(
+                decoration: AppTheme.fixedActionBarDecoration,
+                child: NavigationBar(
+                  selectedIndex: widget.navigationShell.currentIndex,
+                  // Reselecting a tab also preserves its current state.
+                  onDestinationSelected: widget.navigationShell.goBranch,
+                  destinations: tabs,
+                ),
+              ),
       ),
     );
   }

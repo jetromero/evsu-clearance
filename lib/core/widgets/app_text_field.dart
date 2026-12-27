@@ -1,4 +1,5 @@
 import 'design_widgets.dart';
+import 'primary_button.dart';
 import 'package:flutter/material.dart';
 
 /// Persistent labels above themed inputs, shared by text and select fields.
@@ -37,8 +38,10 @@ class AppTextField extends StatelessWidget {
     this.textCapitalization = TextCapitalization.none,
     this.autofillHints,
     this.suffixIcon,
+    this.onSubmitted,
   });
 
+  final VoidCallback? onSubmitted;
   final String label;
   final TextEditingController controller;
   final bool enabled, autocorrect, enableSuggestions, obscureText;
@@ -59,6 +62,29 @@ class AppTextField extends StatelessWidget {
       label: label,
       child: TextFormField(
         controller: controller,
+        onFieldSubmitted: maxLines != 1
+            ? null
+            : (_) {
+                if (onSubmitted != null) {
+                  onSubmitted!();
+                  return;
+                }
+                final form = Form.maybeOf(context);
+                if (form == null) return;
+                PrimaryButton? action;
+                void visit(Element element) {
+                  if (element.widget is PrimaryButton) {
+                    final button = element.widget as PrimaryButton;
+                    if (button.onPressed != null && !button.isLoading) {
+                      action = button;
+                    }
+                  }
+                  element.visitChildren(visit);
+                }
+
+                (form.context as Element).visitChildren(visit);
+                action?.onPressed?.call();
+              },
         onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         enabled: enabled,
         validator: validator,

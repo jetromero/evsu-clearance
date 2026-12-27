@@ -218,7 +218,10 @@ void main() {
     );
     await tester.tap(find.text('Choose photo'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Upload failed.'), findsOneWidget);
+    expect(
+      find.textContaining("We couldn't upload your photo."),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
     expect(auth.profile!.promptedForPhoto, isTrue);

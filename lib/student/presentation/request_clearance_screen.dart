@@ -1,11 +1,13 @@
+import '../../core/utils/app_haptics.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../data/request_choices.dart';
+import '../../core/widgets/terms_consent_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/notifications/notification_service.dart';
+import 'email_verification.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_card.dart';
@@ -35,15 +37,17 @@ class _RequestClearanceScreenState
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _other = TextEditingController();
-  DateTime? _birthdate;
+  final _website = TextEditingController();
+  String? _verificationToken;
   StudentKind? _kind;
   String? _program, _term, _reason, _destination;
+  final _purposeOther = TextEditingController();
+  final _documents = <String>{};
+  String? _purpose, _acceptedTermsVersion;
+  bool _termsAccepted = false;
   bool _consent = false;
   bool _busy = false;
   String? _error, _reference;
-
-  static const _privacyNotice =
-      'EVSU Ormoc will use your identity, birthdate, email, program, academic standing information, and clearance details to verify and process this request. Authorized offices will review the details needed for their step. Survey responses support school reporting. We send clearance updates by email and, if you allow notifications, save this device\'s push token for push updates. Contact the Registrar about corrections or privacy concerns.';
 
   bool get _resubmitting => widget.resubmission != null;
 
@@ -52,8 +56,6 @@ class _RequestClearanceScreenState
     super.initState();
     final saved = widget.resubmission;
     if (saved != null) {
-      _studentId.text = saved.studentId;
-      _birthdate = saved.birthdate;
       _program = saved.request.data['program_id'] as String?;
       _kind = StudentKind.values.firstWhere(
         (k) =>
@@ -65,8 +67,14 @@ class _RequestClearanceScreenState
 
   @override
   void dispose() {
-    NotificationService.instance.clearStudentCredentials();
-    for (final controller in [_studentId, _name, _email, _other]) {
+    for (final controller in [
+      _studentId,
+      _name,
+      _email,
+      _other,
+      _website,
+      _purposeOther,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -79,7 +87,11 @@ class _RequestClearanceScreenState
       await Scrollable.ensureVisible(invalid.first.context);
       return;
     }
-    HapticFeedback.lightImpact();
+    if (_verificationToken == null) {
+      setState(() => _error = 'Verify your email before submitting.');
+      return;
+    }
+    AppHaptics.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -92,12 +104,17 @@ class _RequestClearanceScreenState
       final submission = StudentSubmission(
         studentId: _studentId.text,
         name: _name.text,
-        birthdate: _birthdate!,
+        verificationToken: _verificationToken!,
+        website: _website.text,
         email: _email.text,
         programId: _program ?? '',
         termId: _term ?? '',
         kind: _kind!,
-        consent: _consent,
+        consent: _consent && _termsAccepted,
+        documentTypeIds: _documents.toList(),
+        purposeId: _purpose,
+        purposeOtherText: _purposeOther.text.trim(),
+        consentVersion: _acceptedTermsVersion,
         reasonId: _reason,
         otherReason: other ? _other.text.trim() : null,
         destinationId: _destination,
@@ -136,13 +153,15 @@ class _RequestClearanceScreenState
           ([_name, _email, _other].any((c) => c.text.isNotEmpty) ||
               (!_resubmitting &&
                   (_studentId.text.isNotEmpty ||
-                      _birthdate != null ||
                       _kind != null ||
                       _program != null ||
                       _term != null)) ||
               _reason != null ||
               _destination != null ||
-              _consent),
+              _consent ||
+              _termsAccepted ||
+              _documents.isNotEmpty ||
+              _purpose != null),
       showSignOut: false,
       child: Column(
         children: [
@@ -155,35 +174,7 @@ class _RequestClearanceScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _reference != null
-                          ? _receipt()
-                          : ref
-                                .watch(studentOptionsProvider)
-                                .when(
-                                  loading: () => const LoadingSkeleton(
-                                    label: 'Loading student options',
-                                  ),
-                                  error: (error, _) => AppCard(
-                                    child: Column(
-                                      children: [
-                                        InlineMessage(
-                                          error is AppException
-                                              ? error.message
-                                              : 'Could not load student options. Check your connection and try again.',
-                                          isError: true,
-                                        ),
-                                        PrimaryButton(
-                                          label: 'Try again',
-                                          icon: Icons.refresh,
-                                          onPressed: () => ref.invalidate(
-                                            studentOptionsProvider,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  data: _requestForm,
-                                ),
+                      _reference != null ? _receipt() : _formContent(),
                     ],
                   ),
                 ),
@@ -194,6 +185,36 @@ class _RequestClearanceScreenState
       ),
     ),
   );
+
+  Widget _formContent() {
+    // Both providers must finish successfully before judging configuration.
+    // Ignore retained data during refresh so an old empty result cannot flash.
+    final options = ref.watch(studentOptionsProvider);
+    final choices = ref.watch(requestChoicesProvider);
+    if ((!options.isLoading && options.hasError) ||
+        (!choices.isLoading && choices.hasError)) {
+      return Column(
+        children: [
+          const InlineMessage(
+            "We couldn't load the form. Try again.",
+            isError: true,
+          ),
+          PrimaryButton(
+            label: 'Retry',
+            icon: Icons.refresh,
+            onPressed: () {
+              ref.invalidate(studentOptionsProvider);
+              ref.invalidate(requestChoicesProvider);
+            },
+          ),
+        ],
+      );
+    }
+    if (options.isLoading || choices.isLoading) {
+      return const LoadingSkeleton(label: 'Loading request form');
+    }
+    return _requestForm(options.requireValue);
+  }
 
   Future<void> _showPrivacyNotice() => showAppBottomSheet<void>(
     context: context,
@@ -207,7 +228,7 @@ class _RequestClearanceScreenState
         children: [
           const SectionHeader(title: 'Data privacy notice'),
           const SizedBox(height: 12),
-          const Text(_privacyNotice),
+          Text(ref.read(requestChoicesProvider).asData?.value.privacy ?? ''),
           const SizedBox(height: 16),
           AppTextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -235,7 +256,7 @@ class _RequestClearanceScreenState
         Text(
           _resubmitting
               ? 'Your reference code is unchanged. Your request resumes at the step that rejected it. Earlier approvals are kept.'
-              : 'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using your Student ID and birthdate.',
+              : 'Save this code. The Registrar will verify your request before it reaches the signatories. You can check progress anytime using this reference number.',
         ),
         const SizedBox(height: 24),
         PrimaryButton(
@@ -253,12 +274,14 @@ class _RequestClearanceScreenState
   );
 
   Widget _requestForm(StudentOptions options) {
+    final choices = ref.watch(requestChoicesProvider);
     final kinds = StudentKind.values
         .where((k) => options.activeTypes.contains(k.type))
         .toList();
     final available =
-        _resubmitting ||
-        (options.programs.isNotEmpty && options.terms.isNotEmpty);
+        choices.hasValue &&
+        (_resubmitting ||
+            (options.programs.isNotEmpty && options.terms.isNotEmpty));
     return Form(
       key: _form,
       child: Column(
@@ -314,11 +337,19 @@ class _RequestClearanceScreenState
               'Clearance not required. Regular non-graduating FHE-covered students do not need term clearance.',
             ),
           ] else ...[
-            if (!available)
+            if (!_resubmitting &&
+                (options.programs.isEmpty || options.terms.isEmpty)) ...[
               const InlineMessage(
                 'Requests are not available yet. The Registrar must configure active programs and open an academic term.',
                 isError: true,
               ),
+              AppTextButton(
+                onPressed: _busy
+                    ? null
+                    : () => ref.invalidate(studentOptionsProvider),
+                child: const Text('Reload programs and terms'),
+              ),
+            ],
             const SizedBox(height: 12),
             if (!_resubmitting)
               AppTextField(
@@ -344,27 +375,23 @@ class _RequestClearanceScreenState
                   : null,
             ),
             const SizedBox(height: 12),
-            if (!_resubmitting)
-              BirthdateField(
-                value: _birthdate,
-                enabled: !_busy,
-                onChanged: (date) => setState(() => _birthdate = date),
-              ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _email,
+            EmailVerification(
+              emailController: _email,
               enabled: !_busy,
-              maxLength: 254,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              label: 'Email',
-              textInputAction: TextInputAction.done,
-              validator: (value) =>
-                  RegExp(
-                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                  ).hasMatch(value?.trim() ?? '')
-                  ? null
-                  : 'Enter a valid email address.',
+              website: () => _website.text,
+              onVerified: (token) => setState(() => _verificationToken = token),
+            ),
+            // Hidden bot trap; excluded from keyboard and accessibility navigation.
+            Offstage(
+              child: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: TextField(
+                    controller: _website,
+                    autofillHints: const [],
+                    decoration: const InputDecoration(labelText: 'Website'),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (!_resubmitting)
@@ -387,6 +414,84 @@ class _RequestClearanceScreenState
                 enabled: !_busy,
                 onChanged: (value) => setState(() => _term = value),
               ),
+            const SizedBox(height: 12),
+            choices.when(
+              loading: () =>
+                  const LoadingSkeleton(label: 'Loading request choices'),
+              error: (_, _) => Column(
+                children: [
+                  const InlineMessage(
+                    'Could not load documents and consent text.',
+                    isError: true,
+                  ),
+                  AppTextButton(
+                    onPressed: () => ref.invalidate(requestChoicesProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+              data: (choices) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHeader(
+                    title: 'Documents requested',
+                    compact: true,
+                  ),
+                  FormField<Set<String>>(
+                    validator: (_) => _documents.isEmpty
+                        ? 'Choose at least one document.'
+                        : null,
+                    builder: (field) => Column(
+                      children: [
+                        for (final document in choices.documents)
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(document['label'] as String),
+                            value: _documents.contains(document['id']),
+                            onChanged: _busy
+                                ? null
+                                : (value) => setState(() {
+                                    if (value == true) {
+                                      _documents.add(document['id'] as String);
+                                    } else {
+                                      _documents.remove(document['id']);
+                                    }
+                                    field.didChange(_documents);
+                                  }),
+                          ),
+                        if (field.hasError)
+                          Text(
+                            field.errorText!,
+                            style: AppTheme.errorText(context),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppSelectField<String>(
+                    label: 'Purpose',
+                    initialValue: _purpose,
+                    otherController: _purposeOther,
+                    otherLabel: 'Other purpose',
+                    options: choices.purposes
+                        .map(
+                          (p) => AppSelectOption(
+                            value: p['id'] as String,
+                            label: p['label'] as String,
+                            requiresText: p['requires_other_text'] == true,
+                          ),
+                        )
+                        .toList(),
+                    validator: (value) =>
+                        value == null ? 'Choose a purpose.' : null,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _purpose = value),
+                  ),
+                ],
+              ),
+            ),
             if (_kind?.needsSurvey ?? false) ...[
               const SizedBox(height: 24),
               Column(
@@ -449,6 +554,22 @@ class _RequestClearanceScreenState
                         child: const Text('Read full notice'),
                       ),
                     ),
+                    if (choices.asData?.value case final texts?)
+                      TermsConsentRow(
+                        accepted:
+                            _termsAccepted &&
+                            _acceptedTermsVersion == texts.version,
+                        terms: texts.terms,
+                        version: texts.version,
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() {
+                                _termsAccepted = value;
+                                _acceptedTermsVersion = value
+                                    ? texts.version
+                                    : null;
+                              }),
+                      ),
                     FormField<bool>(
                       initialValue: _consent,
                       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -493,7 +614,9 @@ class _RequestClearanceScreenState
                   : 'Submit request',
               isLoading: _busy,
               icon: Icons.send_outlined,
-              onPressed: _busy || !available ? null : () => _submit(options),
+              onPressed: _busy || !available || _verificationToken == null
+                  ? null
+                  : () => _submit(options),
             ),
           ],
           const SizedBox(height: 12),

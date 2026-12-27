@@ -168,7 +168,7 @@ class AuthController extends Notifier<AccessState> {
     } catch (_) {
       // Never display/log the URI, Auth tokens, or the raw callback error.
       _recoveryLinkError =
-          'This reset link is invalid, expired, or already used. Request a new email and open the newest link on this phone.';
+          'This reset link is invalid, expired, or already used. Request a new email and open the newest link on the device and browser where you requested it.';
       try {
         await repository.signOut();
       } catch (_) {
@@ -190,6 +190,10 @@ class AuthController extends Notifier<AccessState> {
 
 /// Central route guard. The backend independently checks the same permissions.
 String? accessRedirect(AccessState state, String path) {
+  // The router redirects legacy bookmarks; apply the same role guard here.
+  if (path == '/admin/reassign' || path.startsWith('/admin/reassign/')) {
+    path = path.replaceFirst('/admin/reassign', '/admin/setup');
+  }
   switch (state.status) {
     case AccessStatus.loading:
       return path == '/auth/check' ? null : '/auth/check';
@@ -227,7 +231,8 @@ String? accessRedirect(AccessState state, String path) {
                   profile.role == StaffRole.registrar) &&
               (path == '$home/requests' ||
                   path == '$home/analytics' ||
-                  path == '$home/request-detail')) ||
+                  path == '$home/request-detail' ||
+                  path == '$home/verify-qr')) ||
           ((path == '/analytics' || path == '/requests') &&
               (profile.role == StaffRole.admin ||
                   profile.role == StaffRole.registrar)) ||
@@ -237,7 +242,18 @@ String? accessRedirect(AccessState state, String path) {
               (path == '/registrar/final' ||
                   RegExp(r'^/registrar/reject/[^/]+$').hasMatch(path))) ||
           (profile.role == StaffRole.admin &&
-              (path == '/admin/create' || path == '/admin/reassign'));
+              (path == '/admin/create' ||
+                  path == '/admin/setup' ||
+                  const {
+                    '/admin/setup/positions',
+                    '/admin/setup/document_types',
+                    '/admin/setup/clearance_purposes',
+                    '/admin/setup/consent',
+                    '/admin/setup/delegations',
+                    '/admin/setup/hold_types',
+                    '/admin/setup/domains',
+                    '/admin/setup/settings',
+                  }.contains(path)));
       return allowed ? null : home;
   }
 }

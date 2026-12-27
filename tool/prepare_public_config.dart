@@ -5,13 +5,27 @@ import 'package:evsu_clearance/core/config/public_supabase_settings.dart';
 
 /// Run from the project root. Never forward the entire .env as Dart defines.
 /// The output deliberately contains only two validated PUBLIC values.
-void main() {
+void main(List<String> arguments) {
   final output = File('.dart_tool/public_config.json');
   // An invalid new configuration must not leave a usable stale configuration.
   if (output.existsSync()) output.deleteSync();
   try {
     final values = <String, String>{};
-    for (final line in File('.env').readAsLinesSync()) {
+    if (arguments.isNotEmpty) {
+      final json = jsonDecode(File(arguments.single).readAsStringSync());
+      if (json is! Map ||
+          json.keys.any(
+            (key) => key != 'SUPABASE_URL' && key != 'SUPABASE_ANON_KEY',
+          ) ||
+          json.values.any((value) => value is! String)) {
+        throw const FormatException(
+          'The web JSON must contain only the two public Supabase settings.',
+        );
+      }
+      values.addAll(Map<String, String>.from(json));
+    }
+    for (final line
+        in arguments.isEmpty ? File('.env').readAsLinesSync() : <String>[]) {
       final match = RegExp(
         r'^\s*(?:export\s+)?(SUPABASE_URL|SUPABASE_ANON_KEY)\s*=\s*(.*?)\s*$',
       ).firstMatch(line);

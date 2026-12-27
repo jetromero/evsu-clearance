@@ -1,3 +1,6 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "deno.enablePaths": ["./supabase/functions"],
+    "deno.config": "./supabase/functions/deno.json",
+    "deno.path": "./.dart_tool/deno-editor/deno.exe"
 }

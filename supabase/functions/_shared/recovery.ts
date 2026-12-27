@@ -3,6 +3,24 @@ import { type Clients, HttpError, optionalUuid, readBody, requireActor } from ".
 // Keep this exact URL in sync with the Flutter constant and Auth redirect allowlist.
 export const passwordResetRedirect = "ph.edu.evsu.clearance://auth/reset-password";
 
+// Admin-sent mail needs a server-owned destination. Set this to the website's
+// reset page for web deployments; keep native behavior when it is unset.
+export function staffPasswordResetRedirect(
+  configured = Deno.env.get("STAFF_PASSWORD_RESET_REDIRECT"),
+): string {
+  if (!configured) return passwordResetRedirect;
+  try {
+    const url = new URL(configured);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (
+      (url.protocol === "https:" || (url.protocol === "http:" && local)) &&
+      url.pathname === "/auth/reset-password" && !url.username && !url.password &&
+      !url.search && !url.hash
+    ) return url.href;
+  } catch { /* Fail closed on a server configuration mistake. */ }
+  throw new HttpError(503, "Password reset is not configured. Contact the project administrator.");
+}
+
 export async function resetStaffPassword(
   req: Request,
   clients: Clients,
@@ -32,7 +50,7 @@ export async function resetStaffPassword(
   // on the staff member's phone without a PKCE verifier on the Admin's device.
   // Existing confirmed users need recovery mail, not inviteUserByEmail.
   const { error: mailError } = await clients.admin.auth.resetPasswordForEmail(data.user.email, {
-    redirectTo: passwordResetRedirect,
+    redirectTo: staffPasswordResetRedirect(),
   });
   if (mailError) {
     throw new HttpError(

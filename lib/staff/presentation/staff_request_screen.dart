@@ -1,8 +1,9 @@
+import '../../core/widgets/approval_pin_sheet.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../deficiencies/deficiency_section.dart';
 import '../../deficiencies/deficiency_provider.dart';
 import '../../core/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -74,20 +75,39 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
     if (!mounted) return;
     setState(() => _confirming = false);
     if (!accepted) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.lightImpact();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final status = await ref
-          .read(staffRepositoryProvider)
-          .decide(
-            request.id,
-            request.currentStep,
-            approve: approve,
-            remarks: _remarks.text,
-          );
+      String status;
+      if (approve) {
+        final result = await showApprovalPinSheet(
+          context,
+          ref,
+          requestId: request.id,
+          action: 'approve',
+          rpc: 'review_signatory_clearance_request',
+          params: {
+            'p_request_id': request.id,
+            'p_step_order': request.currentStep,
+            'p_action': 'approve',
+            'p_remarks': _remarks.text,
+          },
+        );
+        if (result == null) return;
+        status = result['status'] as String;
+      } else {
+        status = await ref
+            .read(staffRepositoryProvider)
+            .decide(
+              request.id,
+              request.currentStep,
+              approve: false,
+              remarks: _remarks.text,
+            );
+      }
       if (!mounted) return;
       ref.invalidate(pendingRequestsProvider);
       ref.invalidate(staffHistoryProvider);
@@ -190,6 +210,34 @@ class _StaffRequestScreenState extends ConsumerState<StaffRequestScreen> {
                                   enabled: !_busy && !_confirming,
                                 ),
                                 const SizedBox(height: 24),
+                                SecondaryButton(
+                                  label: 'Approve with hold',
+                                  onPressed: _busy || _confirming
+                                      ? null
+                                      : () async {
+                                          try {
+                                            final saved = await showAddHold(
+                                              context,
+                                              ref,
+                                              request.id,
+                                              'in_progress',
+                                            );
+                                            if (saved && mounted) {
+                                              await _decide(
+                                                request,
+                                                approve: true,
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (mounted) {
+                                              setState(
+                                                () => _error = userMessage(e),
+                                              );
+                                            }
+                                          }
+                                        },
+                                ),
+                                const SizedBox(height: 12),
                                 SectionHeader(
                                   title: 'Your review',
                                   subtitle: request.position,
