@@ -7,6 +7,7 @@ This is a targeted release check, not proof against every possible secret format
 """
 import base64
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -30,8 +31,9 @@ def findings(name, data):
     reasons = []
     path = Path(name)
     lower = path.name.lower()
-    if (lower == '.env' or lower.startswith('.env.') or lower == 'key.properties'
-            or path.suffix.lower() in ('.jks', '.keystore', '.p12')
+    if (lower == '.env' or lower.startswith('.env.') or lower.endswith('.env')
+            or lower == 'key.properties'
+            or path.suffix.lower() in ('.jks', '.keystore', '.p12', '.pfx', '.key', '.pem')
             or 'service-account' in lower or 'firebase-adminsdk' in lower):
         reasons.append('private configuration/signing file')
     for label, pattern in PATTERNS:
@@ -76,7 +78,7 @@ def source_entries():
         yield 'android/app/google-services.json', firebase.read_bytes()
 
 
-def repository_check(history=False):
+def repository_check(history=False, deployment=False):
     """Audit source/config or all reachable Git blobs without printing values.
 
     Repository tests deliberately contain a known synthetic secret and PEM
@@ -91,7 +93,11 @@ def repository_check(history=False):
             data = data.replace(b"b'{\"type\":\"service_account\"}'", b"b'fixture'")
         if name == 'supabase/functions/tests/notifications_test.ts':
             data = data.replace(b'`-----BEGIN ' + b'PRIVATE KEY-----\\n${pem}\\n-----END PRIVATE KEY-----`', b'fixture')
-        return [r for r in findings(name, data) if r != 'private configuration/signing file']
+        result = findings(name, data)
+        # Examples contain placeholders, but still undergo the content scan.
+        if not deployment or name.endswith('.example'):
+            result = [r for r in result if r != 'private configuration/signing file']
+        return result
 
     count, problems = 0, 0
     if history:
@@ -104,6 +110,20 @@ def repository_check(history=False):
             kind = subprocess.check_output(['git', 'cat-file', '-t', oid], cwd=ROOT).strip()
             if kind == b'blob':
                 entries.append((name, subprocess.check_output(['git', 'cat-file', 'blob', oid], cwd=ROOT)))
+    elif deployment:
+        # Include ignored/untracked files, not just git ls-files. SDK caches,
+        # dependencies and generated outputs are not repository inputs. The web
+        # output is scanned separately in its entirety before any upload.
+        excluded = {'.git', '.dart_tool', '.wrangler', 'node_modules', 'build',
+                    '.pub-cache', '.pub', '.gradle', 'Pods', '.symlinks', 'ephemeral',
+                    '__pycache__'}
+        names = []
+        for directory, folders, files in os.walk(ROOT, followlinks=False):
+            folders[:] = [folder for folder in folders if folder not in excluded]
+            for filename in files:
+                path = Path(directory) / filename
+                names.append(path.relative_to(ROOT).as_posix())
+        entries = ((name, (ROOT / name).read_bytes()) for name in sorted(names))
     else:
         names = set(subprocess.check_output(
             ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT
@@ -125,6 +145,8 @@ def repository_check(history=False):
 
 
 def main():
+    if sys.argv[1:] == ['--deployment-repo']:
+        return repository_check(deployment=True)
     if sys.argv[1:] == ['--repo']:
         return repository_check()
     if sys.argv[1:] == ['--history']:

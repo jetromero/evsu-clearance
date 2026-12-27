@@ -1,10 +1,13 @@
 """Add an exact-project CSP to a release build; no credentials enter this file."""
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 
 def content_security_policy(project_url):
+    if not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::[0-9]+)?/?', project_url):
+        raise ValueError('Use a valid HTTPS Supabase project URL.')
     url = urlsplit(project_url)
     if (url.scheme != 'https' or not url.hostname or url.username or url.password
             or url.path not in ('', '/') or url.query or url.fragment):
@@ -18,9 +21,11 @@ def content_security_policy(project_url):
         "default-src 'self'",
         f"script-src 'self' 'wasm-unsafe-eval' {scanner}",
         "style-src 'self' 'unsafe-inline'",
-        f"connect-src 'self' {origin} {socket} {scanner} https://fonts.gstatic.com",
+        # XFile reads the gallery picker's local blob through XMLHttpRequest.
+        # img-src alone does not authorize that read in Chrome/WebViews.
+        f"connect-src 'self' blob: {origin} {socket} {scanner}",
         f"img-src 'self' data: blob: {origin}",
-        "font-src 'self' data: https://fonts.gstatic.com", "media-src 'self' blob:",
+        "font-src 'self' data:", "media-src 'self' blob:",
         "worker-src 'self' blob:", f"frame-src 'self' blob: {origin}",
         "object-src 'none'", "base-uri 'self'", "form-action 'self'",
         "frame-ancestors 'none'", 'upgrade-insecure-requests',

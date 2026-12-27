@@ -32,3 +32,5 @@ def run(ctx):
     check(sql("select public::text||':'||file_size_limit from storage.buckets where id='request-attachments';")=='false:5242880', 'Bucket repair is repeatable and restores private size-limited storage')
     check(sql("select permissive from pg_policies where schemaname='storage' and policyname='request_attachments_server_only';")=='RESTRICTIVE', 'Bucket repair restores the restrictive policy')
     check(sql('select count(*) from storage.objects;')==before, 'Storage repair preserves every object')
+    from staff_photo_diagnostics_checks import run as photo_checks
+    photo_checks(ctx)

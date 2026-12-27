@@ -25,37 +25,20 @@ flutter pub get
 Resolve Android toolchain errors reported by Flutter. The secret checker uses
 Python 3 with only its standard library.
 
-Before distributing the app, apply the database migrations through **012**, deploy
-the account/password and notification Edge Functions, and complete the phone
-checks in [the audit report](app_audit_2026_11_03.md). Building an APK does not deploy
-Supabase changes. Confirm the school's Firebase client file is present at
-`android/app/google-services.json` for push notifications.
+Before distributing, apply the current migrations and deploy the current Edge
+Functions from the repository. The older "through 012" instructions were
+historical. See [the system audit](system_audit_2026_12_26.md) and
+[panel test script](panel_test_script.md). Building does not deploy Supabase.
+`android/app/google-services.json` is present and matches the package; it is a
+Firebase client configuration, not a Firebase Admin service-account key.
 
-## 2. Prepare only the public app settings
+## 2. Choose the public app settings
 
-Keep the existing `.env`. If creating a fresh checkout, create it once:
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-notepad .env
-```
-
-Set `SUPABASE_URL` to your project's HTTPS URL and `SUPABASE_ANON_KEY` to the
-**publishable** key (or a legacy **anon** key). Never use a secret/service-role key,
-database password, Firebase service-account key, SMTP key or notification worker
-secret. Those belong in Supabase secrets on the server.
-
-```powershell
-dart run tool/prepare_public_config.dart
-python tool/check_release_secrets.py
-```
-
-The first command creates `.dart_tool/public_config.json` with exactly those two
-public settings. It rejects secret/service-role/user JWT keys and never prints
-the values. Other `.env` entries are ignored. Neither the raw `.env` file nor
-signing files are Flutter assets. The app reads public settings from Dart defines.
-Publishable/anon keys and Firebase's Android client API key are expected to be
-extractable from an APK; access to records is enforced by RLS and server checks.
+Use an existing JSON file containing only `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` (public publishable/anon key). The script defaults to
+`env/web.staging.json`, your TEST project. Production must use the fresh
+production project's file when it is ready. Do not create a raw `.env` for this
+build or copy any server credentials into the JSON.
 
 ## 3. Create your private release signing key (once)
 
@@ -104,39 +87,63 @@ Debug development builds remain available without a release keystore.
 For CI, `EVSU_KEY_PROPERTIES` may point to a private properties file outside the
 project. Leave that variable unset for the normal `android/key.properties` setup.
 
-## 5. Build and check the release APK
+## 5. Build and verify with one command
+
+Once the tools, public JSON and signing key are configured:
 
 ```powershell
-flutter pub get
-dart run tool/prepare_public_config.dart
-python tool/check_release_secrets.py
-flutter analyze
-flutter test
-flutter build apk --release --dart-define-from-file=.dart_tool/public_config.json
-python tool/check_release_secrets.py build/app/outputs/flutter-apk/app-release.apk
+.\scripts\build-apk.ps1
 ```
 
-The APK is:
-
-```text
-C:\Users\jetve\Downloads\evsu-clearance\build\app\outputs\flutter-apk\app-release.apk
-```
-
-This single APK supports Flutter's default Android architectures and is the
-easiest file to distribute directly. Only distribute it after both secret checks
-pass. The checker searches source app inputs and packaged APK files for known
-secret formats, service-role JWTs, private keys and accidentally bundled `.env` or
-keystores; it reports filenames/reasons without revealing credential values.
-
-Optional signature and package inspection on this computer:
+Optional Play upload bundle, in addition to the APK:
 
 ```powershell
-& 'C:\Android\build-tools\36.0.0\apksigner.bat' verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
-& 'C:\Android\build-tools\36.0.0\aapt.exe' dump badging build/app/outputs/flutter-apk/app-release.apk
+.\scripts\build-apk.ps1 -AppBundle
 ```
 
-Check package `ph.edu.evsu.evsu_clearance`, version `1.0.0`, version code `1`, label
-`EVSU Clearance`, and your signing certificate rather than `Android Debug`.
+Choose a different public project configuration explicitly:
+
+```powershell
+.\scripts\build-apk.ps1 -PublicConfig env/web.production.json -AppBundle
+```
+
+The script scans app inputs and repository content, runs `flutter analyze` and
+all Flutter tests, requires an untracked AND ignored `android/key.properties`,
+opens the real keystore using Java's properties parser, checks the alias and
+private-key password, and rejects debug signing. Passwords stay in the local
+properties file and are never command-line arguments or printed.
+
+It builds with the two validated public settings, scans every APK ZIP entry,
+verifies the APK signature with `apksigner`, and compares its SHA-256 certificate
+fingerprint to the configured release certificate. It also checks the finished
+APK's package, version, app label, icon, permissions and non-debuggable flag.
+It prints the absolute path, version, size and file SHA-256 only after these pass.
+`-AppBundle` also scans the AAB, verifies its JAR signature and checks its signer
+against the same certificate. Do not distribute an artifact if the command fails.
+The scanner detects recognized credential formats; it cannot prove absence of
+all possible secret encodings.
+
+Release shrinking is explicitly enabled in Gradle, matching Flutter's existing
+default. Flutter and native plugins provide consumer keep rules; the local rule
+preserves generated plugin registration. No blanket keep-all or disabling of
+shrinking is used. Real-phone tests below are still required to verify runtime
+camera, push and plugin paths.
+
+If `android/key.properties` was moved outside the repo for web deployment, restore
+its existing backup before this command (never generate a replacement key):
+
+```powershell
+Copy-Item -LiteralPath "$env:USERPROFILE/evsu-clearance-private/android-key.properties" -Destination android/key.properties
+```
+
+Do this only if the destination is missing. The web deployment script intentionally
+blocks private signing files in the repository; move the file outside again before
+a web deployment. The Android script verifies it is ignored and never packages it.
+
+APK: `build/app/outputs/flutter-apk/app-release.apk`.
+Optional AAB: `build/app/outputs/bundle/release/app-release.aab`.
+An AAB is uploaded to Play; it cannot be installed by tapping it on a phone.
+Keep the printed SHA-256 with each distributed version.
 
 ## 6. Install on a phone
 
@@ -176,11 +183,11 @@ dart run flutter_launcher_icons
 For development now, pass the same public settings:
 
 ```powershell
-dart run tool/prepare_public_config.dart
+dart run tool/prepare_public_config.dart env/web.staging.json
 flutter run --dart-define-from-file=.dart_tool/public_config.json
 ```
 
-Regenerate public settings whenever `.env` changes or after `flutter clean` (which
+Regenerate public settings whenever the public JSON changes or after `flutter clean` (which
 removes `.dart_tool`). Older guides with plain `flutter run`/build commands also
 need the `--dart-define-from-file=.dart_tool/public_config.json` argument. A bare
 development run opens without configured student services; release builds require
@@ -190,22 +197,40 @@ References: [Flutter Android release guide](https://docs.flutter.dev/deployment/
 [launcher icon tool](https://pub.dev/packages/flutter_launcher_icons), and
 [Supabase API key guidance](https://supabase.com/docs/guides/api/api-keys).
 
-## Verification completed during preparation
+## Real-phone release checklist
 
-- `flutter analyze`: no issues; `flutter test`: all 103 tests passed.
-- Public-config CLI checks passed: extra server settings excluded, secret key
-  rejected, stale settings removed, and credential values absent from errors.
-- Four secret-checker regression tests passed; source scan passed on 135 app files.
-- An actual release build without signing failed with the intended setup message.
-- Android's release validation task rejected both missing public settings and a
-  synthetic privileged key.
-- A full release build with a temporary verification key succeeded (54.4 MB).
-  Android tools verified the APK signature, label, package, version and three CPU
-  architectures. The APK scan passed on all 435 packaged files.
-- The temporary private key/properties were deleted. The verification APK was
-  moved outside the distribution folder and is not the school's release artifact.
-  Complete steps 3–5 with the school's key to create the APK you distribute.
+Verification on Dec 27, 2026: the one-command APK build completed with the existing
+release key. Analysis passed; 223 Flutter tests passed (three browser-only tests
+skipped), and five secret-scanner regression tests passed. R8/resource shrinking
+completed and generated mapping reports. The APK's signature matched the configured
+release certificate, its identity/permissions/version checks passed, and all 448
+packaged files passed the recognized-secret scan. Version: `1.0.0+1`; size:
+80,005,373 bytes (76.30 MiB). SHA-256:
+`FE46314EA3B832442146080195B21AAE4B768532A07C5F973D82ADD1B1CF4D8E`.
+Real-phone behavior below remains to be tested; compilation is not a substitute
+for camera, notification and file-picker testing on a device.
+The optional bundle path also completed: its JAR signature and release certificate
+match passed, and all 461 entries passed the secret scan. Bundle size: 55.84 MiB.
+Jarsigner reports the expected self-signed Android certificate/no public trust
+chain; certificate equality is checked explicitly against the configured key.
 
-Real-phone installation, notification delivery and the hosted acceptance flow
-still need the device checks above. No signing passwords or server keys were
-requested or added to app assets.
+- Install the release APK and check the EVSU name/logo. Update an existing release
+  with `adb install -r` and confirm its session/data survive. Never replace the
+  school's signing key to work around an update error.
+- Start without the computer attached. Check student form lists, email code,
+  submit, reference lookup, rejection/resubmission and offline/retry behavior.
+- Upload/view/remove JPG, PNG and PDF proof; test gallery and file-picker permissions.
+- Staff: sign in, password change, email reset link (cold and already-open app),
+  profile photo/crop, PIN approval, hold/resolution, final confirmation and release.
+- On Android 13+, allow notifications and test foreground/background/terminated
+  push delivery and tapping a notification. Also deny permission and confirm the
+  app remains usable. Test the in-app bell and logout/account switching.
+- Scan QR with camera permission allowed/denied, use manual reference fallback,
+  download/share QR and export/share CSV. Test Back, rotation and larger text.
+- Verify with synthetic records that disabled staff and unauthorized roles cannot
+  approve. Follow the panel script for the full clearance lifecycle.
+
+Version bump: before every update change `pubspec.yaml`, for example
+`version: 1.0.1+2`. The number after `+` must increase for every published build.
+Keep the package name and release key stable. The script checks the built APK
+version against this source value; it does not bump versions automatically.

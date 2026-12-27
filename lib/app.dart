@@ -41,6 +41,7 @@ import 'auth/domain/staff_profile.dart';
 import 'staff/presentation/staff_history_screen.dart';
 import 'staff/data/staff_history_repository.dart';
 import 'core/widgets/session_loading_screen.dart';
+import 'core/widgets/in_app_browser_banner.dart';
 import 'admin/data/admin_repository.dart';
 import 'registrar/presentation/registrar_home_screen.dart';
 import 'registrar/presentation/final_confirmation_screen.dart';
@@ -76,8 +77,7 @@ class _NavigationPage extends MaterialPage<void> {
 
 class _NavigationRoute extends PageRoute<void>
     with MaterialRouteTransitionMixin<void> {
-  _NavigationRoute(_NavigationPage page)
-    : super(settings: page);
+  _NavigationRoute(_NavigationPage page) : super(settings: page);
   // Declarative routing updates settings while retaining the Route instance.
   // Always render the current page, as MaterialPage's own route does.
   @override
@@ -623,7 +623,8 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
     theme: AppTheme.light,
     themeMode: ThemeMode.light,
     routerConfig: _router,
-    builder: (context, child) =>
-        WebInactivityGuard(child: child ?? const SizedBox.shrink()),
+    builder: (context, child) => WebInactivityGuard(
+      child: InAppBrowserBanner(child: child ?? const SizedBox.shrink()),
+    ),
   );
 }

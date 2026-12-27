@@ -45,3 +45,10 @@ flutter:
   assets:
     - assets/images/evsu_logo.png
     - assets/fonts/
+  # CanvasKit otherwise fetches its default Roboto from Google before the
+  # theme loads. Use our existing Inter font for that engine fallback slot.
+  # AppTheme still chooses Lora, Inter and JetBrains Mono as before.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf

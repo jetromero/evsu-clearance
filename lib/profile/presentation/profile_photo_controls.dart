@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/utils/app_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../core/widgets/inline_message.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../data/profile_photo_repository.dart';
+import '../data/photo_diagnostics.dart';
 import 'photo_picker.dart';
 
 /// Shared by first-login onboarding and Profile, including the same crop flow.
@@ -65,14 +68,15 @@ class _ProfilePhotoControlsState extends ConsumerState<ProfilePhotoControls> {
             previousPath: widget.profile.photoPath,
           );
       if (!mounted || !_sameAccount) return;
-      await ref.read(authControllerProvider.notifier).refresh();
+      await photoStep(
+        'profile_refresh',
+        () => ref.read(authControllerProvider.notifier).refresh(),
+      );
       if (mounted && _sameAccount) widget.onSaved?.call();
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _error =
-              '${userMessage(error)} Tap ${widget.chooseLabel} to retry.',
-        );
+        unawaited(ref.read(photoDiagnosticsProvider).record(error, 'pick'));
+        setState(() => _error = photoUploadMessage);
       }
     } finally {
       if (mounted) {

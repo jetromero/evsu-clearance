@@ -2,7 +2,13 @@
 import base64
 import json
 import unittest
+import io
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
+import check_release_secrets
 from check_release_secrets import findings
 
 
@@ -21,12 +27,26 @@ class ReleaseSecretTests(unittest.TestCase):
             self.assertTrue(findings('lib/arm64-v8a/libapp.so', b'\0' + value + b'\0'))
 
     def test_raw_configuration_and_keystores_are_blocked(self):
-        for name in ('assets/flutter_assets/.env', 'assets/key.properties', 'assets/release.jks'):
+        for name in ('assets/flutter_assets/.env', 'assets/key.properties', 'assets/release.jks',
+                     'secrets.env', 'nested/.env.production', 'private.pem', 'signing.pfx'):
             self.assertTrue(findings(name, b''))
 
     def test_reports_do_not_contain_secret_values(self):
         value = b'sb_secret_syntheticfixture'
         self.assertNotIn(value.decode(), ' '.join(findings('libapp.so', value)))
+
+    def test_deployment_scans_ignored_private_files_and_allows_examples(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / '.env.example').write_text('PUBLIC_PLACEHOLDER=', encoding='utf-8')
+            output = io.StringIO()
+            with patch.object(check_release_secrets, 'ROOT', root), redirect_stdout(output):
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 0)
+                # There is no Git repository: untracked/ignored files still count.
+                (root / '.env').write_text('PUBLIC_ONLY=value', encoding='utf-8')
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 1)
+            self.assertIn('BLOCKED: .env:', output.getvalue())
+            self.assertNotIn('PUBLIC_ONLY=value', output.getvalue())
 
 
 if __name__ == '__main__':

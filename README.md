@@ -1,5 +1,14 @@
 # EVSU Ormoc Student Clearance
 
+Android release: run `scripts/build-apk.ps1` after the one-time signing setup in
+[the Android release guide](docs/android_release.md). Add `-AppBundle` for a Play
+upload bundle. The script tests, builds, verifies release signing and scans the APK.
+
+Cloudflare staging/production deployment: use
+[the deployment guide](docs/cloudflare_deployment.md) and
+`scripts/deploy-web.ps1`. It includes release checks, separate Supabase projects,
+cache/CSP headers, exact URL setup after deploy, smoke tests and rollback.
+
 Current review: [December system audit, fixes and remaining requirements](docs/system_audit_2026_12_26.md).
 Use the [panel demonstration and acceptance script](docs/panel_test_script.md)
 for the complete workflow. Current source requires migrations through **032**;
