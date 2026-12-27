@@ -139,6 +139,10 @@ Copy-Item -LiteralPath "$env:USERPROFILE/evsu-clearance-private/android-key.prop
 Do this only if the destination is missing. The web deployment script intentionally
 blocks private signing files in the repository; move the file outside again before
 a web deployment. The Android script verifies it is ignored and never packages it.
+If you used the newer photo-fix deployment instructions, your existing backup may
+instead be in `evsu-clearance-private/photo-deploy-<id>/key.properties`. Restore
+that same file; do not create a new keystore or overwrite an existing properties
+file. The build command deliberately stops if the local signing file is missing.
 
 APK: `build/app/outputs/flutter-apk/app-release.apk`.
 Optional AAB: `build/app/outputs/bundle/release/app-release.aab`.
@@ -200,17 +204,19 @@ References: [Flutter Android release guide](https://docs.flutter.dev/deployment/
 ## Real-phone release checklist
 
 Verification on Dec 27, 2026: the one-command APK build completed with the existing
-release key. Analysis passed; 223 Flutter tests passed (three browser-only tests
+release key. Analysis passed; 232 Flutter tests passed (three browser-only tests
 skipped), and five secret-scanner regression tests passed. R8/resource shrinking
 completed and generated mapping reports. The APK's signature matched the configured
 release certificate, its identity/permissions/version checks passed, and all 448
 packaged files passed the recognized-secret scan. Version: `1.0.0+1`; size:
-80,005,373 bytes (76.30 MiB). SHA-256:
-`FE46314EA3B832442146080195B21AAE4B768532A07C5F973D82ADD1B1CF4D8E`.
+80,070,909 bytes (76.36 MiB). SHA-256:
+`516C5F6BFC501F2803B9EAF93BC93EE317424F11D81683B6955885A6EB2E82C8`.
 Real-phone behavior below remains to be tested; compilation is not a substitute
 for camera, notification and file-picker testing on a device.
 The optional bundle path also completed: its JAR signature and release certificate
-match passed, and all 461 entries passed the secret scan. Bundle size: 55.84 MiB.
+match passed, and all 461 entries passed the secret scan. Bundle size: 55.86 MiB
+(58,574,034 bytes); SHA-256:
+`CC2A30498BC0C6CC1E273B4F13F5262319B53D6561529D53599D1B786470254B`.
 Jarsigner reports the expected self-signed Android certificate/no public trust
 chain; certificate equality is checked explicitly against the configured key.
 

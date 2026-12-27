@@ -24,7 +24,10 @@ function Invoke-Checked([string]$Command, [string[]]$Arguments) {
 
 function Show-Artifact([string]$Path) {
     $item = Get-Item -LiteralPath $Path
+    $versionLine = Get-Content -LiteralPath 'pubspec.yaml' |
+        Where-Object { $_ -match '^version:\s*\S+\s*$' } | Select-Object -First 1
     Write-Output "Output: $($item.FullName)"
+    Write-Output ('Version: ' + ($versionLine -replace '^version:\s*', '').Trim())
     Write-Output ('Size: {0:N2} MiB ({1} bytes)' -f ($item.Length / 1MB), $item.Length)
     Write-Output "SHA-256: $((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash)"
 }
