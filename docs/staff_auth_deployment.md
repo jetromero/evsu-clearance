@@ -18,7 +18,7 @@ fresh setup email using **Reset password / resend invite** on the staff row.
 
 ## 1. Apply the database migration
 
-Open Supabase → **SQL Editor → New query**.
+Open Supabase â†’ **SQL Editor â†’ New query**.
 
 - If the previous schema was never applied, run the entire
   `supabase/migrations/202610280001_clearance_schema.sql` file once first.
@@ -29,14 +29,14 @@ Open Supabase → **SQL Editor → New query**.
 The second migration restricts active-status changes to the Edge Function that
 also manages Auth sign-in bans. It does not delete existing accounts or data.
 
-Add your real departments in **Table Editor → departments**. Positions were seeded
+Add your real departments in **Table Editor â†’ departments**. Positions were seeded
 by the first migration. Department Head requires a department; other accounts
 can be campus-wide or have a department affiliation. Academic terms and student
 requests are not needed to test staff login.
 
 ## 2. Disable public sign-up
 
-In **Authentication → Sign In / Providers**, keep Email/password enabled and turn
+In **Authentication â†’ Sign In / Providers**, keep Email/password enabled and turn
 off **Allow new users to sign up**. Look for the public-signup switch if the
 dashboard wording differs. Admin-created users still use the trusted Admin API.
 The included `supabase/config.toml` also disables signup locally, but does not
@@ -90,7 +90,7 @@ deployment.
 
 ## 5. Create the first Admin
 
-1. Open **Authentication → Users → Add user → Create new user**.
+1. Open **Authentication â†’ Users â†’ Add user â†’ Create new user**.
 2. Set your Admin email and temporary password. Mark the email confirmed / enable
    Auto Confirm when offered.
 3. Copy the new Auth user's UUID.
@@ -118,6 +118,7 @@ The root `.env` contains only public client configuration:
 ```dotenv
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 SUPABASE_ANON_KEY=YOUR_PUBLIC_PUBLISHABLE_OR_LEGACY_ANON_KEY
+PUBLIC_SITE_URL=https://YOUR_PUBLIC_SITE
 ```
 
 Run:
@@ -125,7 +126,8 @@ Run:
 ```powershell
 flutter pub get
 flutter devices
-flutter run -d DEVICE_ID
+dart run tool/prepare_public_config.dart
+flutter run -d DEVICE_ID --dart-define-from-file=.dart_tool/public_config.json
 ```
 
 Replace `DEVICE_ID` with your Android phone/emulator ID. Restart the app completely
@@ -136,7 +138,7 @@ is disabled with an explanation.
 
 1. Tap **Staff Login** and sign in with your Admin temporary credentials.
 2. Confirm **Set your password** appears before Admin home. Enter the current
-   password, then a different password twice: 12–128 characters with uppercase,
+   password, then a different password twice: 12â€“128 characters with uppercase,
    lowercase, a number, and a symbol.
 3. After success, sign in again with the new password. Confirm **Admin home**.
 4. Tap **Create staff account**, enter name/email, choose **Signatory**, position,
@@ -204,3 +206,6 @@ responses and do not contact a hosted project. The local Postgres checks also
 validate the second migration's permission change; see the isolated database
 instructions in `docs/database_schema.md`. Verify actual hosted Auth and mobile
 calls after deployment using the manual test steps above.
+
+For password recovery/invites and Admin email changes, use the current
+[Staff account recovery deployment guide](staff_account_recovery.md).

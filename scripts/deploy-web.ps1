@@ -58,7 +58,7 @@ try {
     }
     $publicConfig = "env/web.$Env.json"
     if (-not (Test-Path -LiteralPath $publicConfig)) {
-        throw "Copy env/web.$Env.example.json to $publicConfig and fill its two PUBLIC settings."
+        throw "Copy env/web.$Env.example.json to $publicConfig and fill its three PUBLIC settings."
     }
 
     # Validate the exact file sent to Flutter. Never print its contents.
@@ -72,6 +72,8 @@ try {
             throw 'Staging and production must use separate Supabase projects. Deployment stopped.'
         }
     }
+    # The ignored, untracked Android signing input may stay on this computer.
+    # Both web output scans below still reject any copy included in the website.
     Invoke-Checked 'python' @('tool/check_release_secrets.py', '--deployment-repo')
     Invoke-Checked 'flutter' @('analyze')
 
@@ -140,7 +142,7 @@ try {
             Write-Output "Redirect URL: $siteOrigin/auth/reset-password"
             Write-Output 'Redirect URL (Android): ph.edu.evsu.clearance://auth/reset-password'
             Write-Output "ALLOWED_WEB_ORIGINS=$siteOrigin"
-            Write-Output "STAFF_PASSWORD_RESET_REDIRECT=$siteOrigin/auth/reset-password"
+            Write-Output 'Use scripts/configure-staff-auth.ps1 to sync PUBLIC_SITE_URL and Supabase Auth templates from this environment config.'
             if ($Env -eq 'staging') {
                 Write-Output 'Redirect URL (development): http://localhost:7357/auth/reset-password'
                 Write-Output 'DEVELOPMENT_WEB_ORIGINS=http://localhost:7357'

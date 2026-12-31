@@ -123,6 +123,17 @@ Deno.test("Inactive staff and unregistered devices are never sent notifications"
   }
 });
 
+Deno.test("Email-change notice reaches the OLD address even for an inactive staff account", async () => {
+  const queue = new FakeQueue();
+  queue.active = false;
+  queue.rows[0].notification_type = "staff_email_changed";
+  queue.rows[0].recipient = "old@example.invalid";
+  const sent: Delivery[] = [];
+  await queue.worker(async (row) => { sent.push(row); }, false)(request());
+  assert(sent.length === 1 && sent[0].recipient === "old@example.invalid");
+  assert(queue.finishes[0].p_outcome === "sent");
+});
+
 Deno.test("Email failure retries independently while push succeeds", async () => {
   const queue = new FakeQueue();
   queue.rows.push({ ...sample, id: "push-id", channel: "push", recipient: "token" });

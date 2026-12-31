@@ -28,10 +28,13 @@ This file covers what the system does; DESIGN.md covers how it looks.
    login. Email + password. Every approval needs a PIN (see Approval security).
 3. Registrar: verifies each request is genuine BEFORE it goes to signatories, gives final
    confirmation, verifies QR codes, and records release/claim. Does not manage staff accounts.
+   Release is Registrar-only and requires a PIN. An active, explicitly assigned Registrar
+   release delegate counts as the Registrar for this action.
 4. Admin: admin panel (Setup) for staff accounts, positions and step order, delegations,
    purposes, document types, hold types, terms and privacy text, email domains, and settings.
    Created manually in Supabase. Account creation runs in an Edge Function using the service
    role key, NEVER in the client app.
+   Verify QR is read-only for Admin. Admin must never issue a Release PIN or record Release.
 
 ## Request lifecycle
 Student verifies email (code) -> Submitted -> Registrar Verified -> signatories in order
@@ -114,9 +117,20 @@ C. Graduated/Alumni:
   included in CSV exports. Neither appears in emails, push, or notification text.
 
 ## Staff features
-- Login (email + password), forced password change on first login, forgot password (the reset
-  link must work in a browser), login alert email on every sign-in, auto sign-out after 30
+- Login (email + password), forced password change on first login, forgot password,
+  login alert email on every sign-in, auto sign-out after 30
   minutes of inactivity on web (app_settings, adjustable).
+- Password reset and invite links must work from ANY browser or device using token hashes
+  with verifyOtp, never the same-browser PKCE flow. Include a 6-digit code in the email as
+  a backup that can be entered on Forgot password. Links and codes expire and are single-use.
+  Never tell users to open the email on the same device or browser.
+- Build public links from ONE configured PUBLIC_SITE_URL per environment (staging or
+  production), never a hardcoded address. Keep Supabase Auth Site URL, Redirect URLs,
+  email templates and Edge Function configuration aligned with that value.
+- Only Admin can change a staff member's email, through an Edge Function using the service
+  role key. Require confirmation, normalize the address, enforce allowed_staff_email_domains
+  on the server, and update Auth and profiles.email together. Notify the OLD address,
+  force a new sign-in, and audit-log the change. Staff cannot change their own email.
 - Dashboard of pending requests for their position (only when it is their turn), search and
   filters, request detail with the student's details, documents requested, purpose, timeline,
   comments, holds, and attachments.
@@ -127,6 +141,9 @@ C. Graduated/Alumni:
 - Verify (Registrar), Approve (signatory), Final Confirm, and Release each require a one-time
   PIN emailed to the acting staff member: 6 digits, stored hashed, valid 10 minutes, 5
   attempts, single use, bound to that user + request + action, 60 second resend cooldown.
+  The cooldown is per acting staff member across all four actions, including Confirm then
+  Release. A failed email must show "We couldn't send the PIN. Try again." and keep
+  the action disabled. Store the safe failure reason in Admin-only approval_pin_diagnostics.
   Reject needs remarks and a confirm dialog but no PIN.
 - app_settings: approval_pin_required (default true) and approval_pin_grace_minutes (default
   0 = PIN for every approval).
@@ -164,10 +181,16 @@ C. Graduated/Alumni:
   is available (encodes the reference number only; nothing personal).
 - Registrar (and Admin) have a "Verify QR" screen: scan with the camera where supported, or type
   the reference. It shows valid/invalid, student name, status, completion date, approvers, and
-  whether it was already released. "Release" (PIN required) records the claimant name, whether
+  whether it was already released. Admin sees these details read-only, with no Release button.
+  Only the Registrar or an active Registrar release delegate can use "Release" (PIN required).
+  The server enforces this at PIN issuance and in the release RPC, including expiry/revocation
+  of delegation; an Admin never qualifies as a delegate. Release records the claimant name, whether
   an ID was checked, an optional note, and the time; afterwards the QR shows "Already released".
 - If someone else claims, the Registrar sees the student's completed-request comment and
   attachment (authorization letter and valid ID).
+- Admin can assign Registrar release coverage in Setup > Delegations. This grants QR
+  verification and Release only, not Registrar verification/final-confirmation queues.
+  The delegate receives their own PIN and the audit preserves who acted for which Registrar.
 
 ## Delegation and administration
 - Resigned or removed staff are deactivated, never deleted. The Admin reassigns the position to

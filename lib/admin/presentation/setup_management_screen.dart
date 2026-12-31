@@ -69,8 +69,10 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
         _staff = List<Map<String, dynamic>>.from(
           await db
               .from('profiles')
-              .select('id,full_name,position_id,is_active,must_change_password')
-              .eq('role', 'staff')
+              .select(
+                'id,full_name,role,position_id,is_active,must_change_password',
+              )
+              .inFilter('role', ['staff', 'registrar'])
               .order('full_name'),
         );
         _rows = List<Map<String, dynamic>>.from(
@@ -166,7 +168,9 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
         await db.rpc(
           'create_delegation',
           params: {
-            'p_position_id': owner['position_id'],
+            'p_position_id': owner['role'] == 'registrar'
+                ? null
+                : owner['position_id'],
             'p_delegator_profile_id': _owner,
             'p_delegate_profile_id': _delegate,
             'p_starts_at': _start!.toUtc().toIso8601String(),
@@ -314,6 +318,9 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
                       ),
                     ],
                     if (widget.section == 'delegations') ...[
+                      const Text(
+                        'Delegating a Registrar allows QR verification and Release only, during the selected dates.',
+                      ),
                       for (final r in _rows)
                         ListTile(
                           title: Text(person(r['delegate_profile_id'])),
@@ -358,18 +365,24 @@ class _SetupState extends ConsumerState<SetupManagementScreen> {
                         ),
                       for (final owner in [true, false])
                         AppSelectField<String>(
-                          label: owner ? 'Position owner' : 'Delegate',
+                          label: owner
+                              ? 'Position owner or Registrar'
+                              : 'Delegate',
                           initialValue: owner ? _owner : _delegate,
                           options: [
                             for (final p in _staff.where(
                               (p) =>
                                   p['is_active'] == true &&
                                   p['must_change_password'] == false &&
-                                  p['position_id'] != null,
+                                  ((owner && p['role'] == 'registrar') ||
+                                      (p['role'] == 'staff' &&
+                                          p['position_id'] != null)),
                             ))
                               AppSelectOption(
                                 value: p['id'] as String,
-                                label: p['full_name'] as String,
+                                label: p['role'] == 'registrar'
+                                    ? '${p['full_name']} (Registrar)'
+                                    : p['full_name'] as String,
                               ),
                           ],
                           onChanged: _busy

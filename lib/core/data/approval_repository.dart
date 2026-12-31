@@ -31,10 +31,15 @@ class SupabaseApprovalRepository implements ApprovalRepository {
 
   @override
   Future<void> sendPin(String request, String action) async {
-    await _db.functions.invoke(
+    final response = await _db.functions.invoke(
       'request-approval-pin',
       body: {'request_id': request, 'action': action},
     );
+    if (response.status != 200 ||
+        response.data is! Map ||
+        response.data['sent'] != true) {
+      throw const AppException("We couldn't send the PIN. Try again.");
+    }
   }
 
   @override

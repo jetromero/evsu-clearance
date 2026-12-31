@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'public_supabase_settings.dart';
+import 'public_site.dart';
 
 abstract final class SupabaseConfig {
   static SupabaseClient? client;
@@ -8,6 +9,7 @@ abstract final class SupabaseConfig {
   /// Allow a home screen preview before public credentials are supplied.
   static Future<String?> initialize() async {
     try {
+      PublicSite.parse(PublicSite.configuredUrl);
       // Only these public values enter the compiled app. The source .env file
       // is no longer a Flutter asset and cannot bring extra secrets with it.
       final settings = PublicSupabaseSettings.fromValues(

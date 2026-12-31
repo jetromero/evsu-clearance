@@ -55,8 +55,8 @@ def hosting_headers(project_url, environment, build):
 
 def prepare(environment, config_path):
     config = json.loads(config_path.read_text(encoding='utf-8-sig'))
-    if set(config) != {'SUPABASE_URL', 'SUPABASE_ANON_KEY'}:
-        raise ValueError('Web configuration must contain exactly two public settings.')
+    if set(config) != {'SUPABASE_URL', 'SUPABASE_ANON_KEY', 'PUBLIC_SITE_URL'}:
+        raise ValueError('Web configuration must contain exactly three public settings.')
     build = ROOT / 'build/web'
     if not (build / 'index.html').is_file():
         raise ValueError('Build the Flutter web release first.')

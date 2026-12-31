@@ -9,6 +9,7 @@ import '../../core/widgets/design_widgets.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/inline_message.dart';
+import '../data/release_authority.dart';
 
 final releaseRecordProvider = FutureProvider.autoDispose.family<bool, String>((
   ref,
@@ -35,36 +36,42 @@ class ReleaseSection extends ConsumerWidget {
   final bool enabled;
   final VoidCallback? onChanged;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref
-      .watch(releaseRecordProvider(requestId))
-      .when(
-        loading: () => const SizedBox.shrink(),
-        error: (_, _) => TextButton(
-          onPressed: () => ref.invalidate(releaseRecordProvider(requestId)),
-          child: const Text('Retry release status'),
-        ),
-        data: (released) => Padding(
-          padding: const EdgeInsets.only(top: 24),
-          child: released
-              ? const Text('Already released')
-              : PrimaryButton(
-                  label: 'Release',
-                  onPressed: !enabled
-                      ? null
-                      : () async {
-                          await showAppBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            isDismissible: false,
-                            enableDrag: false,
-                            builder: (_) => _ReleaseForm(id: requestId),
-                          );
-                          ref.invalidate(releaseRecordProvider(requestId));
-                          onChanged?.call();
-                        },
-                ),
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canRelease =
+        ref.watch(releaseAuthorityProvider).asData?.value == true;
+    return ref
+        .watch(releaseRecordProvider(requestId))
+        .when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => TextButton(
+            onPressed: () => ref.invalidate(releaseRecordProvider(requestId)),
+            child: const Text('Retry release status'),
+          ),
+          data: (released) => Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: released
+                ? const Text('Already released')
+                : !canRelease
+                ? const SizedBox.shrink()
+                : PrimaryButton(
+                    label: 'Release',
+                    onPressed: !enabled
+                        ? null
+                        : () async {
+                            await showAppBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              isDismissible: false,
+                              enableDrag: false,
+                              builder: (_) => _ReleaseForm(id: requestId),
+                            );
+                            ref.invalidate(releaseRecordProvider(requestId));
+                            onChanged?.call();
+                          },
+                  ),
+          ),
+        );
+  }
 }
 
 class _ReleaseForm extends ConsumerStatefulWidget {

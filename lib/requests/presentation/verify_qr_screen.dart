@@ -14,6 +14,7 @@ import '../../core/widgets/approver_line.dart';
 import '../../student/domain/student_clearance.dart';
 import 'completed_claim_section.dart';
 import 'release_section.dart';
+import '../data/release_authority.dart';
 
 class VerifyQrScreen extends ConsumerStatefulWidget {
   const VerifyQrScreen({super.key});
@@ -34,6 +35,7 @@ class _VerifyQrScreenState extends ConsumerState<VerifyQrScreen> {
 
   Future<void> _verify() async {
     if (_busy) return;
+    ref.invalidate(releaseAuthorityProvider);
     setState(() {
       _busy = true;
       _camera = false;

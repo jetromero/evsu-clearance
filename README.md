@@ -116,12 +116,13 @@ publishable key** (or legacy **anon key**):
 ```dotenv
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 SUPABASE_ANON_KEY=YOUR_PUBLIC_PUBLISHABLE_OR_ANON_KEY
+PUBLIC_SITE_URL=https://YOUR_PUBLIC_SITE
 ```
 
 The variable keeps the name `SUPABASE_ANON_KEY` for either public key format.
 Never put a service-role key, Supabase secret key, or database password here.
 The raw `.env` file is not bundled. Generate an allowlisted build file containing
-only the two public settings; secret/service-role/user keys are rejected:
+only the three public settings; secret/service-role/user keys are rejected:
 
 ```powershell
 flutter pub get
@@ -144,12 +145,12 @@ provide the current security and workflow features.
 
 ## Run or build the website
 
-Web and Android both read `SUPABASE_URL` and `SUPABASE_ANON_KEY` using
+Web and Android both read `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `PUBLIC_SITE_URL` using
 `String.fromEnvironment` at compile time. A plain `flutter run -d chrome` supplies
-neither value, so student services and staff sign-in are disabled. The working
+none of these values, so student services and staff sign-in are disabled. The working
 Android build already received these public settings when it was compiled.
 
-Use the git-ignored `env/web.json` for the website. It contains only the two public
+Use the git-ignored `env/web.json` for the website. It contains only the three public
 values. For a fresh checkout:
 
 ```powershell
@@ -173,7 +174,7 @@ python tool/check_release_secrets.py build/web
 The output is `build/web`. Stop and restart Flutter after changing the JSON;
 hot reload cannot replace compile-time settings. `env/web.json` survives
 `flutter clean`. The `.env` file is not a Flutter asset and is never bundled.
-The JSON file is a compiler input, not a deployed asset; its two public values
+The JSON file is a compiler input, not a deployed asset; its three public values
 are included in the compiled app. Server credentials stay in Edge Functions.
 
 To refresh the web file from your existing local `.env`, export only the validated
@@ -273,3 +274,6 @@ connect a signed iPhone, prepare the public settings, then use `flutter devices`
 and `flutter run -d DEVICE_ID --dart-define-from-file=.dart_tool/public_config.json`.
 
 Student verification and deployment: [student identity setup](docs/student_identity_setup.md).
+
+For the current password reset/invite templates, staff email changes, and the exact
+staging rollout, see [Staff account recovery](docs/staff_account_recovery.md).

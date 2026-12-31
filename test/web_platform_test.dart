@@ -104,15 +104,15 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
-  test('Password reset uses this website on web and the existing mobile URI', () {
+  test('Password reset always uses the configured public site', () {
     final base = Uri.parse('https://clearance.example.edu/auth/login');
     expect(
-      passwordResetRedirectFor(isWeb: true, baseUri: base),
+      passwordResetRedirectFor(publicSiteUrl: 'https://clearance.example.edu'),
       'https://clearance.example.edu/auth/reset-password',
     );
     expect(
-      passwordResetRedirectFor(isWeb: false, baseUri: base),
-      passwordResetRedirect,
+      passwordResetRedirectFor(publicSiteUrl: 'https://clearance.example.edu'),
+      'https://clearance.example.edu/auth/reset-password',
     );
     expect(
       isBrowserPasswordResetLink(

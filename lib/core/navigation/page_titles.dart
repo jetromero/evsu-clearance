@@ -1,7 +1,9 @@
 /// Keep titles tied to the active URL, including Back/Forward and role tabs.
 String pageTitleForPath(String path) {
   final title = switch (path) {
-    '/admin/verify-qr' || '/registrar/verify-qr' => 'Verify QR',
+    '/admin/verify-qr' ||
+    '/registrar/verify-qr' ||
+    '/staff/verify-qr' => 'Verify QR',
     '/' => 'Home',
     '/student/request' => 'Request clearance',
     '/student/resubmit' => 'Resubmit request',

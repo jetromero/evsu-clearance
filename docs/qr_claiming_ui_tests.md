@@ -26,14 +26,16 @@ flutter run -d chrome --dart-define-from-file=env/web.json
 4. As Registrar and Admin, open Requests and select the Verify QR toolbar icon.
    Type a reference and verify; check student name, status, completion date,
    approvers and claim instructions. Refresh and browser Back/Forward must work.
-   A signatory must not access this route.
+   Admin has no Release button. An ordinary signatory cannot retrieve QR details;
+   an active Registrar release delegate can use its own QR route. See
+   [the migration 037 test steps](release_pin_repair.md).
 5. Scan a QR using the camera. Accept camera permission, then test denied camera
    permission. Manual reference entry must work in both cases. Browser camera
    access requires HTTPS or localhost; unsupported platforms use manual entry.
 6. Open a claim attachment. Images should preview with zoom; PDFs have an Open
    file in viewer action. Wait for URL expiry and reopen to get a fresh URL.
    Expired/deleted files show an unavailable label without losing the comment.
-7. Release: enter claimant name, record whether ID was checked, add an optional
+7. Release as Registrar (or its active release delegate): enter claimant name, record whether ID was checked, add an optional
    note, confirm and enter the emailed PIN. Test cancellation, wrong PIN and
    expiry. Success refreshes to Already released, with no Release button. Repeat
    from another tab: the server rejects a second release.

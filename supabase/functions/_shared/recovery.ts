@@ -1,25 +1,7 @@
 import { type Clients, HttpError, optionalUuid, readBody, requireActor } from "./platform.ts";
-
-// Keep this exact URL in sync with the Flutter constant and Auth redirect allowlist.
-export const passwordResetRedirect = "ph.edu.evsu.clearance://auth/reset-password";
-
-// Admin-sent mail needs a server-owned destination. Set this to the website's
-// reset page for web deployments; keep native behavior when it is unset.
-export function staffPasswordResetRedirect(
-  configured = Deno.env.get("STAFF_PASSWORD_RESET_REDIRECT"),
-): string {
-  if (!configured) return passwordResetRedirect;
-  try {
-    const url = new URL(configured);
-    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    if (
-      (url.protocol === "https:" || (url.protocol === "http:" && local)) &&
-      url.pathname === "/auth/reset-password" && !url.username && !url.password &&
-      !url.search && !url.hash
-    ) return url.href;
-  } catch { /* Fail closed on a server configuration mistake. */ }
-  throw new HttpError(503, "Password reset is not configured. Contact the project administrator.");
-}
+import { staffPasswordResetRedirect } from "./public_site.ts";
+import { staffFailure } from "./staff_diagnostics.ts";
+export { staffPasswordResetRedirect } from "./public_site.ts";
 
 export async function resetStaffPassword(
   req: Request,
@@ -31,7 +13,10 @@ export async function resetStaffPassword(
   if (!id) throw new HttpError(400, "Choose a staff account.");
   const { data: target, error } = await clients.admin.from("profiles")
     .select("id,role,is_active").eq("id", id).maybeSingle();
-  if (error) throw new HttpError(503, "Could not load the account. Please try again.");
+  if (error) {
+    await staffFailure(clients, "admin_reset", "load_profile", error);
+    throw new HttpError(503, "Could not load the account. Please try again.");
+  }
   if (!target?.is_active || !["staff", "registrar"].includes(target.role)) {
     throw new HttpError(
       403,
@@ -41,18 +26,23 @@ export async function resetStaffPassword(
   // Look up the Auth address; never trust an email or redirect supplied by Flutter.
   const { data, error: userError } = await clients.admin.auth.admin.getUserById(id);
   if (userError || !data.user?.email) {
+    await staffFailure(clients, "admin_reset", "load_auth_user", userError);
     throw new HttpError(
       503,
       "Could not find the staff sign-in account. Contact the project administrator.",
     );
   }
-  // The service client uses implicit flow: a link sent by an Admin can be opened
-  // on the staff member's phone without a PKCE verifier on the Admin's device.
-  // Existing confirmed users need recovery mail, not inviteUserByEmail.
+  // Both templates use TokenHash; no browser-local PKCE verifier is involved.
+  let redirectTo: string;
+  try { redirectTo = staffPasswordResetRedirect(); } catch (error) {
+    await staffFailure(clients, "admin_reset", "configuration", { code: "invalid_public_site_url" });
+    throw error;
+  }
   const { error: mailError } = await clients.admin.auth.resetPasswordForEmail(data.user.email, {
-    redirectTo: staffPasswordResetRedirect(),
+    redirectTo,
   });
   if (mailError) {
+    await staffFailure(clients, "admin_reset", "send_email", mailError);
     throw new HttpError(
       503,
       "Could not send the reset email. Wait a minute and retry. If it continues, check Supabase email/SMTP settings.",
@@ -86,6 +76,7 @@ export async function completePasswordRecovery(
     password: next,
   });
   if (passwordError) {
+    await staffFailure(clients, "complete_recovery", "update_auth_password", passwordError);
     throw new HttpError(
       400,
       "Password update was not accepted. Choose a different strong password and try again.",
@@ -95,6 +86,7 @@ export async function completePasswordRecovery(
     .update({ must_change_password: false }).eq("id", actor.id).eq("is_active", true)
     .select("id").maybeSingle();
   if (error || !data) {
+    await staffFailure(clients, "complete_recovery", "update_profile", error);
     throw new HttpError(
       503,
       "Your password changed, but setup could not finish. Sign in with the new password and finish the required password setup, or contact your Admin.",

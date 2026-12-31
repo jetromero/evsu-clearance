@@ -4,6 +4,37 @@ import 'package:evsu_clearance/core/widgets/approval_pin_sheet.dart';
 import 'package:evsu_clearance/core/widgets/approver_line.dart';
 
 void main() {
+  testWidgets('Release send failure is explicit and cannot submit a PIN', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ApprovalPinSheet(
+            requestId: 'r',
+            action: 'release',
+            send: (_, _) async => throw StateError('private provider failure'),
+            act: (_) async {
+              attempts++;
+              return {};
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text("We couldn't send the PIN. Try again."), findsOneWidget);
+    expect(find.text('We sent a 6-digit PIN to your email'), findsNothing);
+    expect(find.textContaining('private provider'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).enabled,
+      false,
+    );
+    expect(attempts, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'PIN sends on opening; paste submits; five wrong attempts lock input',
     (tester) async {

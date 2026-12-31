@@ -49,6 +49,7 @@ abstract class AdminRepository {
   );
   Future<void> setActive(String id, bool active);
   Future<void> sendPasswordReset(String id);
+  Future<void> changeEmail(String id, String email);
 }
 
 final adminRepositoryProvider = Provider<AdminRepository>(
@@ -88,6 +89,19 @@ class SupabaseAdminRepository implements AdminRepository {
   final SupabaseClient? client;
   SupabaseClient get _client =>
       client ?? (throw const AppException('Supabase is not configured.'));
+
+  @override
+  Future<void> changeEmail(String id, String email) async {
+    final response = await _client.functions.invoke(
+      'admin-change-staff-email',
+      body: {'profile_id': id, 'email': email.trim().toLowerCase()},
+    );
+    if (response.data is! Map || response.data['changed'] != true) {
+      throw const AppException(
+        'The email change was not confirmed. Refresh the staff list.',
+      );
+    }
+  }
 
   @override
   Future<void> sendPasswordReset(String id) async {

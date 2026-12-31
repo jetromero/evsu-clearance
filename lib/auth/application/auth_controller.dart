@@ -59,6 +59,14 @@ class AuthController extends Notifier<AccessState> {
       },
     );
     ref.onDispose(subscription.cancel);
+    // An Admin can revoke another browser's session by changing its email.
+    // Server access stops immediately; clear the open screen on the next check.
+    final sessionCheck = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (ref.mounted && state.status == AccessStatus.ready) {
+        refresh(background: true);
+      }
+    });
+    ref.onDispose(sessionCheck.cancel);
     if (repository.userId == null) {
       return const AccessState(AccessStatus.signedOut);
     }
@@ -66,7 +74,7 @@ class AuthController extends Notifier<AccessState> {
     return const AccessState(AccessStatus.loading);
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool background = false}) async {
     if (!ref.mounted || _processingRecoveryLink || _signingOut) return;
     if (_recoveryLinkError != null) {
       state = AccessState(
@@ -114,7 +122,9 @@ class AuthController extends Notifier<AccessState> {
         );
       }
     } catch (error) {
-      if (ref.mounted && revision == _revision) {
+      // A temporary network outage during polling must not replace an open
+      // screen. Revoked access is handled by loadProfile/signOut above.
+      if (ref.mounted && revision == _revision && !background) {
         state = AccessState(AccessStatus.failed, message: userMessage(error));
       }
     }
@@ -165,16 +175,34 @@ class AuthController extends Notifier<AccessState> {
     final repository = ref.read(authRepositoryProvider);
     try {
       await repository.openRecoveryLink(uri);
-    } catch (_) {
+    } catch (error) {
       // Never display/log the URI, Auth tokens, or the raw callback error.
-      _recoveryLinkError =
-          'This reset link is invalid, expired, or already used. Request a new email and open the newest link on the device and browser where you requested it.';
+      _recoveryLinkError = userMessage(error);
       try {
         await repository.signOut();
       } catch (_) {
         /* Remain blocked locally. */
       }
       _recoveryRequested = false;
+    } finally {
+      _processingRecoveryLink = false;
+    }
+    if (ref.mounted) await refresh();
+  }
+
+  Future<void> verifyRecoveryCode(
+    String email,
+    String code, {
+    bool invite = false,
+  }) async {
+    _processingRecoveryLink = true;
+    _recoveryLinkError = null;
+    ++_revision;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .verifyRecoveryCode(email, code, invite: invite);
+      _recoveryRequested = true;
     } finally {
       _processingRecoveryLink = false;
     }
@@ -226,7 +254,8 @@ String? accessRedirect(AccessState state, String path) {
           path == home ||
           path == '/profile' ||
           path == '/notifications' ||
-          (profile.role == StaffRole.staff && path == '/staff/history') ||
+          (profile.role == StaffRole.staff &&
+              (path == '/staff/history' || path == '/staff/verify-qr')) ||
           ((profile.role == StaffRole.admin ||
                   profile.role == StaffRole.registrar) &&
               (path == '$home/requests' ||

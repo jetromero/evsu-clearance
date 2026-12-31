@@ -4,8 +4,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:evsu_clearance/requests/presentation/verify_qr_screen.dart';
 import 'package:evsu_clearance/requests/presentation/completed_claim_section.dart';
 import 'package:evsu_clearance/core/widgets/file_upload_tile.dart';
+import 'package:evsu_clearance/auth/data/auth_repository.dart';
+import 'package:evsu_clearance/auth/domain/staff_profile.dart';
+import 'package:evsu_clearance/requests/presentation/release_section.dart';
+import 'support/fake_repositories.dart';
 
 void main() {
+  for (final width in [390.0, 1440.0]) {
+    for (final role in [StaffRole.admin, StaffRole.registrar]) {
+      testWidgets('$role Release permission at width $width', (tester) async {
+        tester.view.physicalSize = Size(width, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final auth = FakeAuthRepository(
+          profile: testProfile(role: role),
+          signedIn: true,
+        );
+        addTearDown(auth.events.close);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(auth),
+              releaseRecordProvider('r').overrideWith((ref) async => false),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: QrVerifyResult(
+                    data: {
+                      'valid': true, 'released': false,
+                      // Even an old server reply must not reveal Admin's Release button.
+                      'can_release': true,
+                      'request_id': 'r',
+                      'student_name': 'Test student',
+                      'reference_code': 'EVSU-ABCD-EFGH-JKLM',
+                      'status': 'completed',
+                      'approvers': [], 'completed_comments': [],
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Valid clearance'), findsOneWidget);
+        expect(find.text('Student: Test student'), findsOneWidget);
+        expect(
+          find.text('Release'),
+          role == StaffRole.admin ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+  }
   Widget app(Widget child) => ProviderScope(
     child: MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: child)),

@@ -70,13 +70,24 @@ export async function requireActor(
   const { data: userData, error: userError } = await clients.admin.auth.getUser(match[1]);
   if (userError || !userData.user?.email) throw new HttpError(401, "Please sign in again.");
   const { data: profile, error } = await clients.admin.from("profiles")
-    .select("id,role,is_active,must_change_password").eq("id", userData.user.id).maybeSingle();
+    .select("id,role,is_active,must_change_password,sessions_revoked_at").eq("id", userData.user.id).maybeSingle();
   if (error) throw new HttpError(503, "Could not verify account access. Please try again.");
   if (!profile?.is_active || !["staff", "registrar", "admin"].includes(profile.role)) {
     throw new HttpError(
       403,
       "Your account is inactive or has not been set up. Contact your Admin.",
     );
+  }
+  if (profile.sessions_revoked_at) {
+    let session: string | null = null;
+    try {
+      const encoded = match[1].split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+      session = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '='))).session_id;
+    } catch { /* The token was authenticated above; missing session fails closed. */ }
+    const check = await clients.admin.rpc("staff_session_is_current", {
+      p_user: userData.user.id, p_session: session,
+    });
+    if (check.error || check.data !== true) throw new HttpError(401, "Your account changed. Please sign in again.");
   }
   const isRecovery = recoveryMethod(match[1], userData.user.id);
   if (adminOnly && (profile.role !== "admin" || profile.must_change_password || isRecovery)) {

@@ -4,6 +4,7 @@ import json
 import unittest
 import io
 import tempfile
+import subprocess
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -47,6 +48,45 @@ class ReleaseSecretTests(unittest.TestCase):
                 self.assertEqual(check_release_secrets.repository_check(deployment=True), 1)
             self.assertIn('BLOCKED: .env:', output.getvalue())
             self.assertNotIn('PUBLIC_ONLY=value', output.getvalue())
+
+    def test_local_android_signing_file_requires_ignored_and_untracked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '--quiet', str(root)], check=True)
+            (root / 'android').mkdir()
+            signing = root / 'android/key.properties'
+            signing.write_text('storePassword=local-test-placeholder', encoding='utf-8')
+            output = io.StringIO()
+            with patch.object(check_release_secrets, 'ROOT', root), redirect_stdout(output):
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 1)
+                (root / '.gitignore').write_text('/android/key.properties\n', encoding='utf-8')
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 0)
+                # The exact same file must still be rejected in a web/APK bundle.
+                self.assertEqual(check_release_secrets.check([
+                    ('android/key.properties', signing.read_bytes())]), 1)
+                subprocess.run(['git', 'add', '--force', '--', 'android/key.properties'],
+                               cwd=root, check=True, capture_output=True)
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 1)
+            self.assertNotIn('local-test-placeholder', output.getvalue())
+
+    def test_android_exception_keeps_content_and_other_path_checks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '--quiet', str(root)], check=True)
+            (root / 'android').mkdir()
+            (root / '.gitignore').write_text('**/key.properties\n', encoding='utf-8')
+            signing = root / 'android/key.properties'
+            signing.write_bytes(b'sb_secret_syntheticfixture')
+            output = io.StringIO()
+            with patch.object(check_release_secrets, 'ROOT', root), redirect_stdout(output):
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 1)
+                signing.write_text('storePassword=local-test-placeholder', encoding='utf-8')
+                (root / 'web').mkdir()
+                (root / 'web/key.properties').write_bytes(signing.read_bytes())
+                self.assertEqual(check_release_secrets.repository_check(deployment=True), 1)
+            self.assertIn('Supabase secret key', output.getvalue())
+            self.assertIn('BLOCKED: web/key.properties:', output.getvalue())
+            self.assertNotIn('sb_secret_syntheticfixture', output.getvalue())
 
 
 if __name__ == '__main__':

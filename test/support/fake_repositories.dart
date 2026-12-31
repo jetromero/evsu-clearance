@@ -41,6 +41,17 @@ class FakeAuthRepository implements AuthRepository {
   int openedLinks = 0;
   int resetEmails = 0;
   @override
+  Future<void> verifyRecoveryCode(
+    String email,
+    String code, {
+    bool invite = false,
+  }) async {
+    await openRecoveryLink(
+      Uri.parse('ph.edu.evsu.clearance://auth/reset-password'),
+    );
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     resetEmails++;
   }
@@ -48,7 +59,9 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> openRecoveryLink(Uri uri) async {
     openedLinks++;
-    if (failRecoveryLink) throw const AppException('Expired link');
+    if (failRecoveryLink) {
+      throw const AppException('This link has expired. Request a new one.');
+    }
     _signedIn = true;
     isRecoverySession = true;
     events.add(StaffAuthEvent.passwordRecovery);
@@ -122,6 +135,12 @@ class FakeAdminRepository implements AdminRepository {
   int toggles = 0;
   bool failCreate = false;
   int resetEmails = 0;
+  List<String>? changedEmail;
+  @override
+  Future<void> changeEmail(String id, String email) async {
+    changedEmail = [id, email];
+  }
+
   @override
   Future<void> sendPasswordReset(String id) async {
     resetEmails++;

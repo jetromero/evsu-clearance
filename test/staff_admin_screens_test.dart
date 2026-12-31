@@ -52,6 +52,46 @@ Future<void> press(WidgetTester tester, String text) async {
 
 void main() {
   testWidgets(
+    'Admin email change requires confirmation and normalizes the address',
+    (tester) async {
+      final admin = FakeAdminRepository();
+      await openApp(
+        tester,
+        FakeAuthRepository(
+          profile: testProfile(role: StaffRole.admin, id: 'admin-id'),
+          signedIn: true,
+        ),
+        admin: admin,
+      );
+      await tester.tap(find.text('Test Staff').first);
+      await tester.pumpAndSettle();
+      await press(tester, 'Change email');
+      await tester.enterText(
+        find.byType(TextFormField).last,
+        ' New@Example.Invalid ',
+      );
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Change email'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Change email'));
+      await tester.pumpAndSettle();
+      expect(admin.changedEmail, isNull);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel').last);
+      await tester.pumpAndSettle();
+      expect(admin.changedEmail, isNull);
+      await tester.tap(find.widgetWithText(FilledButton, 'Change email'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Change email').last);
+      await tester.pumpAndSettle();
+      expect(admin.changedEmail, ['test-user', 'new@example.invalid']);
+      expect(
+        find.textContaining('Email changed. The staff member'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
     'Admin hands over a department position only after confirmation',
     (tester) async {
       final admin = FakeAdminRepository();
@@ -71,7 +111,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'Positions and step order'));
+      await tester.tap(
+        find.widgetWithText(ListTile, 'Positions and step order'),
+      );
       await tester.pumpAndSettle();
       Future<void> choose(String label, String option) async {
         final field = find.byWidgetPredicate(

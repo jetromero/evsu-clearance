@@ -21,6 +21,7 @@ Future<void> main() async {
 
   try {
     source.writeAsStringSync('''
+PUBLIC_SITE_URL=https://clearance.example.edu
 SUPABASE_URL="https://example.supabase.co" # a public URL
 SUPABASE_ANON_KEY=sb_publishable_syntheticfixture
 SUPABASE_SERVICE_ROLE_KEY=sb_secret_syntheticfixture
@@ -30,10 +31,10 @@ SMTP_PASSWORD=synthetic-password
     require(accepted.exitCode == 0, 'Valid public settings must be accepted.');
     final defines = jsonDecode(output.readAsStringSync()) as Map;
     require(
-      defines.length == 2 &&
+      defines.length == 3 &&
           defines['SUPABASE_URL'] == 'https://example.supabase.co' &&
           defines['SUPABASE_ANON_KEY'] == 'sb_publishable_syntheticfixture',
-      'Only the two public settings may reach the build file.',
+      'Only the three public settings may reach the build file.',
     );
     source.writeAsStringSync('''
 SUPABASE_URL=https://example.supabase.co

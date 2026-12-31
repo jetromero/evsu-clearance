@@ -16,6 +16,12 @@ export class EmailError extends Error {
   }
 }
 
+// Safe operational context only; never expose sender addresses or credentials.
+export function emailProviderName(): string {
+  const value = (Deno.env.get("EMAIL_PROVIDER") ?? "resend").trim().toLowerCase();
+  return ["resend", "smtp"].includes(value) ? value : "invalid";
+}
+
 export function emailAddress(value: unknown): string {
   if (typeof value !== "string" || /[\r\n]/.test(value)) {
     throw new EmailError("email_invalid_recipient", true);
@@ -99,10 +105,17 @@ export async function sendEmail(
           ...(message.html === undefined ? {} : { html: message.html }),
         }),
       });
-      await response.body?.cancel();
       if (!response.ok) {
+        // Classify the test-sender restriction without retaining the response
+        // text, which can include the recipient address.
+        if (response.status === 403 && sender.endsWith("@resend.dev")) {
+          await response.body?.cancel();
+          throw new EmailError("resend_test_sender_restricted", true);
+        }
+        await response.body?.cancel();
         throw new EmailError(`email_http_${response.status}`, [400, 422].includes(response.status));
       }
+      await response.body?.cancel();
       return;
     } catch (error) {
       if (error instanceof EmailError) throw error;
@@ -164,6 +177,16 @@ export async function sendEmail(
     // is fixed. Only an explicit permanent recipient rejection is terminal.
     if (failure?.code === "EENVELOPE" && (failure.responseCode ?? 0) >= 500) {
       throw new EmailError("smtp_recipient_rejected", true);
+    }
+    if (failure?.code === "EAUTH") throw new EmailError("smtp_authentication_failed");
+    if (failure?.responseCode === 421 || failure?.responseCode === 454) {
+      throw new EmailError("smtp_provider_temporarily_unavailable");
+    }
+    if (failure?.code === "ETIMEDOUT") throw new EmailError("smtp_timeout");
+    if (failure?.code === "EDNS") throw new EmailError("smtp_dns_failed");
+    if (failure?.code === "ETLS") throw new EmailError("smtp_tls_failed");
+    if (failure?.code === "ECONNECTION" || failure?.code === "ESOCKET") {
+      throw new EmailError("smtp_connection_failed");
     }
     throw new EmailError("smtp_delivery_unavailable");
   } finally {

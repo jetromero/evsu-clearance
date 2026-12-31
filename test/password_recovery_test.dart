@@ -62,7 +62,31 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
-  final callback = Uri.parse('$passwordResetRedirect?code=test-code');
+  testWidgets('Backup code works without requesting email from this browser', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(profile: testProfile());
+    await open(tester, auth, FakeLinks());
+    await tapText(tester, 'Log in');
+    await tapText(tester, 'Forgot password?');
+    await tester.enterText(find.byType(TextFormField), 'staff@example.invalid');
+    await tapText(tester, 'I have an email code');
+    final firstDigit = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.semanticCounterText == 'Code digit 1',
+    );
+    await tester.ensureVisible(firstDigit);
+    await tester.enterText(firstDigit, '012345');
+    await tester.pumpAndSettle();
+    expect(auth.resetEmails, 0);
+    expect(find.text('Set new password'), findsOneWidget);
+    expect(find.textContaining('same browser'), findsNothing);
+  });
+
+  final callback = Uri.parse(
+    '$passwordResetRedirect?token_hash=fixture-token-hash-for-test&type=recovery',
+  );
 
   test(
     'Browser invites at Site URL route to setup; plain refresh has no callback',
@@ -242,7 +266,7 @@ void main() {
       await open(tester, auth, FakeLinks(initial: callback));
       expect(find.text('Reset link unavailable'), findsOneWidget);
       expect(
-        find.textContaining('invalid, expired, or already used'),
+        find.textContaining('This link has expired. Request a new one.'),
         findsOneWidget,
       );
       expect(auth.userId, isNull);

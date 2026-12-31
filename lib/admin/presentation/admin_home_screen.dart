@@ -23,6 +23,7 @@ import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
 import '../data/admin_repository.dart';
 import 'staff_directory.dart';
+import 'change_staff_email_sheet.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -125,6 +126,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     ? () => Navigator.pop(context, _StaffAction.reset)
                     : null,
               ),
+              ListTile(
+                leading: const Icon(Icons.alternate_email),
+                title: const Text('Change email'),
+                onTap: () => Navigator.pop(context, _StaffAction.changeEmail),
+              ),
               if (!profile.isActive)
                 Text(
                   'Reactivate this account before sending a reset email.',
@@ -161,6 +167,27 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         context.go('/admin/setup/positions');
       case _StaffAction.removePhoto:
         await _removePhoto(profile);
+      case _StaffAction.changeEmail:
+        _sheetOpen = true;
+        final changed = await showAppBottomSheet<bool>(
+          context: context,
+          useRootNavigator: true,
+          isScrollControlled: true,
+          isDismissible: false,
+          enableDrag: false,
+          builder: (_) => ChangeStaffEmailSheet(profile: profile),
+        );
+        _sheetOpen = false;
+        if (changed == true && mounted) {
+          ref.invalidate(staffPageProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const AppSnackbar(
+              content: Text(
+                'Email changed. The staff member must sign in again. A notice is queued for their old email.',
+              ),
+            ),
+          );
+        }
     }
   }
 
@@ -530,4 +557,4 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   }
 }
 
-enum _StaffAction { toggle, reset, reassign, removePhoto }
+enum _StaffAction { toggle, reset, reassign, removePhoto, changeEmail }

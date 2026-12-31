@@ -18,6 +18,8 @@ import uuid
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--port', type=int, required=True)
 parser.add_argument('--diagnostics-only', action='store_true')
+parser.add_argument('--staff-accounts-only', action='store_true')
+parser.add_argument('--release-only', action='store_true')
 parser.add_argument('--audit-only', action='store_true',
                     help='Repeat final audit checks from the synthetic snapshot made by a full run.')
 args = parser.parse_args()
@@ -114,10 +116,26 @@ def resubmit(request_id, student, **overrides):
 
 sql(f'create database {database};', db='postgres')
 try:
-    if args.audit_only or args.diagnostics_only:
+    if args.audit_only or args.diagnostics_only or args.staff_accounts_only or args.release_only:
+        sql("""do $$ begin
+          if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+          if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+          if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+        end $$;""")
         if not audit_snapshot.is_file():
             raise SystemExit('Run the complete schema suite first to create its synthetic audit fixture.')
         sql(audit_snapshot.read_text(encoding='utf-8'))
+        if args.staff_accounts_only or args.release_only:
+            for number in ('030', '031', '032', '033', '034', '035'):
+                file = next((root/'supabase/migrations').glob('*'+number+'_*.sql'))
+                sql(file.read_text(encoding='utf-8'))
+            from staff_account_checks import run
+            run(globals())
+            if args.release_only:
+                from release_pin_checks import run as release_checks
+                release_checks(globals())
+            print(f'All {checks} staff account checks passed.')
+            raise SystemExit(0)
         if args.diagnostics_only:
             for number in ('030', '031', '032'):
                 file = next((root/'supabase/migrations').glob('202612260'+number+'*.sql'))
@@ -1548,6 +1566,10 @@ try:
     run_system_audit_checks(globals())
     from student_diagnostics_checks import run as run_diagnostics_checks
     run_diagnostics_checks(globals())
+    from staff_account_checks import run as run_staff_account_checks
+    run_staff_account_checks(globals())
+    from release_pin_checks import run as run_release_checks
+    run_release_checks(globals())
     print(f'\nAll {checks} schema checks passed.')
 finally:
     sql(f'drop database {database};', db='postgres')

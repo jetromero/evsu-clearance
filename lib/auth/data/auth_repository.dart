@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_provider.dart';
@@ -26,6 +25,11 @@ abstract class AuthRepository {
   Future<void> changeFirstPassword(String currentPassword, String newPassword);
   Future<void> sendPasswordReset(String email);
   Future<void> openRecoveryLink(Uri uri);
+  Future<void> verifyRecoveryCode(
+    String email,
+    String code, {
+    bool invite = false,
+  });
   Future<void> finishPasswordRecovery(String password);
 }
 
@@ -59,23 +63,53 @@ class SupabaseAuthRepository implements AuthRepository {
       isRecoveryAccessToken(client?.auth.currentSession?.accessToken);
 
   @override
-  Future<void> sendPasswordReset(String email) =>
-      _client.auth.resetPasswordForEmail(
-        email.trim(),
-        redirectTo: passwordResetRedirectFor(isWeb: kIsWeb, baseUri: Uri.base),
-      );
+  Future<void> sendPasswordReset(String email) async {
+    await _client.functions.invoke(
+      'staff-password-recovery',
+      body: {'action': 'send', 'email': email.trim().toLowerCase()},
+    );
+  }
+
+  Future<void> _verifyRecovery(Map<String, dynamic> body) async {
+    final response = await _client.functions.invoke(
+      'staff-password-recovery',
+      body: {'action': 'verify', ...body},
+    );
+    final token = response.data is Map ? response.data['refresh_token'] : null;
+    if (token is! String || token.isEmpty) {
+      throw const AppException('Could not verify the email. Please try again.');
+    }
+    await _client.auth.setSession(token);
+    if (!isRecoverySession) {
+      await signOut();
+      throw const AppException('This link has expired. Request a new one.');
+    }
+  }
+
+  @override
+  Future<void> verifyRecoveryCode(
+    String email,
+    String code, {
+    bool invite = false,
+  }) => _verifyRecovery({
+    'email': email.trim().toLowerCase(),
+    'code': code,
+    'type': invite ? 'invite' : 'recovery',
+  });
 
   @override
   Future<void> openRecoveryLink(Uri uri) async {
     if (!isPasswordResetLink(uri)) {
       throw const AppException('Invalid password reset link.');
     }
-    // The SDK exchanges the PKCE code or validates tokens from an Admin-sent
-    // recovery email. URI "type=recovery" alone is never sufficient proof.
-    await _client.auth.getSessionFromUrl(uri);
-    if (!isRecoverySession) {
-      throw const AppException('This link is not a password recovery session.');
+    final hash = uri.queryParameters['token_hash'];
+    final type = uri.queryParameters['type'];
+    if (hash == null || !const ['invite', 'recovery'].contains(type)) {
+      throw const AppException('This link has expired. Request a new one.');
     }
+    // Supabase verifyOtp runs on the server so real failures can be recorded
+    // privately. No PKCE code or verifier is read from the requesting browser.
+    await _verifyRecovery({'token_hash': hash, 'type': type});
   }
 
   @override
@@ -113,12 +147,24 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<StaffProfile?> loadProfile() async {
     final id = userId;
     if (id == null) return null;
-    final row = await _client
-        .from('profiles')
-        .select(StaffProfile.selectColumns)
-        .eq('id', id)
-        .maybeSingle();
-    return row == null ? null : StaffProfile.fromJson(row);
+    Map<String, dynamic>? row;
+    try {
+      row = await _client
+          .from('profiles')
+          .select(StaffProfile.selectColumns)
+          .eq('id', id)
+          .maybeSingle();
+    } on PostgrestException catch (error) {
+      if (error.code != '42501') rethrow;
+      await signOut();
+      return null;
+    }
+    if (row == null) {
+      // Revoked sessions cannot read even their own profile. Clear local state.
+      await signOut();
+      return null;
+    }
+    return StaffProfile.fromJson(row);
   }
 
   @override

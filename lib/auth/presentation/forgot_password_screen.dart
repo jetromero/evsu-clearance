@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validation.dart';
+import '../../core/utils/app_error.dart';
+import '../../core/widgets/otp_field.dart';
+import '../application/auth_controller.dart';
 import '../../core/widgets/account_scaffold.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -31,6 +34,33 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   String? _error;
   int _seconds = 0;
   Timer? _timer;
+  bool _enterCode = false;
+  bool _invite = false;
+  String _code = '';
+  bool _verifying = false;
+
+  Future<void> _verify() async {
+    if (_busy || _code.length != 6 || !validateAppForm(_form)) return;
+    setState(() {
+      _busy = true;
+      _verifying = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .verifyRecoveryCode(_email.text, _code, invite: _invite);
+    } catch (error) {
+      if (mounted) setState(() => _error = userMessage(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _verifying = false;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -73,13 +103,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         setState(() => _seconds--);
         if (_seconds == 0) timer.cancel();
       });
-    } catch (_) {
+    } catch (error) {
       // Do not reveal whether an email belongs to an existing staff account.
       if (mounted) {
-        setState(
-          () => _error =
-              'Could not send the reset email. Check your connection and wait a minute before retrying. If this continues, contact your Admin.',
-        );
+        setState(() => _error = userMessage(error));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -108,7 +135,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'Enter your staff email. Open the newest reset email on the device and browser where you requested it.',
+                      'Enter your staff email. Open the newest email on any browser or device, or enter its 6-digit code here.',
                     ),
                     const SizedBox(height: 24),
                     AppTextField(
@@ -131,7 +158,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     if (_error != null) InlineMessage(_error!, isError: true),
                     const SizedBox(height: 24),
                     PrimaryButton(
-                      label: _busy
+                      label: _busy && !_verifying
                           ? 'Sending email...'
                           : _seconds > 0
                           ? 'Resend in ${_seconds}s'
@@ -144,6 +171,40 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ? null
                           : _send,
                     ),
+                    AppTextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _enterCode = !_enterCode),
+                      child: const Text('I have an email code'),
+                    ),
+                    if (_enterCode) ...[
+                      const SizedBox(height: 12),
+                      const Text('6-digit email code'),
+                      const SizedBox(height: 8),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _invite,
+                        onChanged: _busy
+                            ? null
+                            : (value) =>
+                                  setState(() => _invite = value ?? false),
+                        title: const Text(
+                          'This code is from an invitation email',
+                        ),
+                      ),
+                      OtpField(
+                        enabled: !_busy,
+                        onChanged: (value) {
+                          setState(() => _code = value);
+                          if (value.length == 6) _verify();
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      PrimaryButton(
+                        label: _verifying ? 'Checking code...' : 'Verify code',
+                        onPressed: _busy || _code.length != 6 ? null : _verify,
+                      ),
+                    ],
                     AppTextButton(
                       onPressed: _busy
                           ? null

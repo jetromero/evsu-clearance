@@ -6,6 +6,18 @@ site_url = "http://localhost:7357"
 additional_redirect_urls = ["ph.edu.evsu.clearance://auth/reset-password", "http://localhost:7357/auth/reset-password"]
 # Hosted Auth URLs are configured separately in the Dashboard; see docs/web_hosting.md.
 
+[auth.email]
+otp_length = 6
+otp_expiry = 600
+
+[auth.email.template.recovery]
+subject = "Reset your EVSU Clearance password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.invite]
+subject = "Your EVSU Clearance staff invitation"
+content_path = "./supabase/templates/invite.html"
+
 # Each handler verifies the bearer token with Supabase Auth and loads the current
 # database profile. This supports both legacy and newer JWT signing keys.
 [functions.admin-create-staff]
@@ -21,6 +33,12 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.complete-password-recovery]
+verify_jwt = false
+
+[functions.staff-password-recovery]
+verify_jwt = false
+
+[functions.admin-change-staff-email]
 verify_jwt = false
 
 # Server-only workers authenticate a dedicated secret stored in Supabase Vault.

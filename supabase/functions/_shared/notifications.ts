@@ -1,6 +1,7 @@
 import { EmailError, sendEmail } from "./email.ts";
 import { type Clients, createClients } from "./platform.ts";
 import { renderStudentEmail, type StudentEmailEvent } from "./student_email.ts";
+import { staffFailure } from "./staff_diagnostics.ts";
 
 export interface Delivery {
   id: string;
@@ -138,6 +139,11 @@ export async function sendDelivery(row: Delivery, fetcher: typeof fetch = fetch)
 
 async function eligible(row: Delivery, clients: Clients): Promise<boolean> {
   const db = clients.admin;
+  // This security notice deliberately targets the previous address, including
+  // inactive accounts. Only the database's atomic email-change trigger queues it.
+  if (row.notification_type === "staff_email_changed") {
+    return row.channel === "email" && row.profile_id !== null;
+  }
   if (row.profile_id) {
     if (row.notification_type === "pending_reminder") {
       // Reassignment or approval can happen between the daily job and delivery.
@@ -220,6 +226,9 @@ export function notificationWorker(
             : new DeliveryError("delivery_unavailable");
           outcome = failure.permanent ? "failed" : "retry";
           code = failure.message;
+          if (row.notification_type === "staff_email_changed") {
+            await staffFailure(clients, "change_email", "notify_old_address", { code });
+          }
           if (failure.invalidToken) {
             if (row.profile_id) {
               await clients.admin.from("staff_push_tokens").delete().eq("token", row.recipient).eq(

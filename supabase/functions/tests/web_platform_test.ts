@@ -1,5 +1,5 @@
 import { corsForOrigin, endpoint } from "../_shared/platform.ts";
-import { passwordResetRedirect, staffPasswordResetRedirect } from "../_shared/recovery.ts";
+import { staffPasswordResetRedirect } from "../_shared/recovery.ts";
 import { studentEndpoint } from "../_shared/student_identity.ts";
 import { attachmentEndpoint } from "../_shared/attachments.ts";
 
@@ -42,16 +42,17 @@ Deno.test("Disallowed browser origin is rejected before privileged clients are l
   assert(!response.headers.has("Access-Control-Allow-Origin"));
 });
 
-Deno.test("Admin reset mail supports a trusted website and preserves the native default", () => {
-  assert(staffPasswordResetRedirect("") === passwordResetRedirect);
+Deno.test("Admin reset mail requires the configured public site origin", () => {
+
   const website = "https://clearance.example.edu/auth/reset-password";
-  assert(staffPasswordResetRedirect(website) === website);
+  assert(staffPasswordResetRedirect("https://clearance.example.edu") === website);
   assert(
-    staffPasswordResetRedirect("http://localhost:7357/auth/reset-password") ===
+    staffPasswordResetRedirect("http://localhost:7357") ===
       "http://localhost:7357/auth/reset-password",
   );
   for (
     const value of [
+      "",
       "javascript:alert(1)",
       "http://evil.invalid/auth/reset-password",
       "https://evil.invalid/auth/login",

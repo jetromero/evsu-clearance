@@ -158,8 +158,11 @@ Deno.test("Bad addresses, header injection, provider and port configuration fail
 Deno.test("SMTP errors are redacted, classified and connections always closed", async () => {
   for (
     const [code, responseCode, expected, permanent] of [
-      ["EAUTH", 535, "smtp_delivery_unavailable", false],
-      ["ETIMEDOUT", 0, "smtp_delivery_unavailable", false],
+      ["EAUTH", 535, "smtp_authentication_failed", false],
+      ["ETIMEDOUT", 0, "smtp_timeout", false],
+      ["EDNS", 0, "smtp_dns_failed", false],
+      ["ETLS", 0, "smtp_tls_failed", false],
+      ["ESOCKET", 0, "smtp_connection_failed", false],
       ["EENVELOPE", 450, "smtp_delivery_unavailable", false],
       ["EENVELOPE", 550, "smtp_recipient_rejected", true],
     ] as const
@@ -187,6 +190,19 @@ Deno.test("SMTP errors are redacted, classified and connections always closed", 
 });
 
 Deno.test("Resend network errors and provider responses never expose content", async () => {
+  await fails(
+    () =>
+      sendEmail(message, {
+        env: env({
+          EMAIL_PROVIDER: "resend",
+          NOTIFICATION_FROM_EMAIL: "EVSU <onboarding@resend.dev>",
+        }),
+        fetcher: () =>
+          Promise.resolve(new Response("private recipient restriction", { status: 403 })),
+      }),
+    "resend_test_sender_restricted",
+    true,
+  );
   for (const status of [400, 422, 429, 500]) {
     await fails(
       () =>

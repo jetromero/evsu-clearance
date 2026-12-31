@@ -78,6 +78,29 @@ def source_entries():
         yield 'android/app/google-services.json', firebase.read_bytes()
 
 
+def local_android_signing_config(name):
+    """Only the normal, Git-ignored Android build input may stay on this PC.
+
+    This exception is for the repository check, never an asset/APK/web scan.
+    Content still gets scanned for recognized server credentials.
+    """
+    if name != 'android/key.properties':
+        return False
+    path = ROOT / name
+    if path.resolve() != ROOT.resolve() / 'android' / 'key.properties':
+        return False
+    # Require BOTH checks: .gitignore does not untrack an already committed file.
+    tracked = subprocess.run(
+        ['git', 'ls-files', '--error-unmatch', '--', name], cwd=ROOT,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    ignored = subprocess.run(
+        ['git', 'check-ignore', '--quiet', '--no-index', '--', name], cwd=ROOT,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return tracked.returncode == 1 and ignored.returncode == 0
+
+
 def repository_check(history=False, deployment=False):
     """Audit source/config or all reachable Git blobs without printing values.
 
@@ -95,7 +118,8 @@ def repository_check(history=False, deployment=False):
             data = data.replace(b'`-----BEGIN ' + b'PRIVATE KEY-----\\n${pem}\\n-----END PRIVATE KEY-----`', b'fixture')
         result = findings(name, data)
         # Examples contain placeholders, but still undergo the content scan.
-        if not deployment or name.endswith('.example'):
+        if (not deployment or name.endswith('.example')
+                or local_android_signing_config(name)):
             result = [r for r in result if r != 'private configuration/signing file']
         return result
 

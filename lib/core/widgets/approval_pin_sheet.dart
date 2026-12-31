@@ -100,6 +100,10 @@ class _ApprovalPinSheetState extends State<ApprovalPinSheet> {
     setState(() {
       _busy = true;
       _error = null;
+      _sent = false;
+      _expires = null;
+      _pin = '';
+      _generation++;
       _resend = DateTime.now().add(const Duration(seconds: 60));
     });
     try {
@@ -113,8 +117,10 @@ class _ApprovalPinSheetState extends State<ApprovalPinSheet> {
           _generation++;
         });
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = userMessage(e));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = "We couldn't send the PIN. Try again.");
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -180,7 +186,7 @@ class _ApprovalPinSheetState extends State<ApprovalPinSheet> {
                     ? 'We sent a 6-digit PIN to your email'
                     : _busy
                     ? 'Sending a PIN to your email...'
-                    : 'PIN could not be sent. Try again when the countdown ends.',
+                    : 'Wait for the countdown, then resend. The 60-second wait also applies after another approval action.',
                 style: AppTheme.requestProgram,
               ),
               const SizedBox(height: 16),

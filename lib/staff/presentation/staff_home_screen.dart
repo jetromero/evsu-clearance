@@ -20,6 +20,7 @@ import '../../core/widgets/loading_skeleton.dart';
 import '../../core/widgets/secondary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../data/staff_repository.dart';
+import '../../requests/data/release_authority.dart';
 
 class StaffHomeScreen extends ConsumerStatefulWidget {
   const StaffHomeScreen({super.key});
@@ -41,6 +42,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
   bool _opening = false;
 
   Future<void> _refresh() async {
+    ref.invalidate(releaseAuthorityProvider);
     ref.invalidate(pendingRequestsProvider);
     ref.invalidate(queueNowProvider);
     ref.invalidate(staffHistoryProvider);
@@ -71,6 +73,14 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     return AccountScaffold(
       title: 'Pending',
       isRoleTab: true,
+      actions: [
+        if (ref.watch(releaseAuthorityProvider).asData?.value == true)
+          IconButton(
+            tooltip: 'Verify QR (acting for Registrar)',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () => context.push('/staff/verify-qr'),
+          ),
+      ],
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(

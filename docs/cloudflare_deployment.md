@@ -4,8 +4,10 @@ Prepared and locally verified on Dec 27, 2026. No site was published and no
 hosted Supabase settings were changed. `flutter analyze` passed; three Flutter
 font/public-configuration tests and nine Python hosting/scanner tests passed.
 The full staging deployment script passed with `-DryRun` in a temporary clean
-checkout using an isolated Node 22.22.0 runtime. The original checkout correctly
-stops on `.env` and `android/key.properties`; neither file was moved or deleted.
+checkout using an isolated Node 22.22.0 runtime. The original checkout
+stopped on `.env` and `android/key.properties`. The Android signing
+file may now stay in place when Git ignores it and it is not tracked; it is still
+forbidden in web output. Neither file was moved or deleted by that correction.
 The release was served through Wrangler locally: deep-link navigation, no-store
 and noindex headers, and Chrome rendering without Google Fonts requests or CSP
 errors were verified. Live email/PIN, staff sessions, QR camera and hosted
@@ -31,7 +33,7 @@ disabled: use the stable staging URL for testing, not wildcard Auth/CORS rules.
 | production | evsu-clearance-production | env/web.production.json | Separate, fresh project, not configured yet |
 
 Both JSON files are git-ignored. Their example files are committed. Each accepts
-**only** `SUPABASE_URL` and `SUPABASE_ANON_KEY` (anon or publishable key). They must
+**only** `SUPABASE_URL`, `SUPABASE_ANON_KEY` (anon or publishable key), and `PUBLIC_SITE_URL`. They must
 never contain service-role keys, mail credentials, tokens, or account IDs.
 The local staging file was copied from the existing public `env/web.json`. The
 production file deliberately contains placeholders and cannot pass validation.
@@ -59,22 +61,23 @@ stays attached to the terminal so first-time registration prompts work.
    git --version
    ```
 
-2. Keep private local configuration outside the repository. The strict deploy
-   gate currently detects `.env` and `android/key.properties`. Even a public-only
-   `.env` is blocked by filename; web builds use the two JSON settings instead.
-   Preserve the files rather than deleting them:
+2. Keep `android/key.properties` in its normal location for Android builds. The
+   web check allows this exact file only when it is Git-ignored and untracked;
+   it still scans its contents for recognized server credentials. A copy in the
+   website's source or output is blocked. You do not need to move this file.
+
+   Other private configuration files remain blocked. If the scanner reports a
+   root `.env`, preserve it outside the repository (web builds use the three
+   public JSON settings instead):
 
    ```powershell
    $privateConfigDir = Join-Path $env:USERPROFILE 'evsu-clearance-private'
    New-Item -ItemType Directory -Path $privateConfigDir -Force | Out-Null
    Move-Item -LiteralPath '.env' -Destination (Join-Path $privateConfigDir 'clearance.env')
-   Move-Item -LiteralPath 'android/key.properties' -Destination (Join-Path $privateConfigDir 'android-key.properties')
    ```
 
-   Run those moves only for files that still exist. Do not overwrite an earlier
-   backup. Restore `android/key.properties` to its original location when doing an
-   Android release, and move it outside again before a web deployment. The web
-   build does not need it. If the scanner identifies another private file, move
+   Run the move only if `.env` exists. Do not overwrite an earlier backup.
+   If the scanner identifies another private file, move
    it outside too; if a real credential was committed, rotate it before deploying.
 
 3. Review `env/web.staging.json` locally: it must point to your **TEST** project.
@@ -135,7 +138,7 @@ stays attached to the terminal so first-time registration prompts work.
    perform the smoke tests. No Supabase database changes occur in the deploy script.
 
 7. Production comes later: create the fresh Supabase project and its backend,
-   fill `env/web.production.json` using that project's two public values, then:
+   fill `env/web.production.json` using that project's public values and public site URL, then:
 
    ```powershell
    .\scripts\deploy-web.ps1 -Env production -DryRun
@@ -158,33 +161,17 @@ In **Supabase > Authentication > URL Configuration**:
 
 | Setting | TEST project | Fresh production project |
 |---|---|---|
-| Site URL | `S/` | `P/` |
+| Site URL (no trailing slash) | `S` | `P` |
 | Redirect URL | `S/auth/reset-password` | `P/auth/reset-password` |
 | Development redirect | `http://localhost:7357/auth/reset-password` | Not needed |
 | Android redirect (preserve support) | `ph.edu.evsu.clearance://auth/reset-password` | Same, if the Android app uses this project |
 
-The app's Forgot password flow already derives its callback from the current
-website origin. Admin-sent reset emails use `STAFF_PASSWORD_RESET_REDIRECT`.
-Use exact paths, not `**`/wildcard redirects. See
-[Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls).
-
-After replacing the one placeholder with the **actual printed staging URL**, run:
-
-```powershell
-$stagingOrigin = 'PASTE_EXACT_STAGING_ORIGIN_HERE'
-$stagingUri = [uri]$stagingOrigin
-if ($stagingUri.Scheme -ne 'https' -or $stagingUri.GetLeftPart([System.UriPartial]::Authority) -ne $stagingOrigin) {
-    throw 'Use only https://host, with no path or trailing slash.'
-}
-npx.cmd supabase secrets set "ALLOWED_WEB_ORIGINS=$stagingOrigin" "DEVELOPMENT_WEB_ORIGINS=http://localhost:7357" "STAFF_PASSWORD_RESET_REDIRECT=$stagingOrigin/auth/reset-password" --project-ref lkfukjomwjdanasnretx
-```
-
-That project ref is the existing TEST project, not production. If other approved
-TEST site origins already exist, preserve them in the comma-separated
-`ALLOWED_WEB_ORIGINS` value. Never add the production site to the TEST project.
-On the fresh production project set `ALLOWED_WEB_ORIGINS=P`,
-`STAFF_PASSWORD_RESET_REDIRECT=P/auth/reset-password`, and leave
-`DEVELOPMENT_WEB_ORIGINS` empty. Do not put either origin in Flutter's JSON files.
+Set `PUBLIC_SITE_URL` in each environment JSON to its public origin (no path).
+The app and Edge Functions derive reset destinations from this setting. Auth's
+Site URL and both email templates must agree. Use the exact setup and commands in
+[Staff account recovery](staff_account_recovery.md), including
+`scripts/configure-staff-auth.ps1 -Env staging -Apply` after deployment.
+Do not retain the legacy separate reset-redirect secret.
 
 The current shared `supabase/functions/_shared/platform.ts` already reads these
 origin secrets. It matches exact origins (including port), refuses wildcards,
@@ -264,6 +251,8 @@ The scanner checks recognized Supabase secret/service-role keys, PEM private
 keys, service-account JSON, credential-bearing database URLs, AWS/Resend keys,
 and private configuration/signing filenames. Repository scanning includes ignored
 local files; generated SDK/dependency caches and Git internals are excluded.
+The exact ignored, untracked `android/key.properties` has a repository-only
+filename exception; recognized credentials in its contents still fail the check.
 Both final web directories are separately scanned without those exclusions.
 Known synthetic test fixtures are exempt only in the repository scan. This is a
 release gate, not proof that every possible secret encoding or Git-history leak

@@ -1,5 +1,9 @@
 # Completion, QR verification and claiming
 
+For the current Registrar-only release permissions and PIN delivery repair,
+also apply [migration 037 and its deployment steps](release_pin_repair.md).
+The original migration 026 setup below is retained for initial installations.
+
 Apply **one migration**, `supabase/migrations/202612250026_completion_and_claiming.sql`,
 in the Supabase SQL Editor after migrations 001–025. Paste and run the entire file.
 It runs in a transaction and commits. Existing request IDs, approvals, attachments,
@@ -34,9 +38,10 @@ public bucket is needed. This change has not been applied to your hosted project
   and no open hold. A database trigger also rejects invalid completion writes.
   Completed approval records cannot be edited/deleted. Existing historical
   inconsistent rows are not silently repaired: QR verification rejects them.
-- Only active Registrar/Admin accounts with password setup finished and outside a
-  password-recovery session can call `verify_qr` and release. Anonymous callers and
-  signatories cannot use QR verification to retrieve student identities.
+- With migration 037, active Registrar/Admin accounts can call `verify_qr`, but
+  Admin is read-only. Release requires Registrar authority or an active Registrar
+  release delegation. Anonymous callers and ordinary signatories cannot retrieve
+  QR details. Password setup and recovery-session restrictions remain enforced.
 - Release checks authority and completion again, uses the existing PIN policy
   (`approval_pin_required=true`, grace `0` by default), and records claimant, ID
   check, note, staff identity snapshot and time. Duplicate/concurrent releases fail.

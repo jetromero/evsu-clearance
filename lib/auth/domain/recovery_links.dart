@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../../core/config/public_site.dart';
 
 /// Keep this identical to the Edge Function redirect and native URL registration.
 const passwordResetRedirect = 'ph.edu.evsu.clearance://auth/reset-password';
 
-String passwordResetRedirectFor({required bool isWeb, required Uri baseUri}) =>
-    isWeb
-    ? baseUri.resolve('/auth/reset-password').toString()
-    : passwordResetRedirect;
+String passwordResetRedirectFor({
+  String publicSiteUrl = PublicSite.configuredUrl,
+}) => PublicSite.passwordResetUrl(publicSiteUrl);
 
 bool isPasswordResetLink(Uri uri) =>
     (uri.scheme == 'ph.edu.evsu.clearance' &&
@@ -47,6 +47,7 @@ bool hasAuthCallback(Uri uri) {
     };
     return [
       'code',
+      'token_hash',
       'access_token',
       'error',
       'error_code',

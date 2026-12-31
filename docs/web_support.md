@@ -36,12 +36,10 @@ Use `localhost` consistently: `127.0.0.1` is a different browser origin.
    list of exact trusted origins, for example
    `http://localhost:7357,https://YOUR_SITE`. No paths, trailing slashes, or `*`.
    Include `http://127.0.0.1:7357` separately only if you actually use it.
-3. To make **Admin > Reset password / resend invite** emails open in a browser,
-   set `STAFF_PASSWORD_RESET_REDIRECT` to
-   `https://YOUR_SITE/auth/reset-password` (or the local reset URL for testing).
-   When unset, Admin-sent mail keeps the existing mobile callback. A reset from
-   **Forgot password?** automatically returns to the website that sent it on web
-   and to the existing app callback on Android.
+3. Configure `PUBLIC_SITE_URL` for the environment. Follow
+   [Staff account recovery](staff_account_recovery.md) to synchronize Edge secrets,
+   Supabase Auth Site URL, Redirect URLs and token-hash email templates.
+   Reset and invitation links work on any browser or device.
 4. Deploy the updated functions after setting these secrets:
 
    ```powershell
@@ -173,7 +171,7 @@ It does not upload a real staff photo or use a live staff account.
    download a correctly named CSV. Open it and check names with accents and the
    selected term/filter. Exporting should remain disabled while busy.
 7. Test Forgot password from Chrome after configuring the Supabase redirects.
-   Open the email in the same browser, set a password, then sign in again. Test an
+   Open the email in another browser or device, set a password, then sign in again. Test an
    expired link too. Test Admin-sent reset mail with the configured website URL.
 8. Refresh a deployed nested URL after configuring the host fallback. Test the
    offline banner using Chrome DevTools' offline mode, then reconnect and Retry.

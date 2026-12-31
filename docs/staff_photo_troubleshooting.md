@@ -77,21 +77,9 @@ in `env/web.staging.json`. Do not run these against the future production projec
    No new photo Edge Function, email secret or Edge Function deployment is needed:
    photos use authenticated Storage and database RPCs. Existing functions read
    these origin secrets at runtime. No trailing slashes or paths in origins.
-4. The local Android build restored `android/key.properties`, which the web
-   secret scan correctly blocks. From the repository folder, preserve it in a
-   new private backup folder (this does not move/delete your keystore):
-
-   ```powershell
-   if (Test-Path -LiteralPath '.\android\key.properties') {
-     $photoDeployBackup = Join-Path $env:USERPROFILE ('evsu-clearance-private\photo-deploy-' + [guid]::NewGuid().ToString('N'))
-     New-Item -ItemType Directory -Path $photoDeployBackup | Out-Null
-     Move-Item -LiteralPath '.\android\key.properties' -Destination (Join-Path $photoDeployBackup 'key.properties')
-     Write-Host "Signing settings preserved in $photoDeployBackup"
-   }
-   ```
-
-   Restore that file to `android/key.properties` before the next Android release.
-   Then deploy the corrected web build:
+4. Leave `android/key.properties` in place. The updated web deployment check
+   permits that exact local file when it is Git-ignored and untracked. It still
+   blocks any signing file in the web output. Deploy the corrected web build:
 
    ```powershell
    .\scripts\deploy-web.ps1 -Env staging

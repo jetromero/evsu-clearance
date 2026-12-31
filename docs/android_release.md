@@ -113,7 +113,7 @@ opens the real keystore using Java's properties parser, checks the alias and
 private-key password, and rejects debug signing. Passwords stay in the local
 properties file and are never command-line arguments or printed.
 
-It builds with the two validated public settings, scans every APK ZIP entry,
+It builds with the three validated public settings, scans every APK ZIP entry,
 verifies the APK signature with `apksigner`, and compares its SHA-256 certificate
 fingerprint to the configured release certificate. It also checks the finished
 APK's package, version, app label, icon, permissions and non-debuggable flag.
@@ -136,9 +136,10 @@ its existing backup before this command (never generate a replacement key):
 Copy-Item -LiteralPath "$env:USERPROFILE/evsu-clearance-private/android-key.properties" -Destination android/key.properties
 ```
 
-Do this only if the destination is missing. The web deployment script intentionally
-blocks private signing files in the repository; move the file outside again before
-a web deployment. The Android script verifies it is ignored and never packages it.
+Do this only if the destination is missing. Leave it there for both Android and
+web builds. The web deployment check now permits this exact Git-ignored,
+untracked local file, while still blocking signing files in the uploaded website.
+The Android script verifies it is ignored and never packages it.
 If you used the newer photo-fix deployment instructions, your existing backup may
 instead be in `evsu-clearance-private/photo-deploy-<id>/key.properties`. Restore
 that same file; do not create a new keystore or overwrite an existing properties

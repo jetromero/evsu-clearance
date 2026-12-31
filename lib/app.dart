@@ -195,6 +195,10 @@ class _ClearanceAppState extends ConsumerState<ClearanceApp>
             builder: (_, _) => const VerifyQrScreen(),
           ),
           appRoute(
+            path: '/staff/verify-qr',
+            builder: (_, _) => const VerifyQrScreen(),
+          ),
+          appRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
           ),

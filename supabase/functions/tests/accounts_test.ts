@@ -4,10 +4,12 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { completePasswordChange, createStaff, setStaffActive } from "../_shared/handlers.ts";
 import {
   completePasswordRecovery,
-  passwordResetRedirect,
   resetStaffPassword,
 } from "../_shared/recovery.ts";
 import { type Clients, endpoint } from "../_shared/platform.ts";
+
+Deno.env.set("PUBLIC_SITE_URL", "https://clearance.example.edu");
+const passwordResetRedirect = "https://clearance.example.edu/auth/reset-password";
 
 const ids = {
   admin: "00000000-0000-4000-8000-000000000001",
@@ -88,6 +90,7 @@ class FakePlatform {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
+    if (path === "/rest/v1/staff_account_diagnostics") return Response.json(null, { status: 201 });
     const method = req.method;
     const rawBody = method === "GET" || method === "DELETE" ? "" : await req.text();
     const body = rawBody ? JSON.parse(rawBody) : {};

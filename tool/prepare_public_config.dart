@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:evsu_clearance/core/config/public_supabase_settings.dart';
+import 'package:evsu_clearance/core/config/public_site.dart';
 
 /// Run from the project root. Never forward the entire .env as Dart defines.
-/// The output deliberately contains only two validated PUBLIC values.
+/// The output deliberately contains only validated PUBLIC values.
 void main(List<String> arguments) {
   final output = File('.dart_tool/public_config.json');
   // An invalid new configuration must not leave a usable stale configuration.
@@ -15,11 +16,15 @@ void main(List<String> arguments) {
       final json = jsonDecode(File(arguments.single).readAsStringSync());
       if (json is! Map ||
           json.keys.any(
-            (key) => key != 'SUPABASE_URL' && key != 'SUPABASE_ANON_KEY',
+            (key) => !const [
+              'SUPABASE_URL',
+              'SUPABASE_ANON_KEY',
+              'PUBLIC_SITE_URL',
+            ].contains(key),
           ) ||
           json.values.any((value) => value is! String)) {
         throw const FormatException(
-          'The web JSON must contain only the two public Supabase settings.',
+          'The web JSON must contain only Supabase public settings and PUBLIC_SITE_URL.',
         );
       }
       values.addAll(Map<String, String>.from(json));
@@ -27,7 +32,7 @@ void main(List<String> arguments) {
     for (final line
         in arguments.isEmpty ? File('.env').readAsLinesSync() : <String>[]) {
       final match = RegExp(
-        r'^\s*(?:export\s+)?(SUPABASE_URL|SUPABASE_ANON_KEY)\s*=\s*(.*?)\s*$',
+        r'^\s*(?:export\s+)?(SUPABASE_URL|SUPABASE_ANON_KEY|PUBLIC_SITE_URL)\s*=\s*(.*?)\s*$',
       ).firstMatch(line);
       if (match == null) continue;
       var value = match[2]!;
@@ -50,8 +55,9 @@ void main(List<String> arguments) {
       values['SUPABASE_ANON_KEY'] ?? '',
     );
     output.parent.createSync(recursive: true);
+    final site = PublicSite.parse(values['PUBLIC_SITE_URL'] ?? '');
     output.writeAsStringSync(
-      '${const JsonEncoder.withIndent('  ').convert(settings.toDefines())}\n',
+      '${const JsonEncoder.withIndent('  ').convert({...settings.toDefines(), 'PUBLIC_SITE_URL': site.toString()})}\n',
     );
     stdout.writeln(
       'Prepared public-only build settings at .dart_tool/public_config.json.',

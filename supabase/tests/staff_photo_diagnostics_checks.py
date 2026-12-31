@@ -2,6 +2,9 @@
 def run(ctx):
     sql, check, root, uid = [ctx[k] for k in ('sql', 'check', 'root', 'uid')]
     sql((root/'supabase/migrations/202612270035_staff_photo_diagnostics.sql').read_text(encoding='utf-8'))
+    # The preceding workflow suite deactivates its original signatories. This
+    # test needs an active fixture before it exercises deactivation itself.
+    sql(f"update public.profiles set is_active=true,must_change_password=false where id='{uid('saso')}';")
     call = "select public.record_staff_photo_failure('upload','storage','storage_policy_denied',403,'Unauthorized');"
     sql(call, role='authenticated', actor=uid('saso'))
     check(sql('select count(*) from public.staff_photo_diagnostics;', role='authenticated', actor=uid('admin')) == '1', 'Admin can read staff photo failures')
